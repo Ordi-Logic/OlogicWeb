@@ -26,6 +26,20 @@ test('image, menu, article et formulaire', async ({ admin, ready }) => {
   await admin.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png });
   await expect(admin.getByText('Image ajoutée')).toBeVisible();
 
+  // Glisser-déposer : l'image est ajoutée, le fichier non accepté est signalé.
+  const data = await admin.evaluateHandle((base64) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'deposee.png', { type: 'image/png' }));
+    transfer.items.add(new File(['texte'], 'notes.txt', { type: 'text/plain' }));
+    return transfer;
+  }, png.toString('base64'));
+  const zone = admin.locator('.drop-zone');
+  await zone.dispatchEvent('dragover', { dataTransfer: data });
+  await expect(zone).toContainText('Relâchez');
+  await zone.dispatchEvent('drop', { dataTransfer: data });
+  await expect(admin.getByText(/Fichiers ignorés.*notes\.txt/)).toBeVisible();
+  await expect(admin.getByText('deposee.png')).toBeVisible();
+
   await admin.goto(`${ready.url}/admin/articles/nouveau`);
   await admin.getByLabel('Titre', { exact: true }).fill('Premier billet');
   await admin.getByRole('textbox', { name: "Texte de l'article" }).fill('Contenu du billet');

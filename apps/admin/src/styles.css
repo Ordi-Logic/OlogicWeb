@@ -95,6 +95,10 @@ td a { font-weight: 550; }
 .list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 36px 20px; border: 1px dashed var(--control); border-radius: 6px; color: var(--ink-2); text-align: center; }
+.drop-zone { min-height: 40vh; border-radius: 6px; outline: 2px dashed transparent; outline-offset: 8px; }
+.drop-over { outline-color: var(--grid); background: var(--field); }
+.drop-hint { margin: 0 0 14px; color: var(--ink-2); font-size: 0.9rem; }
+.modal .drop-zone { min-height: 0; outline-offset: 2px; }
 .card { border: 1px solid var(--line); border-radius: 6px; padding: 20px; margin-bottom: 20px; }
 .card > p { margin: 6px 0 14px; max-width: 70ch; color: var(--ink-2); }
 .narrow { max-width: 560px; }
