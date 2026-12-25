@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { BSON, type Collection, type Document, type Filter } from 'mongodb';
+import { BSON } from 'mongodb';
 import { z } from 'zod';
 import { TRANSFER_COLLECTIONS, zSettings, type DataSource, type TransferCollection } from '@ologic/shared';
-import type { Store } from '../db';
+import { type Collection, type Doc, type Filter, type Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize, typeLookup } from '../normalize';
 
@@ -36,29 +36,29 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
   const admin = { config: { access: 'admin' as const }, bodyLimit: 16 * 1024 * 1024 };
   type Req = { Params: { name: string }; Querystring: Record<string, string | undefined>; Body: { doc?: string } };
 
-  const open = (name: string, forWrite = false): Collection<Document> => {
+  const open = (name: string, forWrite = false): Collection => {
     if (!NAME_RE.test(name) || name.startsWith('system.') || HIDDEN.has(name)) throw notFound('Collection');
     if (forWrite && READ_ONLY[name]) throw new HttpError(403, READ_ONLY[name]);
-    return store.db.collection(name);
+    return store.collection(name);
   };
-  const mask = (name: string, doc: Document): Document => {
+  const mask = (name: string, doc: Doc): Doc => {
     if (name === 'users') return { ...doc, passwordHash: '(masqué)' };
-    if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Document;
+    if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;
     return doc;
   };
-  const parse = (text: string | undefined, what: string): Document => {
+  const parse = (text: string | undefined, what: string): Doc => {
     try {
       const v: unknown = EJSON.parse(text ?? '');
-      if (v !== null && typeof v === 'object' && !Array.isArray(v)) return v as Document;
+      if (v !== null && typeof v === 'object' && !Array.isArray(v)) return v as Doc;
     } catch {
       /* message commun ci-dessous */
     }
     throw new HttpError(400, `${what} : JSON invalide`);
   };
-  const parseId = (text: string | undefined): Filter<Document> => ({ _id: parse(`{"_id":${text || 'x'}}`, 'Identifiant')._id });
+  const parseId = (text: string | undefined): Filter => ({ _id: parse(`{"_id":${text || 'x'}}`, 'Identifiant')._id });
 
   /** Les collections du CMS passent par la même validation que l'API. */
-  const prepare = async (name: string, doc: Document, prev: Document | null): Promise<Document> => {
+  const prepare = async (name: string, doc: Doc, prev: Doc | null): Promise<Doc> => {
     if (name === 'settings') return zSettings.parse(doc);
     if (!isManaged(name)) return doc;
     const next = await normalize(name, doc, typeLookup(store));
@@ -71,8 +71,8 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
   };
 
   app.get('/api/db', admin, async () => {
-    const names = (await store.db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !HIDDEN.has(n) && !n.startsWith('system.') && NAME_RE.test(n)).sort();
-    return Promise.all(names.map(async (name) => ({ name, count: await store.db.collection(name).estimatedDocumentCount(), readOnly: READ_ONLY[name] ?? null, managed: isManaged(name) || name === 'settings' })));
+    const names = (await store.listCollections()).filter((n) => !HIDDEN.has(n) && !n.startsWith('system.') && NAME_RE.test(n)).sort();
+    return Promise.all(names.map(async (name) => ({ name, count: await store.collection(name).estimatedDocumentCount(), readOnly: READ_ONLY[name] ?? null, managed: isManaged(name) || name === 'settings' })));
   });
 
   app.get<Req>('/api/db/:name', admin, async (req, reply) => {
@@ -80,7 +80,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
     const filter = req.query.filter?.trim() ? parse(req.query.filter, 'Filtre') : {};
     assertSafeFilter(filter);
     const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
-    const projection = req.params.name.endsWith('.chunks') ? { data: 0 } : undefined;
+    const projection = req.params.name.endsWith('.chunks') ? { data: 0 as const } : undefined;
     try {
       const [docs, total] = await Promise.all([
         col.find(filter, { projection, maxTimeMS: 5000 }).sort({ _id: 1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).toArray(),
@@ -89,7 +89,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
       const text = EJSON.stringify({ total, pageSize: PAGE_SIZE, docs: docs.map((d) => mask(req.params.name, d)) }, { relaxed: true });
       return reply.type('application/json').send(text);
     } catch (e) {
-      throw new HttpError(400, `Requête refusée par MongoDB : ${e instanceof Error ? e.message : ''}`);
+      throw new HttpError(400, `Requête refusée : ${e instanceof Error ? e.message : ''}`);
     }
   });
 

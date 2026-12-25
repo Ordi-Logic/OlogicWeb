@@ -1,21 +1,47 @@
 # OlogicWeb
 
-CMS par blocs : un site public rendu par Node.js et une administration protégée, avec éditeur visuel, thèmes, données et export JSON. Tout le contenu est dans MongoDB, images comprises.
+CMS par blocs : un site public rendu par Node.js et une administration protégée, avec éditeur visuel, thèmes, données et export JSON. Le contenu, images comprises, est enregistré au choix dans MongoDB ou dans les dossiers de l'application.
 
 ## Installation
 
-Il faut Node.js 24.7 ou plus récent et un serveur MongoDB 4.4 ou plus récent.
+Il faut Node.js 24.7 ou plus récent. MongoDB (4.4 ou plus récent) est facultatif.
 
 ```bash
 npm install
-cp .env.example .env      # puis indiquer MONGODB_URI
+cp .env.example .env      # indiquer MONGODB_URI, ou la laisser vide
 npm run build
 npm start
 ```
 
 Au premier démarrage, la console affiche une adresse `/admin/setup` et un jeton. Ils servent à créer le premier administrateur et le contenu de départ. Le jeton change à chaque démarrage tant que l'installation n'est pas faite.
 
-Le compte MongoDB doit pouvoir lire, écrire et créer des index dans la base choisie. Réservez une base au CMS : le navigateur de données montre toutes les collections de cette base aux administrateurs.
+## Stockage des données
+
+Le choix se fait dans `.env` :
+
+| | MongoDB (`MONGODB_URI` indiquée) | Fichiers (`MONGODB_URI` vide) |
+|---|---|---|
+| À installer | un serveur MongoDB | rien |
+| Emplacement | la base indiquée | `data/`, ou le dossier `DATA_DIR` |
+| Sauvegarde complète | `mongodump` | copie du dossier, CMS arrêté |
+| Convient à | tous les volumes, plusieurs instances | un site petit ou moyen, une seule instance |
+
+Le démarrage affiche le mode utilisé. Si l'installation vous est proposée de nouveau alors que le site existe, vérifiez `MONGODB_URI` : sans elle, le CMS ouvre le dossier de données.
+
+**MongoDB.** Le compte doit pouvoir lire, écrire et créer des index dans la base choisie. Réservez une base au CMS : le navigateur de données montre toutes les collections de cette base aux administrateurs.
+
+**Fichiers.** Chaque document est un fichier JSON (`data/pages/page-accueil.json`, etc.) ; les images sont dans `data/media`. Tous les documents sont chargés en mémoire. Un seul processus peut utiliser le dossier, et les fichiers ne doivent pas être modifiés à la main pendant que le CMS tourne. Ce dossier contient les mots de passe hachés et les jetons d'API : ne le publiez pas.
+
+### Passer d'un mode à l'autre
+
+La commande copie tout : contenu, images, comptes, réponses aux formulaires et sauvegardes internes (les utilisateurs devront se reconnecter). Elle ne modifie pas la source.
+
+1. Arrêtez le CMS.
+2. Indiquez `MONGODB_URI` dans `.env` (et `DATA_DIR` au besoin).
+3. `npm run build`, puis `npm run migrate -- --to files` ou `npm run migrate -- --to mongo`.
+4. Vers les fichiers, retirez `MONGODB_URI` de `.env`. Redémarrez le CMS.
+
+Si la destination contient déjà des données, la commande s'arrête ; `--force` les remplace.
 
 ### Mise en production
 
@@ -30,18 +56,19 @@ Le compte MongoDB doit pouvoir lire, écrire et créer des index dans la base ch
 | `npm run dev` | Serveur sur le port 3000 et administration sur http://localhost:5173/admin/, rechargés à chaque changement |
 | `npm run build` | Compile l'administration et le serveur |
 | `npm start` | Démarre la version compilée |
+| `npm run migrate` | Copie le site de MongoDB vers les fichiers, ou l'inverse |
 | `npm test` | Tests unitaires et d'API |
 | `npm run test:e2e` | Compile, puis teste dans Chromium (`npx playwright install chromium` la première fois) |
 | `npm run typecheck`, `npm run lint` | Vérifications du code |
 
-Les tests utilisent une base MongoDB temporaire, jamais celle de `.env`.
+Les tests utilisent une base MongoDB ou un dossier temporaire, jamais ceux de `.env`. Les tests d'API passent dans les deux modes ; pour les tests Chromium en mode fichiers : `E2E_STORE=files npm run test:e2e`.
 
 ## Organisation
 
 ```
 packages/shared   schémas Zod, grille, génération du CSS, format d'export
 packages/blocks   les blocs : un dossier chacun, inscrits dans src/registry.ts
-apps/server       API, rendu du site, authentification, import et export
+apps/server       API, rendu du site, authentification, stockage, import et export
 apps/admin        administration et éditeur (React)
 templates/        grilles, modèles de page et thèmes fournis (JSON)
 ```
@@ -54,7 +81,11 @@ Le même composant React affiche un bloc dans l'éditeur et sur le site. Les vis
 2. Décrivez ses propriétés (`schema`), ses valeurs de départ (`defaults`), ses champs d'édition (`fields`) et son affichage (`render`).
 3. Inscrivez-le dans `packages/blocks/src/registry.ts`.
 
-La palette, l'inspecteur, la validation et le rendu suivent sans autre changement. Une propriété qui contient du HTML doit figurer dans `htmlProps` pour être nettoyée par le serveur.
+La palette, l'inspecteur, la validation et le rendu suivent sans autre changement. Une propriété qui contient du HTML doit figurer dans `htmlProps` pour être nettoyée par le serveur ; `liste.champ` (ex. : `items.answer`) vise un champ de chaque élément d'une liste saisie avec un champ de type `items`.
+
+Le bloc Tableau affiche jusqu'à 1000 lignes d'une collection ou d'une API. La recherche, les filtres, le tri par les en-têtes et les pages fonctionnent dans le navigateur ; sans JavaScript, toutes les lignes sont affichées.
+
+Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. Le lecteur YouTube ou Vimeo n'est chargé qu'au clic du visiteur ; ces deux domaines sont les seuls autorisés en cadre par la politique de sécurité (`apps/server/src/app.ts`).
 
 ### Ajouter un modèle de page ou un thème fourni
 
@@ -72,7 +103,7 @@ Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse d
 
 ## Sauvegardes et données sensibles
 
-- L'export JSON et les sauvegardes internes ne contiennent ni les comptes ni les réponses aux formulaires. Les sauvegardes internes ne contiennent pas non plus les images. Pour une copie complète, utilisez `mongodump` sur la base.
-- Les jetons d'API sont enregistrés en clair dans MongoDB. L'administration ne les réaffiche pas et les exports les omettent, mais protégez l'accès à la base.
+- L'export JSON et les sauvegardes internes ne contiennent ni les comptes ni les réponses aux formulaires. Les sauvegardes internes ne contiennent pas non plus les images. Pour une copie complète, utilisez `mongodump` sur la base, ou copiez le dossier de données.
+- Les jetons d'API sont enregistrés en clair dans le stockage. L'administration ne les réaffiche pas et les exports les omettent, mais protégez l'accès à la base ou au dossier.
 - Les sources d'API ne peuvent pas appeler le réseau local, sauf les serveurs nommés dans `API_ALLOW_PRIVATE_HOSTS`.
 - Aucun courriel n'est envoyé quand un formulaire est rempli : les réponses se consultent dans l'administration.

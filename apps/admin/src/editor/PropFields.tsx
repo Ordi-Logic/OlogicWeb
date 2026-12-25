@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import type { BlockDefinition, BlockField } from '@ologic/blocks';
+import type { BlockDefinition, BlockField, ItemField } from '@ologic/blocks';
 import type { Form, Menu, Post } from '@ologic/shared';
 import { useApi } from '../api';
 import { ColorInput } from '../components/ColorInput';
@@ -33,6 +33,40 @@ function ImagesField({ value, onChange }: { value: ImageItem[]; onChange: (v: Im
   );
 }
 
+type Item = Record<string, string>;
+
+function ItemInput({ f, value, onChange }: { f: ItemField; value: string; onChange: (v: string) => void }) {
+  switch (f.kind) {
+    case 'text': return <TextField label={f.label} value={value} onChange={onChange} />;
+    case 'textarea': return <TextArea label={f.label} rows={3} value={value} onChange={onChange} />;
+    case 'richtext': return <Field label={f.label}>{() => <RichText label={f.label} value={value} onChange={onChange} />}</Field>;
+    case 'image': return <ImageInput label={f.label} value={value} onChange={onChange} />;
+    case 'link': return <LinkInput label={f.label} value={value} onChange={onChange} />;
+  }
+}
+
+function ItemsField({ f, value, onChange }: { f: Extract<BlockField, { kind: 'items' }>; value: Item[]; onChange: (v: Item[]) => void }) {
+  const set = (i: number, key: string, v: string) => onChange(value.map((x, n) => (n === i ? { ...x, [key]: v } : x)));
+  const name = f.itemLabel.toLowerCase();
+  return (
+    <div className="stack">
+      {f.help && <p className="hint">{f.help}</p>}
+      {value.map((item, i) => (
+        <fieldset key={i} className="item">
+          <legend>{f.itemLabel} {i + 1}</legend>
+          {f.fields.map((sub) => <ItemInput key={sub.key} f={sub} value={item[sub.key] ?? ''} onChange={(v) => set(i, sub.key, v)} />)}
+          <div className="row">
+            <Button icon={<ArrowUp size={14} />} aria-label={`Monter : ${name} ${i + 1}`} onClick={() => onChange(moveItem(value, i, -1))} />
+            <Button icon={<ArrowDown size={14} />} aria-label={`Descendre : ${name} ${i + 1}`} onClick={() => onChange(moveItem(value, i, 1))} />
+            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>Retirer</Button>
+          </div>
+        </fieldset>
+      ))}
+      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { ...f.empty }])}>Ajouter : {name}</Button>
+    </div>
+  );
+}
+
 function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unknown; onChange: (v: unknown) => void; blockId: string }) {
   const menus = useApi<Menu[]>('menus', f.kind === 'menu');
   const forms = useApi<Form[]>('forms', f.kind === 'form');
@@ -48,6 +82,7 @@ function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unkn
     case 'select': return <SelectField label={f.label} help={f.help} value={text} options={f.options} onChange={onChange} />;
     case 'image': return <ImageInput label={f.label} value={text} onChange={onChange} />;
     case 'images': return <ImagesField value={(value as ImageItem[]) ?? []} onChange={onChange} />;
+    case 'items': return <ItemsField f={f} value={(value as Item[]) ?? []} onChange={onChange} />;
     case 'link': return <LinkInput label={f.label} value={text} onChange={onChange} />;
     case 'color': return <ColorInput label={f.label} value={text} onChange={onChange} />;
     case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data)} onChange={onChange} />;

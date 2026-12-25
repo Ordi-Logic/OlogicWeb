@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { newId, zEmail, zPassword, zRole } from '@ologic/shared';
-import type { Store, UserDoc } from '../db';
+import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
 import { seedSite } from '../seed';
 import { closeSession, openSession, publicUser } from './plugin';

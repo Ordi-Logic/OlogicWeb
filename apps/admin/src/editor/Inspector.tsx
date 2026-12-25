@@ -47,7 +47,7 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
           </>
         )}
         {tab === 'style' && <StylePanel style={block.style} device={device} onChange={(fn) => update((b) => fn((b.style[device] ??= {}) as Style), `style-${device}`)} />}
-        {tab === 'donnees' && <DataPanel block={block} error={error} onChange={(b) => update((x) => void (x.binding = b), 'binding')} />}
+        {tab === 'donnees' && <DataPanel block={block} error={error} onChange={(b) => update((x) => void (x.binding = b), 'binding')} onProp={(k, v) => update((x) => void (x.props[k] = v), k)} />}
         {tab === 'css' && (
           <>
             <p className="hint">Ce CSS ne touche que ce bloc. Écrivez des propriétés seules (<code>color: red;</code>) ou des règles pour ses éléments (<code>h2 {'{ … }'}</code>, <code>&amp;:hover {'{ … }'}</code>).</p>

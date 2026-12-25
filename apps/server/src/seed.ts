@@ -1,5 +1,5 @@
 import { newId, zSettings, type Page } from '@ologic/shared';
-import type { Store } from './db';
+import type { Store } from './store';
 import { normalize, typeLookup } from './normalize';
 import { builtinTemplates, builtinThemes, cloneContent, siteBase } from './templates';
 
@@ -8,7 +8,7 @@ export async function seedSite(store: Store, siteName: string) {
   const now = new Date().toISOString();
   const stamp = { createdAt: now, updatedAt: now };
   const add = async (name: 'themes' | 'menus' | 'forms' | 'pages', docs: { _id: string }[]) => {
-    for (const d of docs) await store.db.collection<{ _id: string }>(name).updateOne({ _id: d._id }, { $setOnInsert: d }, { upsert: true });
+    for (const d of docs) await store.collection<{ _id: string }>(name).updateOne({ _id: d._id }, { $setOnInsert: d }, { upsert: true });
   };
   await add('themes', (await builtinThemes).map((t) => ({ ...t, ...stamp })));
   const base = siteBase().data;

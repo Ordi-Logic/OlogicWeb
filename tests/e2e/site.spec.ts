@@ -63,3 +63,115 @@ test('changer de thème, exporter puis importer', async ({ admin, ready }) => {
   expect((await (await admin.request.get(`${ready.url}/api/settings`)).json()).siteName).toBe('Atelier Nord');
   await expect(admin.getByText('Avant import')).toBeVisible();
 });
+
+test('bannière, cartes, accordéon et vidéo au clic', async ({ admin, ready, problems, browser }) => {
+  const api = async (method: 'post' | 'put', path: string, data: object) => {
+    const res = await admin.request[method](`${ready.url}/api/${path}`, { data });
+    expect(res.ok(), await res.text()).toBe(true);
+    return res.json();
+  };
+  const page = await api('post', 'pages', { title: 'Vitrine' });
+  const block = (id: string, type: string, row: number, props: object) => ({ id, type, props, layout: { desktop: { col: 1, span: 12, row, rowSpan: 1 } } });
+  const blocks = [
+    block('h', 'hero', 1, { text: 'Notre atelier', buttonLabel: 'Nous écrire', buttonHref: '/contact' }),
+    block('c', 'cards', 2, { items: [{ title: 'Premier atout' }, { title: 'Deuxième atout' }] }),
+    block('a', 'accordion', 3, { items: [{ question: 'Ouvert le samedi ?', answer: '<p>Oui, le matin.</p>' }] }),
+    block('v', 'video', 4, { url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Visite' }),
+  ];
+  const saved = await api('put', `pages/${page._id}`, { version: page.version, slug: page.slug, draft: { ...page.draft, layout: { sections: [{ id: 's1', blocks }] } } });
+  await api('post', `pages/${page._id}/publish`, { version: saved.version });
+
+  const ctx = await browser.newContext();
+  const visitor = await ctx.newPage();
+  const external: string[] = [];
+  // Le lecteur est remplacé par une page vide : le test ne dépend pas d'Internet.
+  await visitor.route(/youtube|vimeo/, (route) => { external.push(route.request().url()); return route.fulfill({ contentType: 'text/html', body: '' }); });
+  await visitor.goto(`${ready.url}/${page.slug}`);
+  await expect(visitor.getByRole('heading', { name: 'Notre atelier', level: 1 })).toBeVisible();
+  await expect(visitor.getByRole('heading', { name: 'Deuxième atout' })).toBeVisible();
+  await expect(visitor.getByText('Oui, le matin.')).toBeHidden();
+  await visitor.getByText('Ouvert le samedi ?').click();
+  await expect(visitor.getByText('Oui, le matin.')).toBeVisible();
+  expect(external).toEqual([]);
+  await visitor.getByRole('link', { name: /Lire/ }).click();
+  await expect(visitor.locator('iframe[title="Visite"]')).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1');
+  await expect.poll(() => external.length).toBe(1);
+  await ctx.close();
+  expect(problems).toEqual([]);
+});
+
+test('l’éditeur ajoute et remplit un accordéon', async ({ admin, ready, problems }) => {
+  const res = await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Aide' } });
+  const page = (await res.json()) as { _id: string };
+  await admin.goto(`${ready.url}/admin/pages/${page._id}`);
+  const canvas = admin.frameLocator('iframe[title="Aperçu du site"]');
+  for (const type of ['hero', 'cards', 'video', 'accordion']) await admin.locator(`[data-type="${type}"]`).click();
+  await admin.getByRole('button', { name: 'Ajouter : question' }).click();
+  await admin.getByLabel('Question', { exact: true }).nth(1).fill('Livrez-vous ?');
+  await expect(canvas.getByText('Livrez-vous ?')).toBeVisible();
+  await admin.getByRole('textbox', { name: 'Réponse' }).nth(1).fill('Partout.');
+  await admin.getByRole('button', { name: 'Monter : question 2' }).click();
+  await expect(canvas.locator('summary').first()).toHaveText('Livrez-vous ?');
+  await expect(admin.getByRole('textbox', { name: 'Réponse' }).first()).toHaveText('Partout.');
+  await expect(admin.locator('.save')).toHaveText('Brouillon enregistré');
+  expect(problems).toEqual([]);
+});
+
+test('tableau et accordéon reliés à une collection', async ({ admin, ready, problems, browser }) => {
+  const api = async (method: 'post' | 'put', path: string, data: object) => {
+    const res = await admin.request[method](`${ready.url}/api/${path}`, { data });
+    expect(res.ok(), await res.text()).toBe(true);
+    return res.json();
+  };
+  const type = await api('post', 'contentTypes', { _id: 'meubles', name: 'Meubles', fields: [{ key: 'nom', label: 'Nom', type: 'text' }, { key: 'matiere', label: 'Matière', type: 'text' }] });
+  for (let n = 1; n <= 7; n++) await api('post', 'entries', { typeId: type._id, values: { nom: `Meuble ${n}`, matiere: n > 5 ? 'Métal' : 'Bois' }, status: 'published' });
+  const page = await api('post', 'pages', { title: 'Catalogue' });
+  await admin.goto(`${ready.url}/admin/pages/${page._id}`);
+  const canvas = admin.frameLocator('iframe[title="Aperçu du site"]');
+  await admin.locator('[data-type="table"]').click();
+  await admin.getByLabel('Lignes par page').fill('5');
+  await admin.getByRole('tab', { name: 'Données' }).click();
+  await admin.getByLabel('Source').selectOption(`collection:${type._id}`);
+  await admin.getByLabel('Champ', { exact: true }).selectOption('nom');
+  await admin.getByLabel('Champ', { exact: true }).nth(1).selectOption('matiere');
+  await admin.getByText('Filtre pour les visiteurs').nth(1).click();
+  await expect(canvas.getByRole('columnheader', { name: 'Matière' })).toBeVisible();
+  await admin.locator('[data-type="accordion"]').click();
+  await admin.getByRole('tab', { name: 'Données' }).click();
+  await admin.getByLabel('Source').selectOption(`collection:${type._id}`);
+  await admin.getByLabel('Question', { exact: true }).selectOption('nom');
+  await expect(canvas.locator('summary')).toHaveCount(7);
+  await expect(admin.locator('.save')).toHaveText('Brouillon enregistré');
+  await admin.getByRole('button', { name: 'Publier' }).click();
+  await expect.poll(async () => (await (await fetch(`${ready.url}/${page.slug}`)).text()).includes('ol-datatable')).toBe(true);
+
+  const ctx = await browser.newContext();
+  const visitor = await ctx.newPage();
+  await visitor.goto(`${ready.url}/${page.slug}`);
+  const rows = visitor.locator('.ol-datatable tbody tr:visible');
+  await expect(visitor.locator('.ol-table-count')).toHaveText('7 résultats');
+  await expect(rows).toHaveCount(5);
+  await visitor.getByRole('button', { name: 'Suivant' }).click();
+  await expect(rows).toHaveCount(2);
+  await visitor.getByRole('button', { name: 'Précédent' }).click();
+  // Tri : croissant, décroissant, puis ordre d'origine, sur toutes les pages.
+  const names = visitor.locator('.ol-datatable tbody tr:visible td:first-child');
+  const header = visitor.getByRole('columnheader', { name: 'Nom' });
+  const initial = await names.allTextContents();
+  await header.getByRole('button').click();
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+  await expect(names.first()).toHaveText('Meuble 1');
+  await header.getByRole('button').click();
+  await expect(header).toHaveAttribute('aria-sort', 'descending');
+  await expect(names.first()).toHaveText('Meuble 7');
+  await header.getByRole('button').click();
+  await expect(header).not.toHaveAttribute('aria-sort');
+  await expect(names).toHaveText(initial);
+  await visitor.getByLabel('Matière').selectOption('Métal');
+  await expect(rows).toHaveCount(2);
+  await visitor.getByLabel('Matière').selectOption('');
+  await visitor.getByLabel('Rechercher').fill('metal');
+  await expect(rows).toHaveCount(2);
+  await ctx.close();
+  expect(problems).toEqual([]);
+});

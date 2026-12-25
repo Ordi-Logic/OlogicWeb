@@ -9,9 +9,14 @@ import { footer } from './footer';
 import { form } from './form';
 import { articles } from './articles';
 import { datalist } from './datalist';
+import { hero } from './hero';
+import { accordion } from './accordion';
+import { cards } from './cards';
+import { video } from './video';
+import { table } from './table';
 
 /** Blocs disponibles, dans l'ordre de la palette. Pour en ajouter un : créer son dossier, puis l'inscrire ici. */
-export const BLOCKS: BlockDefinition[] = [title, menu, paragraph, image, separator, indexBlock, footer, form, articles, datalist];
+export const BLOCKS: BlockDefinition[] = [title, hero, menu, paragraph, image, video, cards, accordion, separator, indexBlock, footer, form, articles, datalist, table];
 
 const byType = new Map(BLOCKS.map((b) => [b.type, b]));
 export const getBlock = (type: string) => byType.get(type);

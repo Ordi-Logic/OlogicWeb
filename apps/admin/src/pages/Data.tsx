@@ -176,7 +176,7 @@ export function Sources() {
   );
 }
 
-/* ---------- Navigateur MongoDB ---------- */
+/* ---------- Navigateur de données ---------- */
 interface DbCollection { name: string; count: number; readOnly: string | null; managed: boolean }
 interface DbPage { total: number; pageSize: number; docs: Record<string, unknown>[] }
 export function Browser() {
@@ -201,7 +201,7 @@ export function Browser() {
     <>
       <PageHead title="Base de données" intro="Accès direct aux documents. Une erreur ici peut casser le site : faites d'abord une sauvegarde." />
       <div className="browser">
-        <nav className="panel" aria-label="Collections MongoDB">
+        <nav className="panel" aria-label="Collections">
           <Loader query={collections}>{() => <ul>{collections.data!.map((c) => <li key={c.name}><button type="button" aria-current={c.name === name || undefined} onClick={() => go(c.name)}>{c.name}<small>{c.count}</small></button></li>)}</ul>}</Loader>
           <Button icon={<Plus size={14} />} onClick={() => setNewName('')}>Nouvelle collection</Button>
         </nav>
@@ -209,7 +209,7 @@ export function Browser() {
           {!name || (!known && collections.data) ? <Empty>{name ? 'Cette collection est vide. Ajoutez un premier document pour la créer.' : 'Choisissez une collection.'}{name && <Button onClick={() => setDoc({ id: null, text: '{\n  \n}' })}>Ajouter un document</Button>}</Empty> : (
             <>
               <form className="row" onSubmit={(e) => { e.preventDefault(); setPage(1); setApplied(filter); }}>
-                <input aria-label="Filtre MongoDB" placeholder='Filtre, ex. : {"slug":"accueil"}' value={filter} onChange={(e) => setFilter(e.target.value)} />
+                <input aria-label="Filtre" placeholder='Filtre, ex. : {"slug":"accueil"}' value={filter} onChange={(e) => setFilter(e.target.value)} />
                 <Button type="submit">Filtrer</Button>
                 {!readOnly && name !== 'settings' && <Button icon={<Plus size={15} />} onClick={() => setDoc({ id: null, text: '{\n  \n}' })}>Ajouter</Button>}
               </form>
@@ -226,7 +226,7 @@ export function Browser() {
           )}
         </div>
       </div>
-      {newName !== null && <Modal title="Nouvelle collection MongoDB" onClose={() => setNewName(null)} footer={<Button variant="primary" disabled={!/^[A-Za-z][\w.-]*$/.test(newName)} onClick={() => { go(newName); setNewName(null); }}>Continuer</Button>}><TextField label="Nom" value={newName} help="Lettres, chiffres, point, tiret et _. La collection est créée avec son premier document." onChange={setNewName} /></Modal>}
+      {newName !== null && <Modal title="Nouvelle collection" onClose={() => setNewName(null)} footer={<Button variant="primary" disabled={!/^[A-Za-z][\w.-]*$/.test(newName)} onClick={() => { go(newName); setNewName(null); }}>Continuer</Button>}><TextField label="Nom" value={newName} help="Lettres, chiffres, point, tiret et _. La collection est créée avec son premier document." onChange={setNewName} /></Modal>}
       {doc && (
         <Modal wide title={doc.id ? 'Document' : 'Nouveau document'} onClose={() => setDoc(null)} footer={!readOnly && (
           <>

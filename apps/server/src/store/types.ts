@@ -1,0 +1,102 @@
+import type { Readable, Writable } from 'node:stream';
+import type { ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme } from '@ologic/shared';
+
+/*
+ * Accès aux données, commun aux deux modes (MongoDB et fichiers). Seules les opérations dont le CMS se sert sont
+ * décrites ici, avec le sens qu'elles ont dans MongoDB : toute opération ajoutée doit exister dans les deux.
+ */
+
+export interface UserDoc { _id: string; name: string; email: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null }
+export interface SessionDoc { _id: string; userId: string; expiresAt: Date }
+export interface RevisionDoc { _id: string; pageId: string; content: Page['draft']; publishedAt: string; by: string }
+export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }
+
+export type Doc = Record<string, unknown>;
+export type Filter = Record<string, unknown>;
+export type Sort = Record<string, 1 | -1>;
+export interface FindOptions { projection?: Record<string, 0 | 1>; maxTimeMS?: number }
+/** `$set`, `$setOnInsert` et `$inc` portent sur des champs de premier niveau. */
+export interface Update<T> { $set?: Partial<T>; $setOnInsert?: Partial<T>; $inc?: Record<string, number> }
+
+export interface Cursor<T> extends AsyncIterable<T> {
+  sort(sort: Sort): Cursor<T>;
+  skip(n: number): Cursor<T>;
+  limit(n: number): Cursor<T>;
+  collation(collation: { locale: string }): Cursor<T>;
+  toArray(): Promise<T[]>;
+  hasNext(): Promise<boolean>;
+}
+
+export interface Collection<T extends object = Doc> {
+  find(filter?: Filter, options?: FindOptions): Cursor<T>;
+  findOne(filter?: Filter, options?: FindOptions): Promise<T | null>;
+  insertOne(doc: T): Promise<unknown>;
+  replaceOne(filter: Filter, doc: T, options?: { upsert?: boolean }): Promise<unknown>;
+  updateOne(filter: Filter, update: Update<T>, options?: { upsert?: boolean }): Promise<unknown>;
+  findOneAndUpdate(filter: Filter, update: Update<T>, options: { returnDocument: 'after' }): Promise<T | null>;
+  deleteOne(filter: Filter): Promise<{ deletedCount: number }>;
+  deleteMany(filter: Filter): Promise<{ deletedCount: number }>;
+  countDocuments(filter?: Filter, options?: { limit?: number; maxTimeMS?: number }): Promise<number>;
+  estimatedDocumentCount(): Promise<number>;
+}
+
+export interface StoredFile { _id: string; filename: string; length: number; uploadDate: Date; metadata?: Doc }
+
+/** Fichiers binaires (images et sauvegardes). */
+export interface Bucket {
+  find(filter?: Filter): Cursor<StoredFile>;
+  openUploadStreamWithId(id: string, filename: string, options?: { metadata?: Doc }): Writable;
+  openDownloadStream(id: string): Readable;
+  delete(id: string): Promise<void>;
+  /** Sert à la migration, qui doit conserver l'ordre des fichiers. */
+  setUploadDate(id: string, date: Date): Promise<void>;
+}
+
+export const BUCKETS = ['media', 'backups'] as const;
+
+export interface Store {
+  kind: 'mongo' | 'files';
+  /** Description de l'emplacement des données, pour le journal de démarrage. */
+  location: string;
+  collection<T extends object = Doc>(name: string): Collection<T>;
+  listCollections(): Promise<string[]>;
+  close(): Promise<void>;
+  settings: Collection<Settings>;
+  pages: Collection<Page>;
+  posts: Collection<Post>;
+  themes: Collection<Theme>;
+  templates: Collection<Template>;
+  menus: Collection<Menu>;
+  forms: Collection<Form>;
+  submissions: Collection<SubmissionDoc>;
+  contentTypes: Collection<ContentType>;
+  entries: Collection<Entry>;
+  dataSources: Collection<DataSource>;
+  revisions: Collection<RevisionDoc>;
+  users: Collection<UserDoc>;
+  sessions: Collection<SessionDoc>;
+  media: Bucket;
+  backups: Bucket;
+}
+
+type Core = Pick<Store, 'kind' | 'location' | 'collection' | 'listCollections' | 'close' | 'media' | 'backups'>;
+
+export function withCollections(core: Core): Store {
+  return {
+    ...core,
+    settings: core.collection('settings'),
+    pages: core.collection('pages'),
+    posts: core.collection('posts'),
+    themes: core.collection('themes'),
+    templates: core.collection('templates'),
+    menus: core.collection('menus'),
+    forms: core.collection('forms'),
+    submissions: core.collection('submissions'),
+    contentTypes: core.collection('contentTypes'),
+    entries: core.collection('entries'),
+    dataSources: core.collection('dataSources'),
+    revisions: core.collection('revisions'),
+    users: core.collection('users'),
+    sessions: core.collection('sessions'),
+  };
+}

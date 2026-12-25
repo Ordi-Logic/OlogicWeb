@@ -1,4 +1,4 @@
-// Script du site public : menu mobile et envoi des formulaires sans rechargement.
+// Script du site public : menu mobile, lecture des vidéos au clic, tableaux (recherche, filtres, pages) et envoi des formulaires sans rechargement.
 document.documentElement.classList.add('js');
 
 document.addEventListener('click', (e) => {
@@ -8,6 +8,89 @@ document.addEventListener('click', (e) => {
   const open = nav?.classList.toggle('is-open') ?? false;
   button.setAttribute('aria-expanded', String(open));
 });
+
+// Le lecteur YouTube ou Vimeo n'est chargé qu'à la demande du visiteur.
+document.addEventListener('click', (e) => {
+  const link = e.target.closest?.('a[data-embed]');
+  if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const frame = document.createElement('iframe');
+  frame.src = link.dataset.embed;
+  frame.title = link.dataset.title;
+  frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+  frame.allowFullscreen = true;
+  link.replaceWith(frame);
+  frame.focus();
+});
+
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Les nombres se comparent par leur valeur (« 1 250,5 », « -3 »), le reste comme du texte; les cases vides vont à la fin.
+const asNumber = (s) => {
+  const t = s.replace(/\s/g, '').replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+};
+function compareCells(a, b, direction) {
+  if (!a || !b) return a ? -1 : b ? 1 : 0;
+  const x = asNumber(a), y = asNumber(b);
+  return direction * (x !== null && y !== null ? x - y : a.localeCompare(b, document.documentElement.lang, { numeric: true }));
+}
+
+function setupTable(root) {
+  const rows = [...root.querySelectorAll('tbody tr')];
+  const search = root.querySelector('[data-search]');
+  const filters = [...root.querySelectorAll('select[data-col]')];
+  const pager = root.querySelector('.ol-table-pager');
+  const [previous, next] = pager?.querySelectorAll('button') ?? [];
+  const size = Number(root.dataset.pageSize) || rows.length;
+  let page = 1;
+  const show = () => {
+    const words = plain(search?.value ?? '').split(/\s+/).filter(Boolean);
+    const found = rows.filter((row) => {
+      const text = plain([...row.cells].map((c) => c.textContent).join(' '));
+      return words.every((w) => text.includes(w)) && filters.every((f) => !f.value || row.cells[f.dataset.col].textContent === f.value);
+    });
+    const pages = Math.max(1, Math.ceil(found.length / size));
+    page = Math.min(page, pages);
+    const visible = new Set(found.slice((page - 1) * size, page * size));
+    for (const row of rows) row.hidden = !visible.has(row);
+    root.querySelector('.ol-table-count').textContent = found.length === 0 ? 'Aucun résultat.' : found.length === 1 ? '1 résultat' : `${found.length} résultats`;
+    if (!pager) return;
+    pager.hidden = pages === 1;
+    pager.querySelector('span').textContent = `${page} / ${pages}`;
+    previous.disabled = page === 1;
+    next.disabled = page === pages;
+  };
+  const restart = () => { page = 1; show(); };
+  const headers = root.hasAttribute('data-sortable') ? [...root.querySelectorAll('thead th')] : [];
+  const original = [...rows];
+  headers.forEach((th, column) => {
+    if (!th.textContent) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ol-table-sort';
+    button.append(...th.childNodes);
+    th.append(button);
+    // Croissant, puis décroissant, puis ordre d'origine.
+    button.addEventListener('click', () => {
+      const current = th.getAttribute('aria-sort');
+      const next = current === 'ascending' ? 'descending' : current === 'descending' ? null : 'ascending';
+      for (const other of headers) other.removeAttribute('aria-sort');
+      if (next) th.setAttribute('aria-sort', next);
+      const direction = next === 'ascending' ? 1 : -1;
+      rows.splice(0, rows.length, ...original);
+      if (next) rows.sort((a, b) => compareCells(a.cells[column].textContent, b.cells[column].textContent, direction));
+      root.querySelector('tbody').append(...rows);
+      restart();
+    });
+  });
+  search?.addEventListener('input', restart);
+  for (const f of filters) f.addEventListener('change', restart);
+  previous?.addEventListener('click', () => { page--; show(); });
+  next?.addEventListener('click', () => { page++; show(); });
+  show();
+}
+document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.ol-datatable').forEach(setupTable));
 
 document.addEventListener('submit', async (e) => {
   const form = e.target.closest?.('.ol-form');

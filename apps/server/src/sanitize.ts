@@ -29,7 +29,11 @@ export function cleanLayout(layout: Layout): Layout {
         const def = getBlock(b.type);
         if (!def) throw new HttpError(400, `Type de bloc inconnu : ${b.type}`);
         const props = def.schema.parse(b.props) as Record<string, unknown>;
-        for (const key of def.htmlProps ?? []) props[key] = cleanHtml(String(props[key] ?? ''));
+        for (const path of def.htmlProps ?? []) {
+          const [key, sub] = path.split('.');
+          if (!sub) props[key] = cleanHtml(String(props[key] ?? ''));
+          else props[key] = (props[key] as Record<string, unknown>[]).map((item) => ({ ...item, [sub]: cleanHtml(String(item[sub] ?? '')) }));
+        }
         const known = new Set(def.bindable?.map((p) => p.key));
         const binding = b.binding && def.bindable ? { ...b.binding, map: Object.fromEntries(Object.entries(b.binding.map).filter(([k]) => known.has(k))) } : null;
         return { ...b, props, binding };

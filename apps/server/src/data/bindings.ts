@@ -1,7 +1,6 @@
-import type { Filter } from 'mongodb';
 import { getBlock } from '@ologic/blocks';
-import { isSafeHref, isSafeImage, type Binding, type Block, type ContentType, type DataSource, type Entry } from '@ologic/shared';
-import type { Store } from '../db';
+import { isSafeHref, isSafeImage, type Binding, type Block, type ContentType, type DataSource } from '@ologic/shared';
+import type { Filter, Store } from '../store';
 import { escapeHtml } from '../sanitize';
 import { fetchJson } from './fetchJson';
 
@@ -36,14 +35,14 @@ export function applyFilters(rows: Row[], binding: Binding): Row[] {
   return out.slice(0, binding.limit);
 }
 
-function collectionQuery(type: ContentType, binding: Binding): Filter<Entry> {
+function collectionQuery(type: ContentType, binding: Binding): Filter {
   const conditions: Record<string, unknown>[] = binding.filters.map((f) => {
     const field = type.fields.find((x) => x.key === f.field);
     const value = field?.type === 'number' ? Number(f.value) : field?.type === 'boolean' ? /^(true|oui|1)$/i.test(f.value) : f.value;
     const op = { eq: { $eq: value }, ne: { $ne: value }, gt: { $gt: value }, lt: { $lt: value }, contains: { $regex: f.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }[f.op];
     return { [`values.${f.field}`]: op };
   });
-  return { typeId: type._id, status: 'published', ...(conditions.length ? { $and: conditions } : {}) } as Filter<Entry>;
+  return { typeId: type._id, status: 'published', ...(conditions.length ? { $and: conditions } : {}) };
 }
 
 export function createDataService(store: Store, allowedPrivateHosts: string[]) {

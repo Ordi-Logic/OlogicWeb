@@ -158,3 +158,14 @@ describe('médias', () => {
     expect((await upload('x.png', Buffer.from('<svg onload=alert(1)>'), 'image/png')).statusCode).toBe(400);
   });
 });
+
+describe('blocs à éléments', () => {
+  it('nettoie le HTML de chaque réponse de FAQ et autorise les seuls lecteurs vidéo connus', async () => {
+    const page = await newPage('Questions');
+    const res = await save(page, [{ id: 'faq', type: 'accordion', layout: at, props: { items: [{ question: 'A ?', answer: '<p onclick="x()">Oui</p><script>x()</script>' }] } }]);
+    expect(res.status).toBe(200);
+    expect(res.body.draft.layout.sections[0].blocks[0].props.items[0].answer).toBe('<p>Oui</p>');
+    const home = await t.anon('GET', '/');
+    expect(home.headers['content-security-policy']).toContain("frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com;");
+  });
+});

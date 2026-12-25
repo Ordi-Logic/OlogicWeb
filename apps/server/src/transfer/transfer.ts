@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { Collection, ObjectId } from 'mongodb';
 import { FORMAT, FORMAT_VERSION, newId, TRANSFER_COLLECTIONS, zExport, zId, zSettings, type ContentType, type DataSource, type ExportFile, type ImportPreview, type Page, type TransferCollection } from '@ologic/shared';
-import type { Store } from '../db';
+import type { Filter, Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize } from '../normalize';
 import { getSettings } from '../render/context';
@@ -10,10 +9,9 @@ import { readFile, saveMedia, sniffImage } from '../routes/media';
 
 type AnyDoc = { _id: string } & Record<string, unknown>;
 const KEEP_BACKUPS = 20;
-const col = (store: Store, name: TransferCollection) => store.db.collection(name) as unknown as Collection<AnyDoc>;
-const asId = (id: string) => id as unknown as ObjectId;
+const col = (store: Store, name: TransferCollection) => store.collection<AnyDoc>(name);
 
-async function docsOf(store: Store, name: TransferCollection, filter: object = {}): Promise<AnyDoc[]> {
+async function docsOf(store: Store, name: TransferCollection, filter: Filter = {}): Promise<AnyDoc[]> {
   const docs = await col(store, name).find(filter).sort({ _id: 1 }).toArray();
   return name === 'dataSources' ? docs.map((d) => maskSource(d as unknown as DataSource) as unknown as AnyDoc) : docs;
 }
@@ -39,7 +37,7 @@ export async function exportData(store: Store, scope: 'site' | TransferCollectio
   }
   if (withMedia) {
     const used = new Set([...JSON.stringify(data).matchAll(/\/media\/([A-Za-z0-9-]+)\//g)].map((m) => m[1]));
-    const files = await store.media.find(scope === 'site' ? {} : { _id: { $in: [...used].map(asId) } }).toArray();
+    const files = await store.media.find(scope === 'site' ? {} : { _id: { $in: [...used] } }).toArray();
     data.media = [];
     for (const f of files) (data.media as unknown[]).push({ _id: String(f._id), filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), data: (await readFile(store.media, String(f._id))).toString('base64') });
   }
@@ -112,7 +110,7 @@ export interface ImportOptions { mode: 'merge' | 'replace'; onConflict: 'overwri
 
 async function write(store: Store, plan: Plan, o: ImportOptions) {
   for (const m of plan.file.data.media ?? []) {
-    if (!(await store.media.find({ _id: asId(m._id) }).hasNext())) await saveMedia(store, m._id, m.filename, Buffer.from(m.data, 'base64'));
+    if (!(await store.media.find({ _id: m._id }).hasNext())) await saveMedia(store, m._id, m.filename, Buffer.from(m.data, 'base64'));
   }
   const secrets = new Map((await store.dataSources.find().toArray()).map((s) => [s._id, s]));
   for (const [name, list] of plan.docs) {
@@ -145,7 +143,7 @@ export async function createBackup(store: Store, reason: string): Promise<string
   // Copie complète, jetons d'API compris : elle reste dans la base et n'est jamais téléchargée telle quelle.
   file.data.dataSources = (await store.dataSources.find().toArray()) as unknown as AnyDoc[];
   await new Promise<void>((resolve, reject) => {
-    const up = store.backups.openUploadStreamWithId(asId(id), `${file.exportedAt}.json`, { metadata: { reason } });
+    const up = store.backups.openUploadStreamWithId(id, `${file.exportedAt}.json`, { metadata: { reason } });
     up.on('finish', () => resolve()).on('error', reject);
     up.end(JSON.stringify(file));
   });
@@ -154,7 +152,7 @@ export async function createBackup(store: Store, reason: string): Promise<string
 }
 
 export async function readBackup(store: Store, id: string): Promise<ExportFile> {
-  if (!(await store.backups.find({ _id: asId(id) }).hasNext())) throw notFound('Sauvegarde');
+  if (!(await store.backups.find({ _id: id }).hasNext())) throw notFound('Sauvegarde');
   return JSON.parse((await readFile(store.backups, id)).toString('utf8')) as ExportFile;
 }
 

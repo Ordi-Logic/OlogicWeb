@@ -53,14 +53,14 @@ export function collectHeadings(layout: Layout, data: RenderContext['data'] = {}
   const out: Heading[] = [];
   for (const s of layout.sections)
     for (const b of readingOrder(s.blocks)) {
-      if (b.type !== 'title') continue;
+      if (b.type !== 'title' && b.type !== 'hero') continue;
       const text = String((b.binding && data[b.id]?.[0]?.text) || b.props.text || '').trim();
       if (!text) continue;
       const base = slugify(text) || 'section';
       let anchor = base;
       for (let n = 2; used.has(anchor); n++) anchor = `${base}-${n}`;
       used.add(anchor);
-      out.push({ blockId: b.id, anchor, level: Number(b.props.level ?? 2), text });
+      out.push({ blockId: b.id, anchor, level: Number(b.props.level ?? (b.type === 'hero' ? 1 : 2)), text });
     }
   return out;
 }

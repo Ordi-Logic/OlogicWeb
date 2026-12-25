@@ -1,17 +1,17 @@
 import { resolve } from 'node:path';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { InjectOptions } from 'fastify';
 import { buildApp } from '../../apps/server/src/app';
-import { connect } from '../../apps/server/src/db';
+import { openStore } from '../../apps/server/src/store';
 import { readEnv } from '../../apps/server/src/env';
+import { tempStorage } from '../storage';
 
 const root = resolve(import.meta.dirname, '../..');
 export const PASSWORD = 'motdepasse-test';
 
 export async function startApp(extraEnv: Record<string, string> = {}, setup = true) {
-  const mongo = await MongoMemoryServer.create();
-  const env = readEnv({ MONGODB_URI: mongo.getUri('cms'), ...extraEnv });
-  const { client, store } = await connect(env.mongoUri);
+  const storage = await tempStorage();
+  const env = readEnv({ ...storage.env, ...extraEnv });
+  const store = await openStore(env);
   let token = '';
   const app = await buildApp(store, { env, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
 
@@ -42,8 +42,8 @@ export async function startApp(extraEnv: Record<string, string> = {}, setup = tr
     },
     stop: async () => {
       await app.close();
-      await client.close();
-      await mongo.stop();
+      await store.close();
+      await storage.remove();
     },
   };
 }

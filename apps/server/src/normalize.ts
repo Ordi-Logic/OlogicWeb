@@ -1,7 +1,7 @@
 import { zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPost, zTemplate, zTheme, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Post, type Template, type Theme, type TransferCollection } from '@ologic/shared';
 import { cleanEntryValues, cleanHtml, cleanLayout } from './sanitize';
 import { HttpError } from './errors';
-import type { Store } from './db';
+import type { Store } from './store';
 
 export const cleanContent = (c: Content): Content => ({ ...c, layout: cleanLayout(c.layout) });
 

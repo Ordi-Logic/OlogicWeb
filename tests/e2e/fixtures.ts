@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { tempStorage } from '../storage';
 
 export const PASSWORD = 'motdepasse-test';
 interface Site { url: string; token: string }
@@ -11,8 +11,9 @@ export const test = base.extend<{ admin: Page; problems: string[] }, { site: Sit
   site: [
     // eslint-disable-next-line no-empty-pattern
     async ({}, use) => {
-      const mongo = await MongoMemoryServer.create();
-      const server = spawn('node', [resolve('apps/server/dist/server.js')], { env: { ...process.env, MONGODB_URI: mongo.getUri('e2e'), PORT: '0', HOST: '127.0.0.1' } });
+      // E2E_STORE=files fait tourner les mêmes tests avec l'enregistrement en fichiers.
+      const storage = await tempStorage(process.env.E2E_STORE ?? 'mongo');
+      const server = spawn('node', [resolve('apps/server/dist/server.js')], { env: { ...process.env, MONGODB_URI: '', ...storage.env, PORT: '0', HOST: '127.0.0.1' } });
       const site = await new Promise<Site>((ok, fail) => {
         let out = '';
         const read = (d: Buffer) => {
@@ -28,7 +29,7 @@ export const test = base.extend<{ admin: Page; problems: string[] }, { site: Sit
       await use(site);
       server.removeAllListeners('exit');
       server.kill();
-      await mongo.stop();
+      await storage.remove();
     },
     { scope: 'worker' },
   ],

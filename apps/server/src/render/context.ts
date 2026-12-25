@@ -1,7 +1,7 @@
 import { collectHeadings, type RenderContext } from '@ologic/blocks';
 import { zSettings, type Layout, type Page, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
-import type { Store } from '../db';
+import type { Store } from '../store';
 
 export const getSettings = async (store: Store): Promise<Settings> => (await store.settings.findOne({ _id: 'site' })) ?? zSettings.parse({});
 

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { hasRole, TRANSFER_COLLECTIONS, type DataSource } from '@ologic/shared';
-import type { Store } from '../db';
+import type { Store } from '../store';
 import { createLock, HttpError } from '../errors';
 import { maskSource } from '../normalize';
 import { createBackup, exportData, planImport, readBackup, runImport } from './transfer';

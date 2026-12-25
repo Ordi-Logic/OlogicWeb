@@ -1,0 +1,70 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { collectHeadings, getBlock, type RenderContext } from '@ologic/blocks';
+import { zLayout } from '@ologic/shared';
+import { parseVideo } from '../../packages/blocks/src/video/parse';
+
+const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', pages: [], menus: [], forms: [], posts: [], headings: [], data: {}, path: '/', pageNumber: 1, formSent: '', formError: '' };
+const html = (type: string, props: Record<string, unknown> = {}, extra: Partial<RenderContext> = {}, rows?: Record<string, string>[]) => {
+  const def = getBlock(type)!;
+  return renderToStaticMarkup(<>{def.render({ props: { ...def.defaults, ...props }, ctx: { ...ctx, ...extra }, blockId: 'b1', rows })}</>);
+};
+
+describe('adresses de vidéo', () => {
+  it('reconnaît YouTube, Vimeo et les fichiers', () => {
+    for (const url of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ', 'https://m.youtube.com/shorts/dQw4w9WgXcQ', 'https://www.youtube.com/embed/dQw4w9WgXcQ'])
+      expect(parseVideo(url)).toMatchObject({ embed: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1' });
+    expect(parseVideo('https://youtu.be/dQw4w9WgXcQ?t=42s')).toMatchObject({ embed: expect.stringContaining('&start=42') });
+    expect(parseVideo('https://vimeo.com/76979871')).toMatchObject({ embed: 'https://player.vimeo.com/video/76979871?autoplay=1&dnt=1' });
+    expect(parseVideo('https://vimeo.com/76979871/abc123')).toMatchObject({ embed: expect.stringContaining('&h=abc123') });
+    expect(parseVideo('https://exemple.ca/film.mp4?v=2')).toMatchObject({ kind: 'file' });
+    expect(parseVideo('/assets/film.webm')).toMatchObject({ kind: 'file' });
+  });
+  it('refuse le reste', () => {
+    for (const url of ['', '/contact', 'https://exemple.ca/watch?v=dQw4w9WgXcQ', 'https://youtube.com.exemple.ca/watch?v=dQw4w9WgXcQ', 'https://youtu.be/court', 'https://vimeo.com/about', 'http://exemple.ca/film.mp4', 'javascript:alert(1)'])
+      expect(parseVideo(url), url).toBeNull();
+  });
+});
+
+describe('nouveaux blocs', () => {
+  it('ne charge aucun lecteur avant le clic', () => {
+    const out = html('video', { url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Visite' });
+    expect(out).not.toContain('<iframe');
+    expect(out).not.toContain('<img');
+    expect(out).toContain('href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"');
+    expect(out).toContain('data-title="Visite"');
+  });
+  it('signale une adresse non reconnue dans l’éditeur seulement', () => {
+    expect(html('video', { url: '/x' }, { mode: 'edit' })).toContain('non reconnue');
+    expect(html('video', { url: '/x' })).toBe('');
+  });
+  it('affiche la bannière, les cartes et l’accordéon', () => {
+    expect(html('hero', { image: '/a.jpg', buttonLabel: 'Aller' })).toMatch(/ol-hero-image.*<h1>Bienvenue<\/h1>.*Aller/s);
+    expect(html('cards')).toContain('Deuxième atout');
+    const faq = html('accordion', { single: true, openFirst: true, items: [{ question: 'A ?', answer: '<p>a</p>' }, { question: 'B ?', answer: '<p>b</p>' }] });
+    expect(faq.match(/name="faq-b1"/g)).toHaveLength(2);
+    expect(faq.match(/ open=""/g)).toHaveLength(1);
+  });
+  it('n’assombrit pas la bannière par défaut et la met en pleine largeur sur demande', () => {
+    expect(html('hero', { image: '/a.jpg' })).toContain('opacity:0');
+    expect(html('hero')).not.toContain('ol-hero-full');
+    expect(html('hero', { fullWidth: true })).toContain('ol-hero-full');
+  });
+  it('remplit l’accordéon depuis une source', () => {
+    const out = html('accordion', {}, {}, [{ question: 'Depuis la source ?', answer: '<p>Oui</p>' }]);
+    expect(out).toContain('Depuis la source ?');
+    expect(out).not.toContain('Votre question');
+  });
+  it('construit le tableau à partir des colonnes associées', () => {
+    const rows = [{ c1: 'Chaise', c2: 'Bois' }, { c1: 'Table', c2: 'Bois' }, { c1: 'Lampe', c2: 'Métal' }];
+    const out = html('table', { columns: [{ label: 'Nom', filter: false }, { label: 'Matière', filter: true }], pageSize: 2 }, {}, rows);
+    expect(out).toContain('<th scope="col">Matière</th>');
+    expect(out.match(/<option/g)).toHaveLength(3);
+    expect(out.match(/<tr>/g)).toHaveLength(4);
+    expect(html('table', {}, {}, [])).toContain('Aucune donnée');
+  });
+  it('inscrit le titre de la bannière au sommaire', () => {
+    const layout = zLayout.parse({ sections: [{ id: 's1', blocks: [{ id: 'h', type: 'hero', props: { text: 'Accueil' }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } }] }] });
+    expect(collectHeadings(layout)).toEqual([{ blockId: 'h', anchor: 'accueil', level: 1, text: 'Accueil' }]);
+  });
+});

@@ -15,6 +15,9 @@ Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
+# Sans MongoDB : seul ce dossier est modifiable. Créez-le avant le premier démarrage et donnez-le à l'utilisateur
+# du service ( install -d -o ologicweb -m 700 /mnt/OlogicWeb/data ). Adaptez le chemin si DATA_DIR est indiqué.
+ReadWritePaths=-/mnt/OlogicWeb/data
 ProtectHome=true
 PrivateTmp=true
 

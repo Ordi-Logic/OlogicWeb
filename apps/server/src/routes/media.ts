@@ -1,7 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import type { GridFSFile, ObjectId } from 'mongodb';
 import { newId, type MediaItem } from '@ologic/shared';
-import type { Store } from '../db';
+import type { Store, StoredFile } from '../store';
 import { HttpError, notFound } from '../errors';
 
 export const MAX_MEDIA = 15 * 1024 * 1024;
@@ -16,15 +15,13 @@ export function sniffImage(b: Buffer): { type: string; ext: string } | null {
   return null;
 }
 
-const asId = (id: string) => id as unknown as ObjectId;
-
 export async function saveMedia(store: Store, id: string, filename: string, content: Buffer): Promise<void> {
   if (content.length > MAX_MEDIA) throw new HttpError(413, 'Image trop volumineuse (maximum 15 Mo)');
   const kind = sniffImage(content);
   if (!kind) throw new HttpError(400, `« ${filename} » n'est pas une image acceptée (JPEG, PNG, GIF, WebP ou AVIF)`);
   const name = `${filename.replace(/\.[^.]*$/, '').normalize('NFC').replace(/[^\p{L}\p{N} _-]+/gu, '-').slice(0, 120) || 'image'}.${kind.ext}`;
   await new Promise<void>((resolve, reject) => {
-    const up = store.media.openUploadStreamWithId(asId(id), name, { metadata: { contentType: kind.type } });
+    const up = store.media.openUploadStreamWithId(id, name, { metadata: { contentType: kind.type } });
     up.on('finish', () => resolve()).on('error', reject);
     up.end(content);
   });
@@ -32,11 +29,11 @@ export async function saveMedia(store: Store, id: string, filename: string, cont
 
 export async function readFile(bucket: Store['media'], id: string): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  for await (const c of bucket.openDownloadStream(asId(id))) chunks.push(c as Buffer);
+  for await (const c of bucket.openDownloadStream(id)) chunks.push(c as Buffer);
   return Buffer.concat(chunks);
 }
 
-export const mediaItem = (f: GridFSFile): MediaItem => {
+export const mediaItem = (f: StoredFile): MediaItem => {
   const id = String(f._id);
   return { _id: id, filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), size: f.length, uploadedAt: f.uploadDate.toISOString(), url: `/media/${id}/${encodeURIComponent(f.filename).replace(/[()']/g, '-')}` };
 };
@@ -49,7 +46,7 @@ export function registerMedia(app: FastifyInstance, store: Store) {
     for await (const part of req.files({ limits: { fileSize: MAX_MEDIA, files: 20 } })) {
       const id = newId();
       await saveMedia(store, id, part.filename || 'image', await part.toBuffer());
-      const [file] = await store.media.find({ _id: asId(id) }).toArray();
+      const [file] = await store.media.find({ _id: id }).toArray();
       saved.push(mediaItem(file));
     }
     if (!saved.length) throw new HttpError(400, 'Aucun fichier reçu');
@@ -57,13 +54,13 @@ export function registerMedia(app: FastifyInstance, store: Store) {
   });
 
   app.delete<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'ecriture' } }, async (req) => {
-    if (!(await store.media.find({ _id: asId(req.params.id) }).hasNext())) throw notFound('Image');
-    await store.media.delete(asId(req.params.id));
+    if (!(await store.media.find({ _id: req.params.id }).hasNext())) throw notFound('Image');
+    await store.media.delete(req.params.id);
     return { ok: true };
   });
 
   app.get<{ Params: { id: string } }>('/media/:id/*', async (req, reply) => {
-    const [file] = await store.media.find({ _id: asId(req.params.id) }).toArray();
+    const [file] = await store.media.find({ _id: req.params.id }).toArray();
     if (!file) throw notFound('Image');
     if (req.headers['if-none-match'] === `"${req.params.id}"`) return reply.code(304).send();
     return reply
@@ -71,6 +68,6 @@ export function registerMedia(app: FastifyInstance, store: Store) {
       .header('content-length', file.length)
       .header('cache-control', 'public, max-age=31536000, immutable')
       .header('etag', `"${req.params.id}"`)
-      .send(store.media.openDownloadStream(asId(req.params.id)));
+      .send(store.media.openDownloadStream(req.params.id));
   });
 }

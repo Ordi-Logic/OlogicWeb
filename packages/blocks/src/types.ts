@@ -6,7 +6,14 @@ export type BlockFieldKind =
   | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' }
   | { kind: 'number'; min: number; max: number }
   | { kind: 'select'; options: { value: string; label: string }[] }
-  | { kind: 'images' };
+  | { kind: 'images' }
+  /** Liste d'éléments saisis à la main; `empty` sert de valeur à un nouvel élément. */
+  | { kind: 'items'; itemLabel: string; fields: ItemField[]; empty: Record<string, string> };
+export interface ItemField {
+  key: string;
+  label: string;
+  kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link';
+}
 export type BlockField = BlockFieldKind & {
   key: string;
   label: string;
@@ -55,11 +62,16 @@ export interface BlockDefinition<P = Record<string, unknown>> {
   defaults: P;
   defaultSpan: number;
   fields: BlockField[];
-  /** Propriétés contenant du HTML, nettoyées à l'enregistrement. */
+  /** Propriétés contenant du HTML, nettoyées à l'enregistrement. `liste.champ` vise un champ de chaque élément. */
   htmlProps?: string[];
   bindable?: BindableProp[];
   /** true : le bloc affiche toutes les lignes; sinon seulement la première. */
   bindsList?: boolean;
+  /** Nombre de lignes proposé et maximal pour un bloc qui affiche une liste (12 et 100 par défaut). */
+  defaultLimit?: number;
+  maxLimit?: number;
+  /** Colonnes de tableau : les propriétés `c1`, `c2`… se règlent avec leur en-tête dans le panneau Données. */
+  tableColumns?: number;
   /** Applique une ligne de données aux propriétés (par défaut : copie clé à clé). */
   applyRow?: (props: P, row: Record<string, string>) => P;
   render: (args: RenderArgs<P>) => ReactNode;

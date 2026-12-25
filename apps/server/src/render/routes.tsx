@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { newId, validateSubmission, type Page } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
-import type { Store } from '../db';
+import type { Store } from '../store';
 import type { Env } from '../env';
 import { notFound } from '../errors';
 import { escapeHtml } from '../sanitize';

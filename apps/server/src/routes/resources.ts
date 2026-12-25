@@ -1,9 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import type { Collection } from 'mongodb';
 import { z } from 'zod';
 import { newId, zSettings, type DataSource, type Role } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
-import type { Store } from '../db';
+import type { Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../normalize';
 import { getSettings } from '../render/context';
@@ -24,7 +23,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   const lookup = typeLookup(store);
 
   function resource<C extends Resource>(name: C, o: Options<C>) {
-    const col = store.db.collection(name) as unknown as Collection<{ _id: string }>;
+    const col = store.collection<{ _id: string }>(name);
     const view = (d: unknown) => (o.view ? o.view(d as Docs[C]) : (d as Docs[C]));
     const read = { config: { access: o.read ?? ('lecture' as Role) } };
     const write = { config: { access: o.write }, bodyLimit: 4 * 1024 * 1024 };

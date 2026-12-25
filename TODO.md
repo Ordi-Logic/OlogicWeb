@@ -1,0 +1,1 @@
+- [ ] **Médias** : Drag and drop des images pour leur ajout.

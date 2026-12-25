@@ -1,6 +1,6 @@
 import { newId, zExport, type Content, type ExportFile, type Layout, type Template, type Theme } from '@ologic/shared';
 import { normalize } from './normalize';
-import type { Store } from './db';
+import type { Store } from './store';
 import { notFound } from './errors';
 import site from '../../../templates/site.json';
 import vierge from '../../../templates/pages/vierge.json';

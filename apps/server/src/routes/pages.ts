@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { newId, slugify, zBinding, zContent, zId, zSlug, type Page } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
-import type { Store } from '../db';
+import type { Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { cleanContent } from '../normalize';
 import { getSettings, getTheme, getZones, siteContext } from '../render/context';

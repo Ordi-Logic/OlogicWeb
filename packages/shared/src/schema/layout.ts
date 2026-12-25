@@ -54,7 +54,7 @@ export const zBinding = z.object({
   sourceId: zId,
   filters: z.array(z.object({ field: zPath, op: z.enum(FILTER_OPS), value: z.string().max(500) })).max(10).default([]),
   sort: z.object({ field: zPath, dir: z.enum(['asc', 'desc']) }).nullable().default(null),
-  limit: z.number().int().min(1).max(100).default(12),
+  limit: z.number().int().min(1).max(1000).default(12),
   /** propriété du bloc -> champ de la source */
   map: z.record(z.string(), z.union([zPath, z.literal('')])).default({}),
 });

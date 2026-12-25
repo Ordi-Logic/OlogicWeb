@@ -14,6 +14,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build apps/admin && node scripts/build-server.mjs",
     "start": "node --env-file-if-exists=.env apps/server/dist/server.js",
+    "migrate": "node --env-file-if-exists=.env apps/server/dist/migrate.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",

@@ -10,7 +10,7 @@ import { ZodError } from 'zod';
 import { registerAuth } from './auth/plugin';
 import { registerAuthRoutes } from './auth/routes';
 import { createDataService } from './data/bindings';
-import type { Store } from './db';
+import type { Store } from './store';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import { registerPublic } from './render/routes';
@@ -20,7 +20,7 @@ import { registerPages } from './routes/pages';
 import { registerResources } from './routes/resources';
 import { registerTransfer } from './transfer/routes';
 
-const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void }
 

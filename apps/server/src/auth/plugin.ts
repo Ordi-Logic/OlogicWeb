@@ -3,7 +3,7 @@ import '@fastify/rate-limit';
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { hasRole, ROLE_LABELS, type PublicUser, type Role } from '@ologic/shared';
-import type { Store, UserDoc } from '../db';
+import type { Store, UserDoc } from '../store';
 import type { Env } from '../env';
 import { HttpError } from '../errors';
 
