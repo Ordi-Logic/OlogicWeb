@@ -1,0 +1,108 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-contact",
+        "name": "Contact",
+        "description": "Formulaire et coordonnées",
+        "content": {
+          "title": "Contact",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "co-s69",
+                "name": "Contact",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "72px",
+                      "bottom": "72px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "co-b66",
+                    "type": "title",
+                    "props": {
+                      "text": "Écrivez-nous",
+                      "level": "1",
+                      "subtitle": "Indiquez votre délai de réponse habituel."
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "co-b67",
+                    "type": "form",
+                    "props": {
+                      "formId": "form-contact"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 7,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "co-b68",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>Coordonnées</h3><p>Votre adresse<br>Votre ville</p><p>Votre téléphone</p><h3>Heures d’ouverture</h3><p>Lundi au vendredi, 9 h à 17 h</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 9,
+                        "span": 4,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "background": "var(--surface)",
+                        "padding": {
+                          "top": "28px",
+                          "right": "28px",
+                          "bottom": "28px",
+                          "left": "28px"
+                        },
+                        "borderRadius": "var(--radius)",
+                        "alignSelf": "start"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

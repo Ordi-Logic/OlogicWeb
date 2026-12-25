@@ -1,0 +1,33 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "themes",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "themes": [
+      {
+        "_id": "theme-entreprise",
+        "name": "Entreprise",
+        "description": "Clair et structuré, pour services et PME",
+        "tokens": {
+          "colors": {
+            "background": "#ffffff",
+            "surface": "#eef3f7",
+            "text": "#14263a",
+            "muted": "#4d6073",
+            "primary": "#0b5394",
+            "onPrimary": "#ffffff",
+            "accent": "#d9730d",
+            "border": "#d3dde6"
+          },
+          "fontHeading": "work-sans",
+          "fontBody": "work-sans",
+          "headingWeight": "650",
+          "scale": 1.25,
+          "radius": "4px"
+        },
+        "css": ".ol-site-header {\n  border-top: 5px solid var(--primary);\n  border-bottom: 1px solid var(--border);\n}\n"
+      }
+    ]
+  }
+}

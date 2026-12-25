@@ -1,0 +1,230 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-portfolio",
+        "name": "Portfolio",
+        "description": "Mosaïque de réalisations",
+        "content": {
+          "title": "Portfolio",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "po-s52",
+                "name": "Introduction",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "96px",
+                      "bottom": "48px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "po-b51",
+                    "type": "title",
+                    "props": {
+                      "text": "Réalisations choisies",
+                      "level": "1",
+                      "subtitle": "Votre discipline, votre ville, votre disponibilité."
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 9,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "po-s57",
+                "name": "Mosaïque",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "0px",
+                      "bottom": "72px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "po-b53",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/ville.svg",
+                          "alt": "Remplacez cette image",
+                          "caption": "Projet, année"
+                        }
+                      ],
+                      "ratio": "16/9"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 8,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "po-b54",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/formes.svg",
+                          "alt": "Remplacez cette image",
+                          "caption": "Projet, année"
+                        }
+                      ],
+                      "ratio": "auto"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 9,
+                        "span": 4,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    },
+                    "css": "img {\n  aspect-ratio: 8 / 9.3;\n  object-fit: cover;\n}"
+                  },
+                  {
+                    "id": "po-b55",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/vagues.svg",
+                          "alt": "Remplacez cette image",
+                          "caption": "Projet, année"
+                        }
+                      ],
+                      "ratio": "4/3"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 5,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "po-b56",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/atelier.svg",
+                          "alt": "Remplacez cette image",
+                          "caption": "Projet, année"
+                        }
+                      ],
+                      "ratio": "16/9"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 6,
+                        "span": 7,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "po-s60",
+                "name": "Contact",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "56px",
+                      "bottom": "88px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "po-b58",
+                    "type": "title",
+                    "props": {
+                      "text": "Travaillons ensemble",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 8,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "po-b59",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<p>Dites quel type de mandat vous intéresse.</p>",
+                      "buttonLabel": "Écrivez-moi",
+                      "buttonHref": "/contact",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 8,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

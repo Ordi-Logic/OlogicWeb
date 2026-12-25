@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import { getBlock } from '@ologic/blocks';
+import { effectivePlacements, slugify, zSlug, type Block, type Section, type Style } from '@ologic/shared';
+import { useCan } from '../api';
+import { CodeEditor } from '../components/CodeEditor';
+import { ImageInput } from '../components/MediaPicker';
+import { Button, Empty, Field, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
+import { DataPanel } from './DataPanel';
+import { findBlock, placeBlock } from './ops';
+import { PropFields } from './PropFields';
+import { edit, useEditor } from './store';
+import { StylePanel } from './StylePanel';
+
+const DEVICE_LABEL = { desktop: 'ordinateur', tablet: 'tablette', mobile: 'mobile' };
+type Tab = 'contenu' | 'disposition' | 'style' | 'donnees' | 'css';
+
+function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string][]; value: T; onChange: (t: T) => void }) {
+  return <div className="tabs" role="tablist">{tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={t === value} onClick={() => onChange(t)}>{l}</button>)}</div>;
+}
+
+function BlockInspector({ block, section, error }: { block: Block; section: Section; error?: string }) {
+  const [tab, setTab] = useState<Tab>('contenu');
+  const device = useEditor((s) => s.device);
+  const def = getBlock(block.type);
+  const p = effectivePlacements(section.blocks, device).get(block.id)!;
+  const update = (fn: (b: Block) => void, key: string) => edit((c) => { const f = findBlock(c, block.id); if (f) fn(f.block); }, `${block.id}:${key}`);
+  const place = (patch: Partial<typeof p>) => edit((c) => placeBlock(findBlock(c, block.id)!.section, block.id, device, { ...p, ...patch }), `${block.id}:place`);
+  const custom = device !== 'desktop' && block.layout[device] !== undefined;
+  return (
+    <>
+      <h2 className="panel-title">{def?.label ?? block.type}</h2>
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[['contenu', 'Contenu'], ['disposition', 'Disposition'], ['style', 'Style'], ...(def?.bindable ? [['donnees', 'Données'] as [Tab, string]] : []), ['css', 'CSS']]} />
+      <div className="panel-body" key={block.id}>
+        {tab === 'contenu' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>Bloc inconnu</Empty>)}
+        {tab === 'disposition' && (
+          <>
+            <p className="hint">Position pour l'écran : <strong>{DEVICE_LABEL[device]}</strong></p>
+            <div className="two">
+              <NumberField label="Colonne" min={1} max={12} value={p.col} onChange={(col) => place({ col, span: Math.min(p.span, 13 - col) })} />
+              <NumberField label="Largeur (colonnes)" min={1} max={13 - p.col} value={p.span} onChange={(span) => place({ span })} />
+              <NumberField label="Rangée" min={1} max={200} value={p.row} onChange={(row) => place({ row })} />
+              <NumberField label="Hauteur (rangées)" min={1} max={50} value={p.rowSpan} onChange={(rowSpan) => place({ rowSpan })} />
+            </div>
+            {custom ? (
+              <Button onClick={() => edit((c) => findBlock(c, block.id)!.section.blocks.forEach((b) => delete b.layout[device as 'tablet']))}>Rétablir la disposition automatique</Button>
+            ) : device !== 'desktop' && <p className="hint">{device === 'mobile' ? 'Disposition automatique : les blocs s’empilent en pleine largeur.' : 'Disposition automatique : identique à l’ordinateur.'} Déplacez un bloc pour la personnaliser.</p>}
+          </>
+        )}
+        {tab === 'style' && <StylePanel style={block.style} device={device} onChange={(fn) => update((b) => fn((b.style[device] ??= {}) as Style), `style-${device}`)} />}
+        {tab === 'donnees' && <DataPanel block={block} error={error} onChange={(b) => update((x) => void (x.binding = b), 'binding')} />}
+        {tab === 'css' && (
+          <>
+            <p className="hint">Ce CSS ne touche que ce bloc. Écrivez des propriétés seules (<code>color: red;</code>) ou des règles pour ses éléments (<code>h2 {'{ … }'}</code>, <code>&amp;:hover {'{ … }'}</code>).</p>
+            <CodeEditor label="CSS du bloc" value={block.css} onChange={(v) => update((b) => void (b.css = v), 'css')} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function SectionInspector({ section }: { section: Section }) {
+  const [tab, setTab] = useState<'reglages' | 'style'>('reglages');
+  const device = useEditor((s) => s.device);
+  const update = (fn: (s: Section) => void, key: string) => edit((c) => { const s = c.layout.sections.find((x) => x.id === section.id); if (s) fn(s); }, `${section.id}:${key}`);
+  return (
+    <>
+      <h2 className="panel-title">Section</h2>
+      <Tabs value={tab} onChange={setTab} tabs={[['reglages', 'Réglages'], ['style', 'Style']]} />
+      <div className="panel-body" key={section.id}>
+        {tab === 'reglages' ? (
+          <>
+            <TextField label="Nom" help="Visible dans l'éditeur seulement." value={section.name} onChange={(v) => update((s) => void (s.name = v), 'name')} />
+            <SelectField label="Largeur du contenu" value={section.width} options={[{ value: 'contained', label: 'Centrée' }, { value: 'full', label: 'Pleine largeur' }]} onChange={(v) => update((s) => void (s.width = v as Section['width']), 'width')} />
+            {section.zones.length > 0 && <Button onClick={() => update((s) => void (s.zones = []), 'zones')}>Retirer les emplacements guides</Button>}
+          </>
+        ) : <StylePanel section style={section.style} device={device} onChange={(fn) => update((s) => fn((s.style[device] ??= {}) as Style), `style-${device}`)} />}
+      </div>
+    </>
+  );
+}
+
+function PageInspector() {
+  const { content, slug, page } = useEditor();
+  const [tab, setTab] = useState<'page' | 'css'>('page');
+  const slugCheck = zSlug.safeParse(slug);
+  const seo = (patch: Partial<typeof content.seo>) => edit((c) => void Object.assign(c.seo, patch), 'seo');
+  return (
+    <>
+      <h2 className="panel-title">{page?.kind === 'page' ? 'Page' : content.title}</h2>
+      <Tabs value={tab} onChange={setTab} tabs={[['page', 'Réglages'], ['css', 'CSS']]} />
+      <div className="panel-body">
+        {tab === 'css' ? (
+          <>
+            <p className="hint">Ce CSS s'applique à cette page seulement. Le CSS de tout le site se trouve dans Thèmes.</p>
+            <CodeEditor label="CSS de la page" height="420px" value={content.css} onChange={(v) => edit((c) => void (c.css = v), 'css')} />
+          </>
+        ) : page?.kind === 'page' ? (
+          <>
+            <TextField label="Titre" value={content.title} onChange={(v) => edit((c) => void (c.title = v), 'title')} />
+            <Field label="Adresse" error={slugCheck.success ? undefined : slugCheck.error.issues[0].message}>
+              {(id) => <div className="row"><span className="prefix">/</span><input id={id} value={slug} onChange={(e) => useEditor.setState({ slug: e.target.value })} onBlur={() => !zSlug.safeParse(slug).success && useEditor.setState({ slug: slug.split('/').map(slugify).filter(Boolean).join('/') || page.slug })} /></div>}
+            </Field>
+            <h3>Moteurs de recherche et partage</h3>
+            <TextField label="Titre affiché" placeholder={content.title} value={content.seo.title} onChange={(title) => seo({ title })} />
+            <TextArea label="Description" value={content.seo.description} onChange={(description) => seo({ description })} />
+            <ImageInput label="Image de partage" value={content.seo.image} onChange={(image) => seo({ image })} />
+            <Toggle label="Cacher aux moteurs de recherche" checked={content.seo.noindex} onChange={(noindex) => seo({ noindex })} />
+          </>
+        ) : <p className="hint">Cette zone apparaît sur toutes les pages du site.</p>}
+      </div>
+    </>
+  );
+}
+
+export function Inspector({ errors }: { errors: Record<string, string> }) {
+  const { content, selection } = useEditor();
+  const canEdit = useCan('ecriture');
+  const found = selection?.kind === 'block' ? findBlock(content, selection.id) : null;
+  const section = selection?.kind === 'section' ? content.layout.sections.find((s) => s.id === selection.id) : null;
+  return (
+    <aside className="panel inspector" aria-label="Propriétés">
+      <fieldset className="plain" disabled={!canEdit}>
+        {found ? <BlockInspector block={found.block} section={found.section} error={errors[found.block.id]} /> : section ? <SectionInspector section={section} /> : <PageInspector />}
+      </fieldset>
+    </aside>
+  );
+}

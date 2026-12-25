@@ -1,0 +1,45 @@
+import sanitizeHtml from 'sanitize-html';
+import { getBlock } from '@ologic/blocks';
+import { entryValuesSchema, isSafeHref, type ContentType, type Layout } from '@ologic/shared';
+import { HttpError } from './errors';
+
+const TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'a', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'hr', 'img', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'sub', 'sup'];
+
+export const cleanHtml = (html: string) =>
+  sanitizeHtml(html, {
+    allowedTags: TAGS,
+    allowedAttributes: { a: ['href', 'target', 'rel', 'title'], img: ['src', 'alt', 'width', 'height', 'loading'], p: ['style'], h2: ['style'], h3: ['style'], h4: ['style'], ol: ['start'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'] },
+    allowedStyles: { '*': { 'text-align': [/^(left|right|center|justify)$/] } },
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+    allowedSchemesByTag: { img: ['http', 'https'] },
+    allowProtocolRelative: false,
+    transformTags: {
+      a: (tagName, attribs) => ({ tagName, attribs: { ...attribs, ...(attribs.target === '_blank' ? { rel: 'noopener noreferrer' } : {}), ...(attribs.href && !isSafeHref(attribs.href) ? { href: '#' } : {}) } }),
+    },
+  });
+
+export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Valide les propriétés de chaque bloc selon sa définition et nettoie son HTML. */
+export function cleanLayout(layout: Layout): Layout {
+  return {
+    sections: layout.sections.map((s) => ({
+      ...s,
+      blocks: s.blocks.map((b) => {
+        const def = getBlock(b.type);
+        if (!def) throw new HttpError(400, `Type de bloc inconnu : ${b.type}`);
+        const props = def.schema.parse(b.props) as Record<string, unknown>;
+        for (const key of def.htmlProps ?? []) props[key] = cleanHtml(String(props[key] ?? ''));
+        const known = new Set(def.bindable?.map((p) => p.key));
+        const binding = b.binding && def.bindable ? { ...b.binding, map: Object.fromEntries(Object.entries(b.binding.map).filter(([k]) => known.has(k))) } : null;
+        return { ...b, props, binding };
+      }),
+    })),
+  };
+}
+
+export function cleanEntryValues(type: ContentType, values: Record<string, unknown>) {
+  const out = entryValuesSchema(type).parse(values) as Record<string, unknown>;
+  for (const f of type.fields) if (f.type === 'richtext') out[f.key] = cleanHtml(String(out[f.key] ?? ''));
+  return out;
+}

@@ -1,0 +1,145 @@
+import type { FastifyInstance } from 'fastify';
+import type { Collection } from 'mongodb';
+import { z } from 'zod';
+import { newId, zSettings, type DataSource, type Role } from '@ologic/shared';
+import type { DataService } from '../data/bindings';
+import type { Store } from '../db';
+import { HttpError, notFound } from '../errors';
+import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../normalize';
+import { getSettings } from '../render/context';
+import { builtinTemplates } from '../templates';
+
+type Resource = Exclude<keyof Docs, 'pages'>;
+interface Options<C extends Resource> {
+  write: Role;
+  read?: Role;
+  sort?: Record<string, 1 | -1>;
+  /** Transformation avant écriture; `prev` est null à la création. */
+  before?: (next: Docs[C], prev: Docs[C] | null, userName: string) => Promise<Docs[C]> | Docs[C];
+  beforeDelete?: (id: string) => Promise<void>;
+  view?: (doc: Docs[C]) => Docs[C];
+}
+
+export function registerResources(app: FastifyInstance, store: Store, data: DataService) {
+  const lookup = typeLookup(store);
+
+  function resource<C extends Resource>(name: C, o: Options<C>) {
+    const col = store.db.collection(name) as unknown as Collection<{ _id: string }>;
+    const view = (d: unknown) => (o.view ? o.view(d as Docs[C]) : (d as Docs[C]));
+    const read = { config: { access: o.read ?? ('lecture' as Role) } };
+    const write = { config: { access: o.write }, bodyLimit: 4 * 1024 * 1024 };
+    const url = `/api/${name}`;
+
+    app.get(url, read, async () => (await col.find().sort(o.sort ?? { name: 1 }).toArray()).map(view));
+    app.get<{ Params: { id: string } }>(`${url}/:id`, read, async (req) => {
+      const doc = await col.findOne({ _id: req.params.id });
+      if (!doc) throw notFound();
+      return view(doc);
+    });
+    app.post<{ Body: Record<string, unknown> }>(url, write, async (req) => {
+      const now = new Date().toISOString();
+      const doc = await normalize(name, { ...req.body, _id: newId(), createdAt: now, updatedAt: now }, lookup);
+      const ready = o.before ? await o.before(doc, null, req.user!.name) : doc;
+      await col.insertOne(ready);
+      return view(ready);
+    });
+    app.put<{ Params: { id: string }; Body: Record<string, unknown> }>(`${url}/:id`, write, async (req) => {
+      const prev = (await col.findOne({ _id: req.params.id })) as Docs[C] | null;
+      if (!prev) throw notFound();
+      const doc = await normalize(name, { ...req.body, _id: prev._id, createdAt: prev.createdAt, updatedAt: new Date().toISOString() }, lookup);
+      const ready = o.before ? await o.before(doc, prev, req.user!.name) : doc;
+      await col.replaceOne({ _id: prev._id }, ready);
+      return view(ready);
+    });
+    app.delete<{ Params: { id: string } }>(`${url}/:id`, write, async (req) => {
+      await o.beforeDelete?.(req.params.id);
+      if (!(await col.deleteOne({ _id: req.params.id })).deletedCount) throw notFound();
+      return { ok: true };
+    });
+  }
+
+  resource('themes', {
+    write: 'admin',
+    beforeDelete: async (id) => {
+      if ((await getSettings(store)).activeThemeId === id) throw new HttpError(409, 'Ce thème est utilisé par le site. Activez-en un autre avant de le supprimer.');
+    },
+  });
+  resource('menus', { write: 'ecriture' });
+  resource('forms', {
+    write: 'ecriture',
+    beforeDelete: async (id) => void (await store.submissions.deleteMany({ formId: id })),
+  });
+  resource('templates', { write: 'ecriture' });
+  resource('contentTypes', {
+    write: 'admin',
+    beforeDelete: async (id) => void (await store.entries.deleteMany({ typeId: id })),
+  });
+  resource('entries', { write: 'ecriture', sort: { createdAt: -1 } });
+  resource('dataSources', { write: 'admin', view: maskSource, before: (next: DataSource, prev) => keepSecrets(next, prev) });
+  resource('posts', {
+    write: 'ecriture',
+    sort: { createdAt: -1 },
+    before: (next, prev, userName) => ({
+      ...next,
+      author: next.author || prev?.author || userName,
+      publishedAt: next.publishedAt ?? (next.status === 'published' ? new Date().toISOString() : null),
+    }),
+  });
+
+  app.get('/api/templates/builtin', { config: { access: 'lecture' } }, () => builtinTemplates);
+
+  /* ---------- Réglages ---------- */
+  app.get('/api/settings', { config: { access: 'lecture' } }, () => getSettings(store));
+  app.put<{ Body: Record<string, unknown> }>('/api/settings', { config: { access: 'admin' } }, async (req) => {
+    const next = zSettings.parse({ ...(await getSettings(store)), ...req.body, _id: 'site', updatedAt: new Date().toISOString() });
+    if (next.homePageId && !(await store.pages.findOne({ _id: next.homePageId, kind: 'page' }))) throw new HttpError(400, "La page d'accueil choisie n'existe pas");
+    if (next.activeThemeId && !(await store.themes.findOne({ _id: next.activeThemeId }))) throw new HttpError(400, "Le thème choisi n'existe pas");
+    await store.settings.replaceOne({ _id: 'site' }, next, { upsert: true });
+    return next;
+  });
+
+  /* ---------- Réponses de formulaires ---------- */
+  app.get<{ Params: { id: string }; Querystring: { page?: string } }>('/api/forms/:id/submissions', { config: { access: 'ecriture' } }, async (req) => {
+    const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+    const [items, total] = await Promise.all([
+      store.submissions.find({ formId: req.params.id }).sort({ createdAt: -1 }).skip((page - 1) * 50).limit(50).toArray(),
+      store.submissions.countDocuments({ formId: req.params.id }),
+    ]);
+    return { items, total, pageSize: 50 };
+  });
+  app.get<{ Params: { id: string } }>('/api/forms/:id/submissions.csv', { config: { access: 'ecriture' } }, async (req, reply) => {
+    const form = await store.forms.findOne({ _id: req.params.id });
+    if (!form) throw notFound('Formulaire');
+    const cell = (v: unknown) => {
+      let s = Array.isArray(v) ? v.join(', ') : v === true ? 'Oui' : v === false ? 'Non' : String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // empêche un tableur d'exécuter une formule
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const rows = [['Date', 'Page', ...form.fields.map((f) => f.label)].map(cell).join(';')];
+    for await (const s of store.submissions.find({ formId: form._id }).sort({ createdAt: -1 })) rows.push([s.createdAt, s.page, ...form.fields.map((f) => s.values[f.name])].map(cell).join(';'));
+    return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="reponses.csv"').send('\ufeff' + rows.join('\r\n'));
+  });
+  app.delete<{ Params: { id: string } }>('/api/submissions/:id', { config: { access: 'ecriture' } }, async (req) => {
+    if (!(await store.submissions.deleteOne({ _id: req.params.id })).deletedCount) throw notFound('Réponse');
+    return { ok: true };
+  });
+
+  /* ---------- Sources de données ---------- */
+  app.post<{ Body: Record<string, unknown> }>('/api/data/test', { config: { access: 'admin' } }, async (req) => {
+    const next = await normalize('dataSources', { name: 'Essai', ...req.body, _id: typeof req.body?._id === 'string' ? req.body._id : newId() }, lookup);
+    const source = keepSecrets(next, await store.dataSources.findOne({ _id: next._id }));
+    try {
+      return await data.test(source);
+    } catch (e) {
+      throw new HttpError(502, e instanceof Error ? e.message : 'Échec de la requête');
+    }
+  });
+  app.get<{ Params: { id: string } }>('/api/data/fields/:id', { config: { access: 'lecture' } }, async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    try {
+      return await data.apiFields(id);
+    } catch (e) {
+      throw new HttpError(502, e instanceof Error ? e.message : 'Échec de la requête');
+    }
+  });
+}

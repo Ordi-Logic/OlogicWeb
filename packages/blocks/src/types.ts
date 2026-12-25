@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import type { z } from 'zod';
+import type { Form, Menu } from '@ologic/shared';
+
+export type BlockFieldKind =
+  | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' }
+  | { kind: 'number'; min: number; max: number }
+  | { kind: 'select'; options: { value: string; label: string }[] }
+  | { kind: 'images' };
+export type BlockField = BlockFieldKind & {
+  key: string;
+  label: string;
+  help?: string;
+  /** Affiche le champ seulement si une autre propriété a cette valeur. */
+  when?: { key: string; is: unknown };
+};
+
+/** `kind` détermine le nettoyage appliqué par le serveur aux valeurs liées. */
+export interface BindableProp {
+  key: string;
+  label: string;
+  kind: 'text' | 'html' | 'link' | 'image';
+}
+
+export interface PageRef { _id: string; title: string; slug: string; isHome: boolean }
+export interface PostSummary { _id: string; title: string; slug: string; excerpt: string; cover: string; category: string; publishedAt: string | null }
+export interface Heading { blockId: string; anchor: string; level: number; text: string }
+
+export interface RenderContext {
+  mode: 'edit' | 'public';
+  siteName: string;
+  language: string;
+  pages: PageRef[];
+  menus: Menu[];
+  forms: Form[];
+  posts: PostSummary[];
+  headings: Heading[];
+  /** Données liées, déjà associées aux propriétés et nettoyées, par identifiant de bloc. */
+  data: Record<string, Record<string, string>[]>;
+  path: string;
+  pageNumber: number;
+  formSent: string;
+  formError: string;
+}
+
+export interface RenderArgs<P> { props: P; ctx: RenderContext; blockId: string; rows: Record<string, string>[] | undefined }
+
+export interface BlockDefinition<P = Record<string, unknown>> {
+  type: string;
+  label: string;
+  /** Nom d'icône lucide-react. */
+  icon: string;
+  description: string;
+  schema: z.ZodType<P>;
+  defaults: P;
+  defaultSpan: number;
+  fields: BlockField[];
+  /** Propriétés contenant du HTML, nettoyées à l'enregistrement. */
+  htmlProps?: string[];
+  bindable?: BindableProp[];
+  /** true : le bloc affiche toutes les lignes; sinon seulement la première. */
+  bindsList?: boolean;
+  /** Applique une ligne de données aux propriétés (par défaut : copie clé à clé). */
+  applyRow?: (props: P, row: Record<string, string>) => P;
+  render: (args: RenderArgs<P>) => ReactNode;
+}
+
+export function defineBlock<S extends z.ZodType>(def: Omit<BlockDefinition<z.output<S>>, 'schema'> & { schema: S }) {
+  return def as unknown as BlockDefinition;
+}

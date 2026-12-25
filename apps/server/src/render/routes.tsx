@@ -1,0 +1,121 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { newId, validateSubmission, type Page } from '@ologic/shared';
+import type { DataService } from '../data/bindings';
+import type { Store } from '../db';
+import type { Env } from '../env';
+import { notFound } from '../errors';
+import { escapeHtml } from '../sanitize';
+import { getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
+import { Message, PostView, renderDocument } from './document';
+
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env) {
+  const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
+  const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(body);
+
+  async function shell(req: FastifyRequest, draft?: Page) {
+    const settings = await getSettings(store);
+    const [theme, zones, ctx] = await Promise.all([getTheme(store, settings), getZones(store), siteContext(store, settings, 'public')]);
+    const q = req.query as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === 'string' ? v : '');
+    return {
+      settings,
+      theme,
+      header: draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null),
+      footer: draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null),
+      ctx: { ...ctx, path: req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+    };
+  }
+
+  async function sendPage(req: FastifyRequest, reply: FastifyReply, page: Page, preview = false) {
+    const s = await shell(req, preview ? page : undefined);
+    const content = page.kind !== 'page' ? null : preview ? page.draft : page.published!;
+    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const ctx = await withLayouts(s.ctx, data, content?.layout ?? { sections: [] }, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
+    const isHome = page._id === s.settings.homePageId;
+    const seo = content?.seo;
+    return html(reply, renderDocument({
+      ...s,
+      ctx,
+      content,
+      notice: preview ? 'Aperçu du brouillon : cette version n’est pas visible du public.' : undefined,
+      head: {
+        title: seo?.title || (isHome ? s.settings.siteName : (content?.title ?? 'Aperçu')),
+        description: seo?.description || (isHome ? s.settings.description : ''),
+        image: seo?.image,
+        noindex: preview || seo?.noindex,
+        canonical: preview ? undefined : base(req) + (isHome ? '/' : `/${page.slug}`),
+      },
+    }));
+  }
+
+  async function send404(req: FastifyRequest, reply: FastifyReply) {
+    const s = await shell(req);
+    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const ctx = await withLayouts(s.ctx, data, { sections: [] }, others);
+    reply.code(404);
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: 'Page introuvable', noindex: true }, children: <Message title="Page introuvable" text="Cette adresse n’existe pas ou n’est plus publiée." /> }));
+  }
+
+  app.get<{ Params: { id: string } }>('/api/pages/:id/preview', { config: { access: 'lecture' } }, async (req, reply) => {
+    const page = await store.pages.findOne({ _id: req.params.id });
+    if (!page) throw notFound('Page');
+    return sendPage(req, reply, page, true);
+  });
+
+  app.get('/robots.txt', async (req, reply) => reply.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${base(req)}/sitemap.xml\n`));
+
+  app.get('/sitemap.xml', async (req, reply) => {
+    const [settings, pages, posts] = await Promise.all([
+      getSettings(store),
+      store.pages.find({ kind: 'page', published: { $ne: null }, 'published.seo.noindex': { $ne: true } }, { projection: { slug: 1 } }).toArray(),
+      store.posts.find({ status: 'published' }, { projection: { slug: 1 } }).toArray(),
+    ]);
+    const urls = [...pages.map((p) => (p._id === settings.homePageId ? '/' : `/${p.slug}`)), ...posts.map((p) => `/articles/${p.slug}`)];
+    return reply.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${escapeHtml(base(req) + u)}</loc></url>`).join('')}</urlset>`);
+  });
+
+  app.get<{ Params: { slug: string } }>('/articles/:slug', async (req, reply) => {
+    const post = await store.posts.findOne({ slug: req.params.slug, status: 'published' });
+    if (!post) return send404(req, reply);
+    const s = await shell(req);
+    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const ctx = await withLayouts(s.ctx, data, { sections: [] }, others);
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', canonical: `${base(req)}/articles/${post.slug}` }, children: <PostView post={post} language={s.settings.language} /> }));
+  });
+
+  app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/forms/:id', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } }, bodyLimit: 256 * 1024 }, async (req, reply) => {
+    const form = await store.forms.findOne({ _id: req.params.id });
+    if (!form) throw notFound('Formulaire');
+    const body = req.body ?? {};
+    const raw = typeof body._page === 'string' ? body._page : '/';
+    const page = /^\/(?![/\\])[^\s\\]*$/.test(raw) ? raw.split(/[?#]/)[0] : '/';
+    const wantsJson = req.headers.accept?.includes('application/json');
+    const result = validateSubmission(form, body);
+    // Champ piège rempli : on répond comme si tout allait bien, sans rien enregistrer.
+    const trapped = Boolean(body._site_web);
+    if (!trapped && !result.ok) {
+      if (wantsJson) return reply.code(400).send({ error: 'Vérifiez les champs indiqués.', fields: result.errors });
+      return reply.redirect(`${page}?erreur=${form._id}#form-${form._id}`, 303);
+    }
+    if (!trapped) await store.submissions.insertOne({ _id: newId(), formId: form._id, values: result.values, page, createdAt: new Date().toISOString() });
+    if (wantsJson) return { message: form.successMessage };
+    return reply.redirect(`${page}?envoye=${form._id}#form-${form._id}`, 303);
+  });
+
+  app.get('/', async (req, reply) => {
+    const settings = await getSettings(store);
+    const page = await store.pages.findOne({ _id: settings.homePageId, published: { $ne: null } });
+    if (page) return sendPage(req, reply, page);
+    if (!(await store.users.countDocuments({}, { limit: 1 }))) return reply.redirect('/admin/setup');
+    return send404(req, reply);
+  });
+
+  app.get<{ Params: { '*': string } }>('/*', async (req, reply) => {
+    const slug = req.params['*'].replace(/\/+$/, '');
+    const page = await store.pages.findOne({ slug, kind: 'page', published: { $ne: null } });
+    if (!page) return send404(req, reply);
+    const settings = await getSettings(store);
+    if (page._id === settings.homePageId) return reply.redirect('/', 302);
+    return sendPage(req, reply, page);
+  });
+}

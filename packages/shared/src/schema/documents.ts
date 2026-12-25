@@ -1,0 +1,294 @@
+import { z } from 'zod';
+import { RESERVED_SLUGS, SLUG_RE, zCss, zHref, zId, zImage, zStamps } from './common';
+import { zLayout } from './layout';
+
+export const ROLES = ['lecture', 'ecriture', 'admin'] as const;
+export const zRole = z.enum(ROLES);
+export type Role = z.infer<typeof zRole>;
+export const ROLE_LABELS: Record<Role, string> = { lecture: 'Lecture', ecriture: 'Écriture', admin: 'Administrateur' };
+export const hasRole = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed);
+
+const zName = z.string().trim().min(1, 'Nom requis').max(200);
+
+/* ---------- Pages ---------- */
+export const zContent = z.object({
+  title: z.string().trim().min(1, 'Titre requis').max(200),
+  seo: z
+    .object({
+      title: z.string().max(200).default(''),
+      description: z.string().max(500).default(''),
+      image: zImage.default(''),
+      noindex: z.boolean().default(false),
+    })
+    .prefault({}),
+  css: z.string().max(200000).default(''),
+  layout: zLayout.prefault({}),
+});
+export type Content = z.infer<typeof zContent>;
+
+export const zSlug = z
+  .string()
+  .max(200)
+  .regex(SLUG_RE, 'Adresse invalide : minuscules, chiffres et tirets seulement')
+  .refine((s) => !RESERVED_SLUGS.includes(s.split('/')[0]), 'Cette adresse est réservée par le système');
+
+export const PAGE_KINDS = ['page', 'header', 'footer'] as const;
+export const zPage = z.object({
+  _id: zId,
+  kind: z.enum(PAGE_KINDS).default('page'),
+  slug: zSlug,
+  draft: zContent,
+  published: zContent.nullable().default(null),
+  publishedAt: z.string().nullable().default(null),
+  version: z.number().int().min(1).default(1),
+  updatedBy: z.string().default(''),
+  ...zStamps,
+});
+export type Page = z.infer<typeof zPage>;
+
+export const zTemplate = z.object({
+  _id: zId,
+  name: zName,
+  description: z.string().max(500).default(''),
+  content: zContent,
+  ...zStamps,
+});
+export type Template = z.infer<typeof zTemplate>;
+
+/* ---------- Articles ---------- */
+export const zPost = z.object({
+  _id: zId,
+  title: zName,
+  slug: z.string().max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Adresse invalide'),
+  excerpt: z.string().max(1000).default(''),
+  cover: zImage.default(''),
+  category: z.string().trim().max(80).default(''),
+  html: z.string().max(500000).default(''),
+  status: z.enum(['draft', 'published']).default('draft'),
+  publishedAt: z.string().nullable().default(null),
+  author: z.string().max(200).default(''),
+  ...zStamps,
+});
+export type Post = z.infer<typeof zPost>;
+
+/* ---------- Menus ---------- */
+const zMenuLeaf = z.object({
+  id: zId,
+  label: z.string().trim().min(1, 'Libellé requis').max(100),
+  /** Page liée : le lien suit la page si son adresse change. */
+  pageId: z.string().max(64).default(''),
+  href: zHref.default(''),
+});
+export const zMenuItem = zMenuLeaf.extend({ children: z.array(zMenuLeaf).max(30).default([]) });
+export type MenuItem = z.infer<typeof zMenuItem>;
+export const zMenu = z.object({ _id: zId, name: zName, items: z.array(zMenuItem).max(50).default([]), ...zStamps });
+export type Menu = z.infer<typeof zMenu>;
+
+/* ---------- Formulaires ---------- */
+export const FORM_FIELD_TYPES = ['text', 'email', 'tel', 'textarea', 'select', 'radio', 'checkbox', 'checkboxes', 'date', 'number'] as const;
+export const zFormField = z.object({
+  id: zId,
+  name: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/, 'Nom technique invalide'),
+  type: z.enum(FORM_FIELD_TYPES),
+  label: z.string().trim().min(1, 'Libellé requis').max(200),
+  required: z.boolean().default(false),
+  placeholder: z.string().max(200).default(''),
+  help: z.string().max(300).default(''),
+  options: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+  half: z.boolean().default(false),
+});
+export type FormField = z.infer<typeof zFormField>;
+export const zForm = z.object({
+  _id: zId,
+  name: zName,
+  fields: z
+    .array(zFormField)
+    .max(60)
+    .default([])
+    .refine((f) => new Set(f.map((x) => x.name)).size === f.length, 'Deux champs ont le même nom technique'),
+  submitLabel: z.string().trim().min(1).max(80).default('Envoyer'),
+  successMessage: z.string().max(500).default('Merci, votre message a bien été envoyé.'),
+  ...zStamps,
+});
+export type Form = z.infer<typeof zForm>;
+
+/** Valide une réponse selon la définition du formulaire. */
+export function validateSubmission(form: Form, body: Record<string, unknown>) {
+  const values: Record<string, string | string[] | boolean> = {};
+  const errors: Record<string, string> = {};
+  for (const f of form.fields) {
+    const raw = body[f.name];
+    if (f.type === 'checkbox') {
+      values[f.name] = raw === 'on' || raw === 'true' || raw === true;
+      if (f.required && !values[f.name]) errors[f.name] = 'Cette case doit être cochée.';
+      continue;
+    }
+    if (f.type === 'checkboxes') {
+      const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map(String);
+      if (list.some((v) => !f.options.includes(v))) errors[f.name] = 'Choix invalide.';
+      else if (f.required && !list.length) errors[f.name] = 'Choisissez au moins une option.';
+      values[f.name] = list;
+      continue;
+    }
+    const v = (Array.isArray(raw) ? String(raw[0]) : raw === undefined || raw === null ? '' : String(raw)).trim();
+    values[f.name] = v;
+    if (!v) {
+      if (f.required) errors[f.name] = 'Ce champ est requis.';
+      continue;
+    }
+    if (v.length > 10000) errors[f.name] = 'Texte trop long.';
+    else if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) errors[f.name] = 'Adresse courriel invalide.';
+    else if (f.type === 'number' && !Number.isFinite(Number(v))) errors[f.name] = 'Nombre invalide.';
+    else if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) errors[f.name] = 'Date invalide.';
+    else if ((f.type === 'select' || f.type === 'radio') && !f.options.includes(v)) errors[f.name] = 'Choix invalide.';
+  }
+  return { values, errors, ok: Object.keys(errors).length === 0 };
+}
+
+/* ---------- Thèmes ---------- */
+export const FONTS = {
+  inter: { label: 'Inter', stack: "'Inter Variable', system-ui, sans-serif" },
+  'work-sans': { label: 'Work Sans', stack: "'Work Sans Variable', system-ui, sans-serif" },
+  nunito: { label: 'Nunito', stack: "'Nunito Variable', system-ui, sans-serif" },
+  'space-grotesk': { label: 'Space Grotesk', stack: "'Space Grotesk Variable', system-ui, sans-serif" },
+  fraunces: { label: 'Fraunces', stack: "'Fraunces Variable', Georgia, serif" },
+  'playfair-display': { label: 'Playfair Display', stack: "'Playfair Display Variable', Georgia, serif" },
+  'source-serif-4': { label: 'Source Serif 4', stack: "'Source Serif 4 Variable', Georgia, serif" },
+  'jetbrains-mono': { label: 'JetBrains Mono', stack: "'JetBrains Mono Variable', ui-monospace, monospace" },
+  systeme: { label: 'Police du système', stack: 'system-ui, sans-serif' },
+} as const;
+export type FontKey = keyof typeof FONTS;
+const zFont = z.enum(Object.keys(FONTS) as [FontKey, ...FontKey[]]);
+
+export const zTokens = z.object({
+  colors: z
+    .object({
+      background: zCss.default('#ffffff'),
+      surface: zCss.default('#f3f5f7'),
+      text: zCss.default('#1a2230'),
+      muted: zCss.default('#566072'),
+      primary: zCss.default('#1f5fbf'),
+      onPrimary: zCss.default('#ffffff'),
+      accent: zCss.default('#0f8a6d'),
+      border: zCss.default('#d9dee5'),
+    })
+    .prefault({}),
+  fontHeading: zFont.default('inter'),
+  fontBody: zFont.default('inter'),
+  headingWeight: zCss.default('700'),
+  baseSize: zCss.default('17px'),
+  scale: z.number().min(1).max(1.8).default(1.25),
+  lineHeight: zCss.default('1.6'),
+  radius: zCss.default('8px'),
+  space: zCss.default('16px'),
+  containerWidth: zCss.default('1160px'),
+});
+export type Tokens = z.infer<typeof zTokens>;
+export const zTheme = z.object({
+  _id: zId,
+  name: zName,
+  description: z.string().max(500).default(''),
+  tokens: zTokens.prefault({}),
+  css: z.string().max(500000).default(''),
+  ...zStamps,
+});
+export type Theme = z.infer<typeof zTheme>;
+
+/* ---------- Données ---------- */
+export const CONTENT_FIELD_TYPES = ['text', 'textarea', 'richtext', 'number', 'boolean', 'date', 'image', 'link', 'select'] as const;
+export const zContentType = z.object({
+  _id: zId,
+  name: zName,
+  fields: z
+    .array(
+      z.object({
+        key: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/, 'Clé invalide : minuscules, chiffres et _'),
+        label: z.string().trim().min(1, 'Libellé requis').max(200),
+        type: z.enum(CONTENT_FIELD_TYPES),
+        required: z.boolean().default(false),
+        options: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+      }),
+    )
+    .max(60)
+    .default([])
+    .refine((f) => new Set(f.map((x) => x.key)).size === f.length, 'Deux champs ont la même clé'),
+  ...zStamps,
+});
+export type ContentType = z.infer<typeof zContentType>;
+
+export const zEntry = z.object({
+  _id: zId,
+  typeId: zId,
+  values: z.record(z.string(), z.unknown()).default({}),
+  status: z.enum(['draft', 'published']).default('published'),
+  ...zStamps,
+});
+export type Entry = z.infer<typeof zEntry>;
+
+/** Construit le schéma des valeurs d'une collection personnalisée. Les clés inconnues sont retirées. */
+export function entryValuesSchema(type: ContentType) {
+  const shape: Record<string, z.ZodType> = {};
+  for (const f of type.fields) {
+    const req = `${f.label} : valeur requise`;
+    if (f.type === 'number') {
+      const n = z.preprocess((v) => (v === '' || v === undefined ? null : typeof v === 'string' ? Number(v) : v), z.number(`${f.label} : nombre invalide`).nullable());
+      shape[f.key] = f.required ? n.refine((v) => v !== null, req) : n;
+    } else if (f.type === 'boolean') shape[f.key] = z.boolean().default(false);
+    else {
+      let s: z.ZodType<string> = z.string().max(200000).default('') as unknown as z.ZodType<string>;
+      if (f.type === 'image') s = zImage.default('') as unknown as z.ZodType<string>;
+      if (f.type === 'link') s = zHref.default('') as unknown as z.ZodType<string>;
+      if (f.type === 'date') s = s.refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), `${f.label} : date invalide`);
+      if (f.type === 'select') s = s.refine((v) => !v || f.options.includes(v), `${f.label} : choix invalide`);
+      shape[f.key] = f.required ? s.refine((v) => v.trim() !== '', req) : s;
+    }
+  }
+  return z.object(shape);
+}
+
+export const zDataSource = z.object({
+  _id: zId,
+  name: zName,
+  url: z.url({ protocol: /^https?$/, error: 'Adresse http(s) requise' }).max(2000),
+  headers: z
+    .array(z.object({ name: z.string().regex(/^[A-Za-z0-9-]{1,80}$/, "Nom d'en-tête invalide"), value: z.string().max(4000).regex(/^[^\r\n]*$/) }))
+    .max(20)
+    .default([]),
+  /** Chemin vers la liste dans la réponse, ex. : data.items */
+  itemsPath: z.string().max(200).default(''),
+  cacheSeconds: z.number().int().min(0).max(86400).default(300),
+  ...zStamps,
+});
+export type DataSource = z.infer<typeof zDataSource>;
+
+/* ---------- Réglages et utilisateurs ---------- */
+export const zSettings = z.object({
+  _id: z.literal('site').default('site'),
+  siteName: z.string().trim().min(1, 'Nom du site requis').max(200).default('Mon site'),
+  description: z.string().max(500).default(''),
+  language: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Code de langue invalide (ex. : fr, fr-CA)').default('fr'),
+  homePageId: z.string().max(64).default(''),
+  activeThemeId: z.string().max(64).default(''),
+  favicon: zImage.default(''),
+  updatedAt: z.string().default(''),
+});
+export type Settings = z.infer<typeof zSettings>;
+
+export const zPassword = z.string().min(10, 'Le mot de passe doit compter au moins 10 caractères').max(200);
+export const zEmail = z.string().trim().toLowerCase().pipe(z.email('Adresse courriel invalide')).pipe(z.string().max(200));
+export interface PublicUser {
+  _id: string;
+  name: string;
+  email: string;
+  role: Role;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+export interface MediaItem {
+  _id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  url: string;
+  uploadedAt: string;
+}

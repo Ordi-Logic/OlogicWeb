@@ -1,0 +1,266 @@
+import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { getBlock, type EditorHooks, type RenderContext } from '@ologic/blocks';
+import { effectivePlacements, freeZones, GRID_TEMPLATES, overlaps, type Block, type Box, type Content, type Device, type Placement, type Section, type Theme } from '@ologic/shared';
+import { clampPlacement, duplicateBlock, duplicateSection, findBlock, insertBlock, moveBlock, moveSection, newSection, nudge, placeBlock, removeBlock } from './ops';
+import { SiteFrame } from './SiteFrame';
+import { edit, redo, select, startGesture, undo, useEditor, type Drag, type Drop } from './store';
+
+/** Convertit un point de l'écran en cellule de la grille, d'après les pistes réellement calculées. */
+export function cellAt(grid: HTMLElement, x: number, y: number): { col: number; row: number } {
+  const css = grid.ownerDocument.defaultView!.getComputedStyle(grid);
+  const rect = grid.getBoundingClientRect();
+  const index = (pos: number, tracks: string, gap: number) => {
+    let i = 1;
+    for (const size of tracks === 'none' ? [] : tracks.split(' ').map(parseFloat)) {
+      if (pos < size + gap / 2) return i;
+      pos -= size + gap;
+      i++;
+    }
+    return i;
+  };
+  return {
+    col: Math.min(12, index(x - rect.left - parseFloat(css.paddingLeft), css.gridTemplateColumns, parseFloat(css.columnGap) || 0)),
+    row: index(y - rect.top - parseFloat(css.paddingTop), css.gridTemplateRows, parseFloat(css.rowGap) || 0),
+  };
+}
+
+function dropAt(section: Section, device: Device, drag: Exclude<Drag, { kind: 'grid' }>, cell: { col: number; row: number }): Placement {
+  const others = effectivePlacements(section.blocks, device);
+  if (drag.kind === 'move') others.delete(drag.id);
+  const point = { ...cell, span: 1, rowSpan: 1 };
+  const zone = device === 'desktop' && freeZones(section, others).find((z) => overlaps(z, point));
+  if (zone) return { ...zone };
+  const col = drag.kind === 'move' ? cell.col - drag.grabCol : cell.col - Math.floor(drag.span / 2);
+  return clampPlacement({ col, row: cell.row, span: drag.span, rowSpan: drag.kind === 'move' ? drag.rowSpan : 1 });
+}
+
+export function finishDrop(sectionId: string | null, drop: Drop) {
+  const { drag, device } = useEditor.getState();
+  useEditor.setState({ drag: null, drop: null });
+  if (!drag || !drop) return;
+  if (drag.kind === 'grid') {
+    if (!('sectionIndex' in drop)) return;
+    const section = newSection(GRID_TEMPLATES.find((g) => g.id === drag.id));
+    edit((c) => void c.layout.sections.splice(drop.sectionIndex, 0, section));
+    return select({ kind: 'section', id: section.id });
+  }
+  if (!sectionId || !('placement' in drop)) return;
+  if (drag.kind === 'move') return edit((c) => moveBlock(c, drag.id, sectionId, device, drop.placement));
+  let id = '';
+  edit((c) => void (id = insertBlock(c, sectionId, drag.type, device, drop.placement)));
+  select({ kind: 'block', id });
+}
+
+type Side = keyof Box;
+
+function BlockTools({ block, section, device }: { block: Block; section: Section; device: Device }) {
+  const [tip, setTip] = useState('');
+  const act = (fn: () => void) => ({ className: 'ed-act', type: 'button' as const, onClick: (e: React.MouseEvent) => { e.stopPropagation(); fn(); } });
+
+  /** Suit le pointeur jusqu'au relâchement; `onMove` reçoit le bloc, la grille et la position. */
+  const track = (e: React.PointerEvent<HTMLElement>, onMove: (ev: PointerEvent, gesture: ReturnType<typeof startGesture>) => void) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    const gesture = startGesture();
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => onMove(ev, gesture);
+    const stop = () => {
+      handle.removeEventListener('pointermove', move);
+      gesture.end();
+      setTip('');
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('lostpointercapture', stop, { once: true });
+  };
+
+  const resizeWidth = (side: 'e' | 'w') => (e: React.PointerEvent<HTMLElement>) => {
+    const grid = e.currentTarget.closest<HTMLElement>('.ol-grid')!;
+    const start = effectivePlacements(section.blocks, device).get(block.id)!;
+    track(e, (ev, g) => {
+      const { col } = cellAt(grid, ev.clientX, ev.clientY);
+      const end = start.col + start.span - 1;
+      const next = side === 'e' ? { ...start, span: Math.max(1, col - start.col + 1) } : { ...start, col: Math.min(col, end), span: end - Math.min(col, end) + 1 };
+      setTip(`${next.span} / 12 colonnes`);
+      g.move((c) => placeBlock(c.layout.sections.find((s) => s.id === section.id)!, block.id, device, next));
+    });
+  };
+  const setStyle = (c: Content, fn: (s: NonNullable<Block['style'][Device]>) => void) => {
+    const b = findBlock(c, block.id)!.block;
+    fn((b.style[device] ??= {}));
+  };
+  const resizeHeight = (e: React.PointerEvent<HTMLElement>) => {
+    const h = e.currentTarget.closest<HTMLElement>('[data-block]')!.getBoundingClientRect().height;
+    const y = e.clientY;
+    track(e, (ev, g) => {
+      const v = Math.max(0, Math.round((h + ev.clientY - y) / 8) * 8);
+      setTip(`Hauteur min. ${v}px`);
+      g.move((c) => setStyle(c, (s) => (s.minHeight = `${v}px`)));
+    });
+  };
+  const resizeMargin = (side: Side) => (e: React.PointerEvent<HTMLElement>) => {
+    const el = e.currentTarget.closest<HTMLElement>('[data-block]')!;
+    const from = parseFloat(el.ownerDocument.defaultView!.getComputedStyle(el).getPropertyValue(`margin-${side}`)) || 0;
+    const { clientX, clientY } = e;
+    // Tirer vers le bloc agrandit la marge du haut et de gauche; s'en éloigner agrandit celle du bas et de droite.
+    track(e, (ev, g) => {
+      const delta = side === 'top' || side === 'bottom' ? ev.clientY - clientY : side === 'left' ? ev.clientX - clientX : clientX - ev.clientX;
+      const v = Math.max(0, Math.round((from + delta) / 4) * 4);
+      setTip(`Marge ${v}px`);
+      g.move((c) => setStyle(c, (s) => (s.margin = { ...s.margin, [side]: `${v}px` })));
+    });
+  };
+
+  return (
+    <>
+      <div className="ed-bar ed-bar-block">
+        <span>{getBlock(block.type)?.label ?? block.type}</span>
+        <button {...act(() => edit((c) => nudge(c, block.id, device, 'up')))} title="Monter" aria-label="Monter"><ArrowUp size={14} /></button>
+        <button {...act(() => edit((c) => nudge(c, block.id, device, 'down')))} title="Descendre" aria-label="Descendre"><ArrowDown size={14} /></button>
+        <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateBlock(c, block.id))); if (id) select({ kind: 'block', id }); })} title="Dupliquer" aria-label="Dupliquer"><Copy size={14} /></button>
+        <button {...act(() => { edit((c) => removeBlock(c, block.id)); select(null); })} title="Supprimer" aria-label="Supprimer"><Trash2 size={14} /></button>
+      </div>
+      <i className="ed-h ed-size ed-size-e" title="Largeur" onPointerDown={resizeWidth('e')} />
+      <i className="ed-h ed-size ed-size-w" title="Largeur" onPointerDown={resizeWidth('w')} />
+      <i className="ed-h ed-size ed-size-s" title="Hauteur minimale" onPointerDown={resizeHeight} />
+      {(['top', 'right', 'bottom', 'left'] as const).map((s) => <i key={s} className={`ed-h ed-margin ed-margin-${s}`} title="Marge" onPointerDown={resizeMargin(s)} />)}
+      {tip && <div className="ed-tip">{tip}</div>}
+    </>
+  );
+}
+
+function SectionTools({ section }: { section: Section }) {
+  const act = (fn: () => void) => ({ className: 'ed-act', type: 'button' as const, onClick: (e: React.MouseEvent) => { e.stopPropagation(); fn(); } });
+  return (
+    <div className="ed-bar ed-bar-section">
+      <span>{section.name || 'Section'}</span>
+      <button {...act(() => edit((c) => moveSection(c, section.id, -1)))} title="Monter la section" aria-label="Monter la section"><ArrowUp size={14} /></button>
+      <button {...act(() => edit((c) => moveSection(c, section.id, 1)))} title="Descendre la section" aria-label="Descendre la section"><ArrowDown size={14} /></button>
+      <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateSection(c, section.id))); if (id) select({ kind: 'section', id }); })} title="Dupliquer la section" aria-label="Dupliquer la section"><Copy size={14} /></button>
+      <button {...act(() => { edit((c) => void (c.layout.sections = c.layout.sections.filter((s) => s.id !== section.id))); select(null); })} title="Supprimer la section" aria-label="Supprimer la section"><Trash2 size={14} /></button>
+    </div>
+  );
+}
+
+export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void; target: EventTarget | null }) {
+  const el = e.target as HTMLElement | null;
+  if (el?.closest?.('input,textarea,select,[contenteditable=true],.cm-editor')) return;
+  const { selection, device } = useEditor.getState();
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  const run = (fn: () => void) => { e.preventDefault(); fn(); };
+  if (mod && key === 'z') return run(e.shiftKey ? redo : undo);
+  if (mod && key === 'y') return run(redo);
+  if (key === 'escape') return select(null);
+  if (selection?.kind !== 'block') return;
+  const { id } = selection;
+  if (key === 'delete' || key === 'backspace') return run(() => { edit((c) => removeBlock(c, id)); select(null); });
+  if (mod && key === 'd') return run(() => edit((c) => void duplicateBlock(c, id)));
+  const dir = ({ arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right' } as const)[key];
+  if (dir && e.altKey) run(() => edit((c) => nudge(c, id, device, dir)));
+}
+
+export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null; canEdit: boolean }) {
+  const { content, page, device, selection, drag, drop, target } = useEditor();
+
+  const hooks = useMemo<EditorHooks>(() => {
+    const selected = (id: string) => (selection?.id === id ? 'true' : undefined);
+    return {
+      sectionProps: (s) => ({
+        'data-section': s.id,
+        'data-selected': selection?.kind === 'section' ? selected(s.id) : undefined,
+        onClick: (e) => { e.stopPropagation(); select({ kind: 'section', id: s.id }); },
+        onDragOver: (e) => {
+          if (drag?.kind !== 'grid') return;
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          const i = content.layout.sections.findIndex((x) => x.id === s.id) + (e.clientY > r.top + r.height / 2 ? 1 : 0);
+          if (!(drop && 'sectionIndex' in drop && drop.sectionIndex === i)) useEditor.setState({ drop: { sectionIndex: i } });
+        },
+        onDrop: (e) => { if (drag?.kind === 'grid') { e.preventDefault(); e.stopPropagation(); finishDrop(null, useEditor.getState().drop); } },
+      }),
+      sectionExtra: (s) => {
+        const list = content.layout.sections;
+        const i = list.indexOf(s);
+        const line = drop && 'sectionIndex' in drop ? drop.sectionIndex : -1;
+        return (
+          <>
+            {canEdit && selection?.kind === 'section' && selection.id === s.id && <SectionTools section={s} />}
+            {line === i && <div className="ed-line ed-line-top" />}
+            {line === list.length && i === list.length - 1 && <div className="ed-line ed-line-bottom" />}
+          </>
+        );
+      },
+      gridProps: (s) => ({
+        onDragOver: (e) => {
+          if (!drag || drag.kind === 'grid') return;
+          e.preventDefault();
+          const placement = dropAt(s, device, drag, cellAt(e.currentTarget, e.clientX, e.clientY));
+          const cur = drop && 'placement' in drop ? drop : null;
+          if (cur?.sectionId !== s.id || JSON.stringify(cur.placement) !== JSON.stringify(placement)) useEditor.setState({ drop: { sectionId: s.id, placement } });
+        },
+        onDrop: (e) => {
+          if (!drag || drag.kind === 'grid') return;
+          e.preventDefault();
+          e.stopPropagation();
+          finishDrop(s.id, { sectionId: s.id, placement: dropAt(s, device, drag, cellAt(e.currentTarget, e.clientX, e.clientY)) });
+        },
+      }),
+      gridExtra: (s) => {
+        const ghost = drop && 'placement' in drop && drop.sectionId === s.id ? drop.placement : null;
+        const at = (p: Placement) => ({ gridColumn: `${p.col} / span ${p.span}`, gridRow: `${p.row} / span ${p.rowSpan}` });
+        return (
+          <>
+            {canEdit && device === 'desktop' && freeZones(s, effectivePlacements(s.blocks, 'desktop')).map((z) => {
+              const isTarget = target?.sectionId === s.id && JSON.stringify(target.placement) === JSON.stringify(z);
+              return (
+                <button type="button" key={`${z.col}-${z.row}`} className="ed-zone" style={at(z)} data-target={isTarget || undefined}
+                  onClick={(e) => { e.stopPropagation(); useEditor.setState({ target: { sectionId: s.id, placement: z }, selection: { kind: 'section', id: s.id } }); }}>
+                  {isTarget ? 'Choisissez un bloc dans la palette' : 'Glissez un bloc ici'}
+                </button>
+              );
+            })}
+            {canEdit && !s.blocks.length && !s.zones.length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>Section vide : glissez un bloc ici</div>}
+            {ghost && <div className="ed-ghost" style={at(ghost)} />}
+          </>
+        );
+      },
+      blockProps: (b, s) => ({
+        'data-block': b.id,
+        'data-selected': selected(b.id),
+        'data-dragging': drag?.kind === 'move' && drag.id === b.id ? 'true' : undefined,
+        tabIndex: 0,
+        draggable: canEdit,
+        onClick: (e) => { e.stopPropagation(); if (selection?.id !== b.id) select({ kind: 'block', id: b.id }); },
+        onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) select({ kind: 'block', id: b.id }); },
+        onDragStart: (e) => {
+          e.stopPropagation();
+          e.dataTransfer.setData('text/plain', b.id);
+          e.dataTransfer.effectAllowed = 'move';
+          const p = effectivePlacements(s.blocks, device).get(b.id)!;
+          const cell = cellAt(e.currentTarget.parentElement!, e.clientX, e.clientY);
+          const next: Drag = { kind: 'move', id: b.id, span: p.span, rowSpan: p.rowSpan, grabCol: Math.min(p.span - 1, Math.max(0, cell.col - p.col)) };
+          // Chrome annule le glissement si le DOM change pendant dragstart.
+          setTimeout(() => useEditor.setState({ drag: next, selection: { kind: 'block', id: b.id }, target: null }));
+        },
+        onDragEnd: () => useEditor.setState({ drag: null, drop: null }),
+      }),
+      blockExtra: (b, s) => canEdit && selection?.id === b.id && !drag && <BlockTools block={b} section={s} device={device} />,
+    };
+  }, [selection, content, drag, drop, target, device, canEdit]);
+
+  return (
+    <SiteFrame content={content} kind={page?.kind} ctx={ctx} theme={theme} header={header} footer={footer} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>
+      {!content.layout.sections.length && (
+        <div className="ed-empty" onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => {
+          e.preventDefault();
+          const d = useEditor.getState().drag;
+          if (d?.kind === 'grid') return finishDrop(null, { sectionIndex: 0 });
+          if (d?.kind === 'new') edit((c) => void insertBlock(c, null, d.type, 'desktop'));
+          useEditor.setState({ drag: null, drop: null });
+        }}>La page est vide. Glissez une grille ou un bloc ici.</div>
+      )}
+    </SiteFrame>
+  );
+}

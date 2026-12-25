@@ -1,0 +1,50 @@
+import { resolve } from 'node:path';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { InjectOptions } from 'fastify';
+import { buildApp } from '../../apps/server/src/app';
+import { connect } from '../../apps/server/src/db';
+import { readEnv } from '../../apps/server/src/env';
+
+const root = resolve(import.meta.dirname, '../..');
+export const PASSWORD = 'motdepasse-test';
+
+export async function startApp(extraEnv: Record<string, string> = {}, setup = true) {
+  const mongo = await MongoMemoryServer.create();
+  const env = readEnv({ MONGODB_URI: mongo.getUri('cms'), ...extraEnv });
+  const { client, store } = await connect(env.mongoUri);
+  let token = '';
+  const app = await buildApp(store, { env, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
+
+  const as = (cookie: string) => async (method: InjectOptions['method'], url: string, payload?: unknown) => {
+    const res = await app.inject({ method, url, payload: payload as InjectOptions['payload'], headers: cookie ? { cookie } : {} });
+    const json = () => JSON.parse(res.body);
+    return { status: res.statusCode, body: res.headers['content-type']?.toString().includes('json') ? json() : res.body, headers: res.headers };
+  };
+  const cookieOf = (h: Record<string, unknown>) => String([h['set-cookie']].flat()[0]).split(';')[0];
+  const login = async (email: string, password = PASSWORD) => {
+    const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password } });
+    if (res.statusCode !== 200) throw new Error(res.body);
+    return as(cookieOf(res.headers));
+  };
+  const anon = as('');
+  let admin = anon;
+  if (setup) {
+    const res = await anon('POST', '/api/setup', { token, siteName: 'Site test', name: 'Ada', email: 'admin@test.ca', password: PASSWORD });
+    if (res.status !== 200) throw new Error(JSON.stringify(res.body));
+    admin = as(cookieOf(res.headers));
+  }
+  return {
+    app, store, anon, admin, login, token: () => token,
+    addUser: async (role: string) => {
+      const r = await admin('POST', '/api/users', { name: role, email: `${role}@test.ca`, password: PASSWORD, role });
+      if (r.status !== 200) throw new Error(JSON.stringify(r.body));
+      return login(`${role}@test.ca`);
+    },
+    stop: async () => {
+      await app.close();
+      await client.close();
+      await mongo.stop();
+    },
+  };
+}
+export type TestApp = Awaited<ReturnType<typeof startApp>>;

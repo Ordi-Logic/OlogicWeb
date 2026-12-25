@@ -1,0 +1,52 @@
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hasRole, type PublicUser, type Role } from '@ologic/shared';
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public details?: { version?: number }) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const isForm = body instanceof FormData;
+  let res: Response;
+  try {
+    res = await fetch(url, { method, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body), headers: body === undefined || isForm ? undefined : { 'content-type': 'application/json' } });
+  } catch {
+    throw new ApiError(0, 'Le serveur ne répond pas. Vérifiez votre connexion.');
+  }
+  const data = (await res.json().catch(() => ({}))) as { error?: string; details?: { version?: number } };
+  if (!res.ok) {
+    // Session expirée : l'écran de connexion prend le relais.
+    if (res.status === 401 && !url.startsWith('/api/auth')) void queryClient.invalidateQueries({ queryKey: ['me'] });
+    throw new ApiError(res.status, data.error ?? `Erreur ${res.status}`, data.details);
+  }
+  return data as T;
+}
+export const api = {
+  get: <T>(url: string) => call<T>('GET', url),
+  post: <T>(url: string, body: unknown = {}) => call<T>('POST', url, body),
+  put: <T>(url: string, body: unknown) => call<T>('PUT', url, body),
+  del: <T>(url: string) => call<T>('DELETE', url),
+};
+
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => n < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
+});
+
+export interface PageSummary { _id: string; kind: 'page' | 'header' | 'footer'; slug: string; title: string; published: boolean; pending: boolean; publishedAt: string | null; updatedAt: string; updatedBy: string }
+
+/** Lecture d'une ressource; la clé de cache est l'adresse sans /api/. */
+export const useApi = <T>(path: string, enabled = true) => useQuery({ queryKey: path.split('/'), queryFn: () => api.get<T>(`/api/${path}`), enabled });
+
+/** Action suivie d'un rafraîchissement des listes concernées. */
+export function useAction<A, R>(fn: (arg: A) => Promise<R>, ...refresh: string[]) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => Promise.all(refresh.map((k) => client.invalidateQueries({ queryKey: [k] }))) });
+}
+
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api.get<{ user: PublicUser | null }>('/api/auth/me').then((r) => r.user), staleTime: 60_000 });
+export function useCan(role: Role): boolean {
+  const { data } = useMe();
+  return data ? hasRole(data.role, role) : false;
+}

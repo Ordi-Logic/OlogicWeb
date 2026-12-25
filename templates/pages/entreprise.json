@@ -1,0 +1,242 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-entreprise",
+        "name": "Entreprise",
+        "description": "Vitrine sobre avec barre latérale et présentation",
+        "content": {
+          "title": "Notre entreprise",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "en-s18",
+                "name": "En-tête",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "72px",
+                      "bottom": "56px"
+                    },
+                    "background": "var(--surface)"
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "en-b17",
+                    "type": "title",
+                    "props": {
+                      "text": "Votre entreprise en bref",
+                      "level": "1",
+                      "subtitle": "Votre métier, votre région et depuis quand vous exercez."
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 9,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "en-s24",
+                "name": "Présentation",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "64px",
+                      "bottom": "64px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "en-b19",
+                    "type": "index",
+                    "props": {
+                      "mode": "toc",
+                      "title": "Sur cette page",
+                      "maxLevel": 2
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 3,
+                        "row": 1,
+                        "rowSpan": 4
+                      }
+                    },
+                    "css": "position: sticky;\ntop: 24px;\nalign-self: start;"
+                  },
+                  {
+                    "id": "en-b20",
+                    "type": "title",
+                    "props": {
+                      "text": "Notre mission",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 4,
+                        "span": 9,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "en-b21",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<p>Décrivez la raison d’être de votre entreprise en deux ou trois phrases.</p><p>Ajoutez ensuite ce que cela change pour vos clients.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 4,
+                        "span": 9,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "en-b22",
+                    "type": "title",
+                    "props": {
+                      "text": "Notre façon de travailler",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 4,
+                        "span": 9,
+                        "row": 3,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "en-b23",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<ol><li><p>Nous écoutons votre besoin.</p></li><li><p>Nous proposons une solution chiffrée.</p></li><li><p>Nous réalisons et assurons le suivi.</p></li></ol>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 4,
+                        "span": 9,
+                        "row": 4,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "en-s27",
+                "name": "Appel à l’action",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "56px",
+                      "bottom": "56px"
+                    },
+                    "background": "var(--primary)",
+                    "color": "var(--on-primary)"
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "en-b25",
+                    "type": "title",
+                    "props": {
+                      "text": "Discutons de vos besoins",
+                      "level": "2",
+                      "subtitle": "Indiquez votre délai de réponse habituel."
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 8,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "en-b26",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "",
+                      "buttonLabel": "Nous joindre",
+                      "buttonHref": "/contact",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 9,
+                        "span": 4,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "alignSelf": "center",
+                        "textAlign": "right"
+                      },
+                      "mobile": {
+                        "textAlign": "left"
+                      }
+                    },
+                    "css": ".ol-button{background:var(--on-primary);color:var(--primary);border-color:var(--on-primary)}"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

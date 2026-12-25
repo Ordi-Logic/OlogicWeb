@@ -1,0 +1,62 @@
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import type { BlockDefinition, BlockField } from '@ologic/blocks';
+import type { Form, Menu, Post } from '@ologic/shared';
+import { useApi } from '../api';
+import { ColorInput } from '../components/ColorInput';
+import { LinkInput } from '../components/LinkInput';
+import { ImageInput } from '../components/MediaPicker';
+import { RichText } from '../components/RichText';
+import { Button, Field, moveItem, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
+
+interface ImageItem { src: string; alt: string; caption: string; href: string }
+
+function ImagesField({ value, onChange }: { value: ImageItem[]; onChange: (v: ImageItem[]) => void }) {
+  const set = (i: number, patch: Partial<ImageItem>) => onChange(value.map((x, n) => (n === i ? { ...x, ...patch } : x)));
+  return (
+    <div className="stack">
+      {value.map((img, i) => (
+        <fieldset key={i} className="item">
+          <legend>Image {i + 1}</legend>
+          <ImageInput label="Fichier" value={img.src} onChange={(src) => set(i, { src })} />
+          <TextField label="Texte alternatif" value={img.alt} help="Décrit l'image aux personnes qui ne la voient pas." onChange={(alt) => set(i, { alt })} />
+          <TextField label="Légende" value={img.caption} onChange={(caption) => set(i, { caption })} />
+          <LinkInput label="Lien" value={img.href} onChange={(href) => set(i, { href })} />
+          <div className="row">
+            <Button icon={<ArrowUp size={14} />} aria-label="Monter l'image" onClick={() => onChange(moveItem(value, i, -1))} />
+            <Button icon={<ArrowDown size={14} />} aria-label="Descendre l'image" onClick={() => onChange(moveItem(value, i, 1))} />
+            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>Retirer</Button>
+          </div>
+        </fieldset>
+      ))}
+      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { src: '', alt: '', caption: '', href: '' }])}>Ajouter une image</Button>
+    </div>
+  );
+}
+
+function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unknown; onChange: (v: unknown) => void; blockId: string }) {
+  const menus = useApi<Menu[]>('menus', f.kind === 'menu');
+  const forms = useApi<Form[]>('forms', f.kind === 'form');
+  const posts = useApi<Post[]>('posts', f.kind === 'category');
+  const text = String(value ?? '');
+  const named = (list?: { _id: string; name: string }[]) => [{ value: '', label: 'Aucun' }, ...(list ?? []).map((m) => ({ value: m._id, label: m.name }))];
+  switch (f.kind) {
+    case 'text': return <TextField label={f.label} help={f.help} value={text} onChange={onChange} />;
+    case 'textarea': return <TextArea label={f.label} help={f.help} rows={2} value={text} onChange={onChange} />;
+    case 'richtext': return <Field label={f.label} help={f.help}>{() => <RichText key={blockId} label={f.label} value={text} onChange={onChange} />}</Field>;
+    case 'number': return <NumberField label={f.label} help={f.help} min={f.min} max={f.max} value={Number(value)} onChange={onChange} />;
+    case 'toggle': return <Toggle label={f.label} checked={Boolean(value)} onChange={onChange} />;
+    case 'select': return <SelectField label={f.label} help={f.help} value={text} options={f.options} onChange={onChange} />;
+    case 'image': return <ImageInput label={f.label} value={text} onChange={onChange} />;
+    case 'images': return <ImagesField value={(value as ImageItem[]) ?? []} onChange={onChange} />;
+    case 'link': return <LinkInput label={f.label} value={text} onChange={onChange} />;
+    case 'color': return <ColorInput label={f.label} value={text} onChange={onChange} />;
+    case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data)} onChange={onChange} />;
+    case 'form': return <SelectField label={f.label} value={text} options={named(forms.data)} onChange={onChange} />;
+    case 'category': return <SelectField label={f.label} value={text} options={[{ value: '', label: 'Toutes' }, ...[...new Set(posts.data?.map((p) => p.category).filter(Boolean))].map((c) => ({ value: c!, label: c! }))]} onChange={onChange} />;
+  }
+}
+
+export function PropFields({ def, props, blockId, onChange }: { def: BlockDefinition; props: Record<string, unknown>; blockId: string; onChange: (key: string, value: unknown) => void }) {
+  const all = { ...def.defaults, ...props };
+  return def.fields.filter((f) => !f.when || all[f.when.key] === f.when.is).map((f) => <PropField key={`${blockId}-${f.key}`} blockId={blockId} f={f} value={all[f.key]} onChange={(v) => onChange(f.key, v)} />);
+}

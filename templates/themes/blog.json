@@ -1,0 +1,36 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "themes",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "themes": [
+      {
+        "_id": "theme-blog",
+        "name": "Blogue",
+        "description": "Lecture confortable, caractères à empattements",
+        "tokens": {
+          "colors": {
+            "background": "#fdfdfb",
+            "surface": "#f1f2ec",
+            "text": "#23261f",
+            "muted": "#5d6455",
+            "primary": "#3d6b35",
+            "onPrimary": "#ffffff",
+            "accent": "#b3541e",
+            "border": "#dcdfd3"
+          },
+          "fontHeading": "source-serif-4",
+          "fontBody": "source-serif-4",
+          "headingWeight": "600",
+          "baseSize": "19px",
+          "scale": 1.2,
+          "lineHeight": "1.7",
+          "radius": "2px",
+          "containerWidth": "1020px"
+        },
+        "css": ".ol-list .ol-card,\n.ol-cards .ol-card {\n  background: transparent;\n  border-top: 2px solid var(--text);\n  border-radius: 0;\n}\n.ol-card-body {\n  padding-inline: 0;\n}\n.ol-list .ol-card:has(> img) .ol-card-body {\n  padding-inline-start: 1.25rem;\n}\n"
+      }
+    ]
+  }
+}

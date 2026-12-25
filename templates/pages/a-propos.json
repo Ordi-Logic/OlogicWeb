@@ -1,0 +1,294 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-a-propos",
+        "name": "À propos",
+        "description": "Votre histoire, vos valeurs et votre équipe",
+        "content": {
+          "title": "À propos",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "ap-s41",
+                "name": "Histoire",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "72px",
+                      "bottom": "72px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "ap-b38",
+                    "type": "title",
+                    "props": {
+                      "text": "Qui nous sommes",
+                      "level": "1",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 7,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "alignSelf": "end"
+                      }
+                    }
+                  },
+                  {
+                    "id": "ap-b39",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<p>Racontez comment tout a commencé et ce qui vous anime aujourd’hui.</p><p>Restez concret : une date, un lieu, une personne.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 7,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ap-b40",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/plante.svg",
+                          "alt": "",
+                          "caption": ""
+                        }
+                      ],
+                      "ratio": "3/4"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 8,
+                        "span": 5,
+                        "row": 1,
+                        "rowSpan": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ap-s47",
+                "name": "Valeurs",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "56px",
+                      "bottom": "56px"
+                    },
+                    "background": "var(--surface)"
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "ap-b42",
+                    "type": "title",
+                    "props": {
+                      "text": "Ce qui compte pour nous",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ap-b43",
+                    "type": "separator",
+                    "props": {
+                      "variant": "solid",
+                      "height": 16
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ap-b44",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>Valeur 1</h3><p>Donnez un exemple réel qui l’illustre.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 4,
+                        "row": 3,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ap-b45",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>Valeur 2</h3><p>Donnez un exemple réel qui l’illustre.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 5,
+                        "span": 4,
+                        "row": 3,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ap-b46",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>Valeur 3</h3><p>Donnez un exemple réel qui l’illustre.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 9,
+                        "span": 4,
+                        "row": 3,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ap-s50",
+                "name": "Équipe",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "64px",
+                      "bottom": "64px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "ap-b48",
+                    "type": "title",
+                    "props": {
+                      "text": "L’équipe",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ap-b49",
+                    "type": "image",
+                    "props": {
+                      "columns": 4,
+                      "ratio": "1/1",
+                      "images": [
+                        {
+                          "src": "/assets/demo/formes.svg",
+                          "alt": "",
+                          "caption": "Prénom Nom, rôle"
+                        },
+                        {
+                          "src": "/assets/demo/vagues.svg",
+                          "alt": "",
+                          "caption": "Prénom Nom, rôle"
+                        },
+                        {
+                          "src": "/assets/demo/plante.svg",
+                          "alt": "",
+                          "caption": "Prénom Nom, rôle"
+                        },
+                        {
+                          "src": "/assets/demo/collines.svg",
+                          "alt": "",
+                          "caption": "Prénom Nom, rôle"
+                        }
+                      ]
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

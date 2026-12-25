@@ -1,0 +1,22 @@
+# Exemple : copier dans /etc/systemd/system/, adapter les chemins et l'utilisateur, puis
+#   systemctl daemon-reload && systemctl enable --now ologicweb
+[Unit]
+Description=OlogicWeb
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ologicweb
+WorkingDirectory=/mnt/OlogicWeb
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env node --env-file=.env apps/server/dist/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

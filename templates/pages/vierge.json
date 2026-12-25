@@ -1,0 +1,37 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-vierge",
+        "name": "Page vierge",
+        "description": "Une section vide, prête à remplir",
+        "content": {
+          "title": "Nouvelle page",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "vi-s1",
+                "name": "Contenu",
+                "width": "contained",
+                "zones": [
+                  {
+                    "col": 1,
+                    "span": 12,
+                    "row": 1,
+                    "rowSpan": 1
+                  }
+                ],
+                "blocks": []
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

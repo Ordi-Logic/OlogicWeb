@@ -1,0 +1,132 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-blog",
+        "name": "Blogue",
+        "description": "Articles avec pagination et barre latérale",
+        "content": {
+          "title": "Blogue",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "bl-s62",
+                "name": "En-tête",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "64px",
+                      "bottom": "32px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "bl-b61",
+                    "type": "title",
+                    "props": {
+                      "text": "Blogue",
+                      "level": "1",
+                      "subtitle": "De quoi parlez-vous, et à quelle fréquence?"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 9,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "bl-s65",
+                "name": "Articles",
+                "width": "contained",
+                "zones": [
+                  {
+                    "col": 1,
+                    "span": 8,
+                    "row": 1,
+                    "rowSpan": 1
+                  },
+                  {
+                    "col": 10,
+                    "span": 3,
+                    "row": 1,
+                    "rowSpan": 1
+                  }
+                ],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "24px",
+                      "bottom": "72px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "bl-b63",
+                    "type": "articles",
+                    "props": {
+                      "display": "list",
+                      "limit": 8,
+                      "paginate": true
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 8,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "bl-b64",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>À propos</h3><p>Présentez l’auteur ou le sujet du blogue en quelques lignes.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 10,
+                        "span": 3,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

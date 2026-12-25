@@ -1,0 +1,35 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "themes",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "themes": [
+      {
+        "_id": "theme-portfolio",
+        "name": "Portfolio",
+        "description": "Grand contraste, images au premier plan",
+        "tokens": {
+          "colors": {
+            "background": "#ffffff",
+            "surface": "#f2f2f2",
+            "text": "#101010",
+            "muted": "#5c5c5c",
+            "primary": "#101010",
+            "onPrimary": "#ffffff",
+            "accent": "#e5381b",
+            "border": "#d8d8d8"
+          },
+          "fontHeading": "space-grotesk",
+          "fontBody": "inter",
+          "headingWeight": "500",
+          "baseSize": "16px",
+          "scale": 1.4,
+          "radius": "0px",
+          "containerWidth": "1400px"
+        },
+        "css": "h1 {\n  letter-spacing: -0.035em;\n}\n.ol-figure img {\n  transition: filter 0.25s;\n}\n.ol-figure:hover img {\n  filter: contrast(1.08) saturate(1.2);\n}\n"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+[
+  { "id": "col-1", "name": "1 colonne", "zones": [{ "col": 1, "span": 12, "row": 1, "rowSpan": 1 }] },
+  { "id": "col-2", "name": "2 colonnes", "zones": [{ "col": 1, "span": 6, "row": 1, "rowSpan": 1 }, { "col": 7, "span": 6, "row": 1, "rowSpan": 1 }] },
+  { "id": "col-3", "name": "3 colonnes", "zones": [{ "col": 1, "span": 4, "row": 1, "rowSpan": 1 }, { "col": 5, "span": 4, "row": 1, "rowSpan": 1 }, { "col": 9, "span": 4, "row": 1, "rowSpan": 1 }] },
+  { "id": "lateral-gauche", "name": "Barre à gauche", "zones": [{ "col": 1, "span": 3, "row": 1, "rowSpan": 1 }, { "col": 4, "span": 9, "row": 1, "rowSpan": 1 }] },
+  { "id": "lateral-droite", "name": "Barre à droite", "zones": [{ "col": 1, "span": 9, "row": 1, "rowSpan": 1 }, { "col": 10, "span": 3, "row": 1, "rowSpan": 1 }] },
+  { "id": "banniere-cartes", "name": "Bannière + 3 cartes", "zones": [{ "col": 1, "span": 12, "row": 1, "rowSpan": 1 }, { "col": 1, "span": 4, "row": 2, "rowSpan": 1 }, { "col": 5, "span": 4, "row": 2, "rowSpan": 1 }, { "col": 9, "span": 4, "row": 2, "rowSpan": 1 }] },
+  { "id": "mosaique", "name": "Mosaïque", "zones": [{ "col": 1, "span": 6, "row": 1, "rowSpan": 2 }, { "col": 7, "span": 3, "row": 1, "rowSpan": 1 }, { "col": 10, "span": 3, "row": 1, "rowSpan": 1 }, { "col": 7, "span": 6, "row": 2, "rowSpan": 1 }] }
+]

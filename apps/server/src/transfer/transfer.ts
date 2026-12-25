@@ -1,0 +1,173 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { Collection, ObjectId } from 'mongodb';
+import { FORMAT, FORMAT_VERSION, newId, TRANSFER_COLLECTIONS, zExport, zId, zSettings, type ContentType, type DataSource, type ExportFile, type ImportPreview, type Page, type TransferCollection } from '@ologic/shared';
+import type { Store } from '../db';
+import { HttpError, notFound } from '../errors';
+import { keepSecrets, maskSource, normalize } from '../normalize';
+import { getSettings } from '../render/context';
+import { freeSlug } from '../routes/pages';
+import { readFile, saveMedia, sniffImage } from '../routes/media';
+
+type AnyDoc = { _id: string } & Record<string, unknown>;
+const KEEP_BACKUPS = 20;
+const col = (store: Store, name: TransferCollection) => store.db.collection(name) as unknown as Collection<AnyDoc>;
+const asId = (id: string) => id as unknown as ObjectId;
+
+async function docsOf(store: Store, name: TransferCollection, filter: object = {}): Promise<AnyDoc[]> {
+  const docs = await col(store, name).find(filter).sort({ _id: 1 }).toArray();
+  return name === 'dataSources' ? docs.map((d) => maskSource(d as unknown as DataSource) as unknown as AnyDoc) : docs;
+}
+
+/** Export JSON. Utilisateurs, sessions, réponses de formulaires et jetons d'API n'y figurent jamais. */
+export async function exportData(store: Store, scope: 'site' | TransferCollection, id: string | undefined, withMedia: boolean): Promise<ExportFile> {
+  const data: Record<string, unknown> = {};
+  if (scope === 'site') {
+    data.settings = await getSettings(store);
+    for (const c of TRANSFER_COLLECTIONS) data[c] = await docsOf(store, c);
+  } else {
+    const docs = await docsOf(store, scope, id ? { _id: id } : {});
+    if (id && !docs.length) throw notFound();
+    data[scope] = docs;
+    if (scope === 'contentTypes') data.entries = await docsOf(store, 'entries', { typeId: { $in: docs.map((d) => d._id) } });
+    // Une page exportée seule emporte ses formulaires et ses menus.
+    if (scope === 'pages' || scope === 'templates') {
+      const text = JSON.stringify(docs);
+      const refs = (key: string) => [...text.matchAll(new RegExp(`"${key}":"([^"]+)"`, 'g'))].map((m) => m[1]);
+      data.forms = await docsOf(store, 'forms', { _id: { $in: refs('formId') } });
+      data.menus = await docsOf(store, 'menus', { _id: { $in: refs('menuId') } });
+    }
+  }
+  if (withMedia) {
+    const used = new Set([...JSON.stringify(data).matchAll(/\/media\/([A-Za-z0-9-]+)\//g)].map((m) => m[1]));
+    const files = await store.media.find(scope === 'site' ? {} : { _id: { $in: [...used].map(asId) } }).toArray();
+    data.media = [];
+    for (const f of files) (data.media as unknown[]).push({ _id: String(f._id), filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), data: (await readFile(store.media, String(f._id))).toString('base64') });
+  }
+  return { format: FORMAT, formatVersion: FORMAT_VERSION, scope, exportedAt: new Date().toISOString(), data } as ExportFile;
+}
+
+interface Plan {
+  file: ExportFile;
+  docs: Map<TransferCollection, AnyDoc[]>;
+  preview: ImportPreview;
+  conflicts: Set<string>;
+}
+const label = (d: AnyDoc) => String(d.name ?? d.title ?? (d.draft as { title?: string } | undefined)?.title ?? d._id);
+
+/** Valide tout le fichier et le compare au site, sans rien écrire. */
+export async function planImport(store: Store, input: unknown): Promise<Plan> {
+  const file = zExport.parse(input);
+  const docs: Plan['docs'] = new Map();
+  const conflicts = new Set<string>();
+  const preview: ImportPreview = { scope: file.scope, exportedAt: file.exportedAt, media: file.data.media?.length ?? 0, settings: Boolean(file.data.settings), collections: [] };
+  if (file.data.settings) zSettings.parse(file.data.settings);
+  for (const m of file.data.media ?? []) {
+    zId.parse(m._id);
+    if (!sniffImage(Buffer.from(m.data.slice(0, 64), 'base64'))) throw new HttpError(400, `« ${m.filename} » n'est pas une image acceptée`);
+  }
+
+  const importedTypes = new Map<string, ContentType>();
+  const lookup = async (id: string) => importedTypes.get(id) ?? (await store.contentTypes.findOne({ _id: id }));
+  for (const name of TRANSFER_COLLECTIONS) {
+    const raw = file.data[name];
+    if (!raw) continue;
+    const list: AnyDoc[] = [];
+    for (const [i, d] of raw.entries()) {
+      try {
+        list.push((await normalize(name, d, lookup)) as unknown as AnyDoc);
+      } catch (e) {
+        if (e instanceof HttpError) throw e;
+        throw new HttpError(400, `Import impossible : ${name}, élément ${i + 1} (${label(d as AnyDoc)}) invalide`, (e as { issues?: unknown }).issues);
+      }
+    }
+    if (new Set(list.map((d) => d._id)).size !== list.length) throw new HttpError(400, `Import impossible : identifiants en double dans ${name}`);
+    if (name === 'contentTypes') for (const t of list) importedTypes.set(t._id, t as unknown as ContentType);
+    // Le site n'a qu'un en-tête et un pied de page : ceux du fichier visent les zones existantes.
+    if (name === 'pages')
+      for (const p of list) {
+        if (p.kind === 'page') continue;
+        const zone = await store.pages.findOne({ kind: p.kind as Page['kind'] });
+        if (zone) Object.assign(p, { _id: zone._id, slug: zone.slug });
+      }
+    const current = new Map((await docsOf(store, name, { _id: { $in: list.map((d) => d._id) } })).map((d) => [d._id, d]));
+    const added: string[] = [], clashing: string[] = [];
+    let identical = 0;
+    for (const d of list) {
+      const existing = current.get(d._id);
+      const comparable = name === 'dataSources' ? maskSource(d as unknown as DataSource) : d;
+      if (!existing) added.push(label(d));
+      else if (isDeepStrictEqual({ ...comparable, version: 0 }, { ...existing, version: 0 })) identical++;
+      else {
+        clashing.push(label(d));
+        conflicts.add(`${name}:${d._id}`);
+      }
+    }
+    docs.set(name, list);
+    preview.collections.push({ name, added, conflicts: clashing, identical });
+  }
+  return { file, docs, preview, conflicts };
+}
+
+export interface ImportOptions { mode: 'merge' | 'replace'; onConflict: 'overwrite' | 'skip' }
+
+async function write(store: Store, plan: Plan, o: ImportOptions) {
+  for (const m of plan.file.data.media ?? []) {
+    if (!(await store.media.find({ _id: asId(m._id) }).hasNext())) await saveMedia(store, m._id, m.filename, Buffer.from(m.data, 'base64'));
+  }
+  const secrets = new Map((await store.dataSources.find().toArray()).map((s) => [s._id, s]));
+  for (const [name, list] of plan.docs) {
+    const c = col(store, name);
+    if (o.mode === 'replace') await c.deleteMany({});
+    for (const d of list) {
+      if (o.mode === 'merge' && o.onConflict === 'skip' && plan.conflicts.has(`${name}:${d._id}`)) continue;
+      const doc = name === 'dataSources' ? (keepSecrets(d as unknown as DataSource, secrets.get(d._id) ?? null) as unknown as AnyDoc) : { ...d };
+      if (name === 'pages') {
+        doc.slug = await freeSlug(store, String(doc.slug), doc._id);
+        const existing = await store.pages.findOne({ _id: doc._id }, { projection: { version: 1 } });
+        if (existing) doc.version = existing.version + 1;
+      }
+      if (name === 'posts') {
+        const base = String(doc.slug);
+        for (let n = 2; await store.posts.findOne({ slug: String(doc.slug), _id: { $ne: doc._id } }); n++) doc.slug = `${base}-${n}`;
+      }
+      await c.replaceOne({ _id: doc._id }, doc, { upsert: true });
+    }
+  }
+  if (plan.file.data.settings && (o.mode === 'replace' || o.onConflict === 'overwrite')) {
+    const s = zSettings.parse(plan.file.data.settings);
+    await store.settings.replaceOne({ _id: 'site' }, s, { upsert: true });
+  }
+}
+
+export async function createBackup(store: Store, reason: string): Promise<string> {
+  const id = newId();
+  const file = await exportData(store, 'site', undefined, false);
+  // Copie complète, jetons d'API compris : elle reste dans la base et n'est jamais téléchargée telle quelle.
+  file.data.dataSources = (await store.dataSources.find().toArray()) as unknown as AnyDoc[];
+  await new Promise<void>((resolve, reject) => {
+    const up = store.backups.openUploadStreamWithId(asId(id), `${file.exportedAt}.json`, { metadata: { reason } });
+    up.on('finish', () => resolve()).on('error', reject);
+    up.end(JSON.stringify(file));
+  });
+  for (const f of await store.backups.find().sort({ uploadDate: -1 }).skip(KEEP_BACKUPS).toArray()) await store.backups.delete(f._id);
+  return id;
+}
+
+export async function readBackup(store: Store, id: string): Promise<ExportFile> {
+  if (!(await store.backups.find({ _id: asId(id) }).hasNext())) throw notFound('Sauvegarde');
+  return JSON.parse((await readFile(store.backups, id)).toString('utf8')) as ExportFile;
+}
+
+/** Sauvegarde, puis importe. En cas d'échec en cours d'écriture, l'état précédent est rétabli. */
+export async function runImport(store: Store, plan: Plan, o: ImportOptions, reason: string): Promise<string> {
+  if (o.mode === 'replace' && plan.file.scope !== 'site') throw new HttpError(400, 'Le remplacement complet demande un export du site entier');
+  if (o.mode === 'replace' && !plan.docs.get('pages')?.length) throw new HttpError(400, 'Ce fichier ne contient aucune page : remplacement refusé');
+  const backupId = await createBackup(store, reason);
+  try {
+    await write(store, plan, o);
+  } catch (e) {
+    await write(store, await planImport(store, await readBackup(store, backupId)), { mode: 'replace', onConflict: 'overwrite' });
+    throw new HttpError(500, `L'import a échoué et l'état précédent a été rétabli : ${e instanceof Error ? e.message : ''}`);
+  }
+  return backupId;
+}

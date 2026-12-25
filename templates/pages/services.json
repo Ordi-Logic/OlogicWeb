@@ -1,0 +1,230 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-services",
+        "name": "Services",
+        "description": "Liste de services avec texte et image en alternance",
+        "content": {
+          "title": "Services",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "se-s29",
+                "name": "En-tête",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "72px",
+                      "bottom": "40px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "se-b28",
+                    "type": "title",
+                    "props": {
+                      "text": "Nos services",
+                      "level": "1",
+                      "subtitle": "Présentez votre offre en une phrase."
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 8,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "se-s33",
+                "name": "Service 1",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "40px",
+                      "bottom": "40px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "se-b30",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/atelier.svg",
+                          "alt": "",
+                          "caption": ""
+                        }
+                      ],
+                      "ratio": "3/2"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 6,
+                        "row": 1,
+                        "rowSpan": 2
+                      }
+                    }
+                  },
+                  {
+                    "id": "se-b31",
+                    "type": "title",
+                    "props": {
+                      "text": "Premier service",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 7,
+                        "span": 6,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "alignSelf": "end"
+                      }
+                    }
+                  },
+                  {
+                    "id": "se-b32",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<p>Décrivez le service, à qui il s’adresse et ce qu’il comprend.</p>",
+                      "buttonLabel": "Demander un prix",
+                      "buttonHref": "/contact",
+                      "buttonStyle": "outline"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 7,
+                        "span": 6,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "se-s37",
+                "name": "Service 2",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "40px",
+                      "bottom": "80px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "se-b34",
+                    "type": "title",
+                    "props": {
+                      "text": "Deuxième service",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 6,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "alignSelf": "end"
+                      }
+                    }
+                  },
+                  {
+                    "id": "se-b35",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<p>Décrivez le service, à qui il s’adresse et ce qu’il comprend.</p>",
+                      "buttonLabel": "Demander un prix",
+                      "buttonHref": "/contact",
+                      "buttonStyle": "outline"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 6,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "se-b36",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/ville.svg",
+                          "alt": "",
+                          "caption": ""
+                        }
+                      ],
+                      "ratio": "3/2"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 7,
+                        "span": 6,
+                        "row": 1,
+                        "rowSpan": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

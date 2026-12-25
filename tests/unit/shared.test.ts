@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { compactRows, cssProblem, effectivePlacements, isSafeHref, layoutCss, overlaps, resolveCollisions, safeCss, slugify, zBlock, zCss, zForm, zLayout, validateSubmission, zSlug, type Placement } from '@ologic/shared';
+
+const p = (col: number, span: number, row: number, rowSpan = 1): Placement => ({ col, span, row, rowSpan });
+const block = (id: string, desktop: Placement, extra = {}) => zBlock.parse({ id, type: 'title', layout: { desktop }, ...extra });
+
+describe('grille', () => {
+  it('pousse les blocs recouverts sans toucher les autres', () => {
+    const out = resolveCollisions(new Map([['a', p(1, 6, 1)], ['b', p(1, 6, 2)], ['c', p(7, 6, 1)], ['x', p(1, 6, 1)]]), 'x');
+    expect(out.get('x')).toEqual(p(1, 6, 1));
+    expect(out.get('a')!.row).toBe(2);
+    expect(out.get('b')!.row).toBe(3);
+    expect(out.get('c')!.row).toBe(1);
+  });
+  it('ne laisse aucun recouvrement', () => {
+    const all = new Map(Array.from({ length: 20 }, (_, i) => [`b${i}`, p(1 + (i * 5) % 8, 5, 1 + (i % 4), 1 + (i % 3))] as const));
+    const out = [...resolveCollisions(all, 'b7').values()];
+    out.forEach((a, i) => out.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
+  });
+  it('empile sur mobile dans l’ordre de lecture', () => {
+    const out = effectivePlacements([block('b', p(7, 6, 1)), block('a', p(1, 6, 1)), block('c', p(1, 12, 2))], 'mobile');
+    expect(['a', 'b', 'c'].map((id) => out.get(id)!.row)).toEqual([1, 2, 3]);
+  });
+  it('retire les rangées vides', () => {
+    expect([...compactRows(new Map([['a', p(1, 6, 2, 2)], ['b', p(1, 6, 9)]])).values()].map((x) => x.row)).toEqual([1, 3]);
+  });
+});
+
+describe('CSS', () => {
+  it('refuse les valeurs qui débordent de leur déclaration', () => {
+    for (const bad of ['red;}body{display:none', 'url(//x)', '</style>', 'a\\b']) expect(zCss.safeParse(bad).success).toBe(false);
+    for (const good of ['12px', 'var(--primary)', 'calc(100% - 2rem)', 'rgb(0 0 0 / 50%)']) expect(zCss.safeParse(good).success).toBe(true);
+  });
+  it('détecte le CSS mal formé', () => {
+    expect(cssProblem('a{b:c}')).toBeNull();
+    expect(cssProblem('a::before{content:"}"} /* } */')).toBeNull();
+    for (const bad of ['a{', '}', 'a{content:"x', '/* x']) expect(cssProblem(bad)).not.toBeNull();
+    expect(safeCss('} body{display:none}')).toContain('CSS ignoré');
+    expect(safeCss('a{content:"</style><script>"}')).not.toContain('</style');
+  });
+  it('génère position, styles par écran et CSS du bloc', () => {
+    const css = layoutCss(zLayout.parse({ sections: [{ id: 's1', blocks: [{ id: 'b1', type: 'title', layout: { desktop: p(3, 4, 1) }, style: { desktop: { margin: { top: '20px' } }, mobile: { padding: { left: '4px' } } }, css: 'a{color:red}' }] }] }));
+    expect(css).toContain('.b-b1{grid-column:3/span 4;grid-row:1/span 1}');
+    expect(css).toContain('.b-b1{margin-top:20px;}');
+    expect(css).toContain('@media (max-width: 639px){.b-b1{padding-left:4px;}}');
+    expect(css).toContain('.b-b1{\na{color:red}\n}');
+  });
+});
+
+describe('validation', () => {
+  it('liens', () => {
+    for (const bad of ['javascript:alert(1)', '//evil.com', 'data:text/html,x', 'java\nscript:x']) expect(isSafeHref(bad)).toBe(false);
+    for (const good of ['/a', '#b', 'https://x.ca', 'mailto:a@b.ca', '']) expect(isSafeHref(good)).toBe(true);
+  });
+  it('adresses de page', () => {
+    expect(slugify('  Été à Québec! ')).toBe('ete-a-quebec');
+    expect(zSlug.safeParse('admin/x').success).toBe(false);
+    expect(zSlug.safeParse('services/web').success).toBe(true);
+  });
+  it('refuse un bloc hors grille et les identifiants en double', () => {
+    expect(zBlock.safeParse({ id: 'a', type: 'title', layout: { desktop: p(8, 6, 1) } }).success).toBe(false);
+    expect(zLayout.safeParse({ sections: [{ id: 'a' }, { id: 'a' }] }).success).toBe(false);
+  });
+  it('réponses de formulaire', () => {
+    const form = zForm.parse({ _id: 'f', name: 'F', fields: [
+      { id: '1', name: 'courriel', type: 'email', label: 'Courriel', required: true },
+      { id: '2', name: 'choix', type: 'select', label: 'Choix', options: ['A'] },
+      { id: '3', name: 'ok', type: 'checkbox', label: 'OK', required: true },
+    ] });
+    expect(validateSubmission(form, { courriel: 'x', choix: 'B' }).errors).toMatchObject({ courriel: expect.any(String), choix: expect.any(String), ok: expect.any(String) });
+    expect(validateSubmission(form, { courriel: 'a@b.ca', ok: 'on', intrus: 1 })).toMatchObject({ ok: true, values: { courriel: 'a@b.ca', choix: '', ok: true } });
+  });
+});

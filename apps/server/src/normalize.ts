@@ -1,0 +1,54 @@
+import { zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPost, zTemplate, zTheme, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Post, type Template, type Theme, type TransferCollection } from '@ologic/shared';
+import { cleanEntryValues, cleanHtml, cleanLayout } from './sanitize';
+import { HttpError } from './errors';
+import type { Store } from './db';
+
+export const cleanContent = (c: Content): Content => ({ ...c, layout: cleanLayout(c.layout) });
+
+type TypeLookup = (id: string) => Promise<ContentType | null | undefined>;
+
+export interface Docs {
+  pages: Page; templates: Template; posts: Post; entries: Entry; themes: Theme; menus: Menu; forms: Form; contentTypes: ContentType; dataSources: DataSource;
+}
+
+/** Seul chemin d'écriture des contenus : API, import et navigateur de données passent tous ici. */
+export const normalize = <C extends TransferCollection>(collection: C, doc: unknown, findType: TypeLookup) => normalizeAny(collection, doc, findType) as Promise<Docs[C]>;
+
+async function normalizeAny(collection: TransferCollection, doc: unknown, findType: TypeLookup): Promise<Docs[TransferCollection]> {
+  switch (collection) {
+    case 'pages': {
+      const p = zPage.parse(doc);
+      return { ...p, draft: cleanContent(p.draft), published: p.published && cleanContent(p.published) };
+    }
+    case 'templates': {
+      const t = zTemplate.parse(doc);
+      return { ...t, content: cleanContent(t.content) };
+    }
+    case 'posts': {
+      const p = zPost.parse(doc);
+      return { ...p, html: cleanHtml(p.html) };
+    }
+    case 'entries': {
+      const e = zEntry.parse(doc);
+      const type = await findType(e.typeId);
+      if (!type) throw new HttpError(400, `La collection « ${e.typeId} » de l'entrée ${e._id} n'existe pas`);
+      return { ...e, values: cleanEntryValues(type, e.values) };
+    }
+    case 'themes': return zTheme.parse(doc);
+    case 'menus': return zMenu.parse(doc);
+    case 'forms': return zForm.parse(doc);
+    case 'contentTypes': return zContentType.parse(doc);
+    case 'dataSources': return zDataSource.parse(doc);
+  }
+}
+
+export const typeLookup = (store: Store): TypeLookup => (id) => store.contentTypes.findOne({ _id: id });
+
+/** Les valeurs d'en-tête (jetons d'API) ne quittent jamais le serveur. */
+export const maskSource = (s: DataSource): DataSource => ({ ...s, headers: s.headers.map((h) => ({ name: h.name, value: '' })) });
+
+/** Une valeur vide signifie « inchangée ». Le jeton n'est pas réutilisé si l'adresse vise un autre serveur. */
+export function keepSecrets(next: DataSource, prev: DataSource | null): DataSource {
+  if (!prev || new URL(prev.url).origin !== new URL(next.url).origin) return next;
+  return { ...next, headers: next.headers.map((h) => (h.value ? h : { ...h, value: prev.headers.find((o) => o.name.toLowerCase() === h.name.toLowerCase())?.value ?? '' })) };
+}

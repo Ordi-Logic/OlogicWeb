@@ -1,0 +1,361 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "templates",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "templates": [
+      {
+        "_id": "modele-accueil",
+        "name": "Accueil",
+        "description": "Présentation, atouts, articles récents et appel à l’action",
+        "content": {
+          "title": "Accueil",
+          "css": "",
+          "layout": {
+            "sections": [
+              {
+                "id": "ac-s5",
+                "name": "Bannière",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "88px",
+                      "bottom": "72px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "ac-b2",
+                    "type": "title",
+                    "props": {
+                      "text": "Dites en une phrase ce que vous faites",
+                      "level": "1",
+                      "subtitle": "Précisez à qui vous vous adressez et ce que vos clients y gagnent."
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 6,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "alignSelf": "end"
+                      }
+                    }
+                  },
+                  {
+                    "id": "ac-b3",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<p>Cette page est un modèle. Remplacez chaque texte par le vôtre dans l’éditeur.</p>",
+                      "buttonLabel": "Nous joindre",
+                      "buttonHref": "/contact",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 6,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ac-b4",
+                    "type": "image",
+                    "props": {
+                      "images": [
+                        {
+                          "src": "/assets/demo/collines.svg",
+                          "alt": "",
+                          "caption": ""
+                        }
+                      ],
+                      "ratio": "4/3"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 7,
+                        "span": 6,
+                        "row": 1,
+                        "rowSpan": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ac-s10",
+                "name": "Atouts",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "56px",
+                      "bottom": "56px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "ac-b6",
+                    "type": "title",
+                    "props": {
+                      "text": "Pourquoi nous choisir",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ac-b7",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>Premier atout</h3><p>Décrivez un avantage concret, idéalement avec un exemple.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 4,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "background": "var(--surface)",
+                        "padding": {
+                          "top": "28px",
+                          "right": "28px",
+                          "bottom": "28px",
+                          "left": "28px"
+                        },
+                        "borderRadius": "var(--radius)"
+                      }
+                    }
+                  },
+                  {
+                    "id": "ac-b8",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>Deuxième atout</h3><p>Expliquez ce qui vous distingue des autres.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 5,
+                        "span": 4,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "background": "var(--surface)",
+                        "padding": {
+                          "top": "28px",
+                          "right": "28px",
+                          "bottom": "28px",
+                          "left": "28px"
+                        },
+                        "borderRadius": "var(--radius)"
+                      }
+                    }
+                  },
+                  {
+                    "id": "ac-b9",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "<h3>Troisième atout</h3><p>Rassurez : garantie, délai, accompagnement.</p>",
+                      "buttonLabel": "",
+                      "buttonHref": "",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 9,
+                        "span": 4,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "background": "var(--surface)",
+                        "padding": {
+                          "top": "28px",
+                          "right": "28px",
+                          "bottom": "28px",
+                          "left": "28px"
+                        },
+                        "borderRadius": "var(--radius)"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ac-s13",
+                "name": "Articles",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "56px",
+                      "bottom": "72px"
+                    }
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "ac-b11",
+                    "type": "title",
+                    "props": {
+                      "text": "À lire",
+                      "level": "2",
+                      "subtitle": ""
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ac-b12",
+                    "type": "articles",
+                    "props": {
+                      "display": "cards",
+                      "limit": 3,
+                      "columns": 3
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 2,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ac-s16",
+                "name": "Appel à l’action",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "padding": {
+                      "top": "56px",
+                      "bottom": "56px"
+                    },
+                    "background": "var(--primary)",
+                    "color": "var(--on-primary)"
+                  },
+                  "mobile": {
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "48px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "ac-b14",
+                    "type": "title",
+                    "props": {
+                      "text": "Un projet en tête?",
+                      "level": "2",
+                      "subtitle": "Expliquez ici comment se passe un premier contact."
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 8,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "ac-b15",
+                    "type": "paragraph",
+                    "props": {
+                      "html": "",
+                      "buttonLabel": "Écrivez-nous",
+                      "buttonHref": "/contact",
+                      "buttonStyle": "solid"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 9,
+                        "span": 4,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    },
+                    "style": {
+                      "desktop": {
+                        "alignSelf": "center",
+                        "textAlign": "right"
+                      },
+                      "mobile": {
+                        "textAlign": "left"
+                      }
+                    },
+                    "css": ".ol-button{background:var(--on-primary);color:var(--primary);border-color:var(--on-primary)}"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

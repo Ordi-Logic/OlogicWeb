@@ -1,0 +1,235 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "site",
+  "exportedAt": "2026-12-25T00:00:00.000Z",
+  "data": {
+    "pages": [
+      {
+        "_id": "zone-entete",
+        "kind": "header",
+        "slug": "zone-entete",
+        "draft": {
+          "title": "En-tête",
+          "layout": {
+            "sections": [
+              {
+                "id": "z-s71",
+                "name": "En-tête",
+                "width": "contained",
+                "zones": [],
+                "blocks": [
+                  {
+                    "id": "z-b70",
+                    "type": "menu",
+                    "props": {
+                      "menuId": "menu-principal",
+                      "showSiteName": true
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "published": {
+          "title": "En-tête",
+          "layout": {
+            "sections": [
+              {
+                "id": "z-s71",
+                "name": "En-tête",
+                "width": "contained",
+                "zones": [],
+                "blocks": [
+                  {
+                    "id": "z-b70",
+                    "type": "menu",
+                    "props": {
+                      "menuId": "menu-principal",
+                      "showSiteName": true
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "_id": "zone-pied",
+        "kind": "footer",
+        "slug": "zone-pied",
+        "draft": {
+          "title": "Pied de page",
+          "layout": {
+            "sections": [
+              {
+                "id": "z-s73",
+                "name": "Pied de page",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "background": "var(--surface)",
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "32px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "z-b72",
+                    "type": "footer",
+                    "props": {
+                      "html": "<p>Votre adresse<br>Votre téléphone</p>",
+                      "menuId": "menu-principal",
+                      "copyright": "© {annee} {site}"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "published": {
+          "title": "Pied de page",
+          "layout": {
+            "sections": [
+              {
+                "id": "z-s73",
+                "name": "Pied de page",
+                "width": "contained",
+                "zones": [],
+                "style": {
+                  "desktop": {
+                    "background": "var(--surface)",
+                    "padding": {
+                      "top": "48px",
+                      "bottom": "32px"
+                    }
+                  }
+                },
+                "blocks": [
+                  {
+                    "id": "z-b72",
+                    "type": "footer",
+                    "props": {
+                      "html": "<p>Votre adresse<br>Votre téléphone</p>",
+                      "menuId": "menu-principal",
+                      "copyright": "© {annee} {site}"
+                    },
+                    "layout": {
+                      "desktop": {
+                        "col": 1,
+                        "span": 12,
+                        "row": 1,
+                        "rowSpan": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "menus": [
+      {
+        "_id": "menu-principal",
+        "name": "Menu principal",
+        "items": [
+          {
+            "id": "mi-accueil",
+            "label": "Accueil",
+            "pageId": "page-accueil"
+          },
+          {
+            "id": "mi-services",
+            "label": "Services",
+            "pageId": "page-services"
+          },
+          {
+            "id": "mi-blog",
+            "label": "Blogue",
+            "pageId": "page-blog"
+          },
+          {
+            "id": "mi-contact",
+            "label": "Contact",
+            "pageId": "page-contact"
+          }
+        ]
+      }
+    ],
+    "forms": [
+      {
+        "_id": "form-contact",
+        "name": "Contact",
+        "submitLabel": "Envoyer le message",
+        "fields": [
+          {
+            "id": "f1",
+            "name": "nom",
+            "type": "text",
+            "label": "Nom",
+            "required": true,
+            "half": true
+          },
+          {
+            "id": "f2",
+            "name": "courriel",
+            "type": "email",
+            "label": "Courriel",
+            "required": true,
+            "half": true
+          },
+          {
+            "id": "f3",
+            "name": "sujet",
+            "type": "select",
+            "label": "Sujet",
+            "options": [
+              "Demande de prix",
+              "Question",
+              "Autre"
+            ]
+          },
+          {
+            "id": "f4",
+            "name": "message",
+            "type": "textarea",
+            "label": "Message",
+            "required": true
+          }
+        ]
+      }
+    ]
+  }
+}
