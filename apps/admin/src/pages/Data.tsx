@@ -193,7 +193,7 @@ export function Browser() {
   const write = useAction(({ method, id, text }: { method: 'post' | 'put' | 'del'; id?: string; text?: string }) => {
     const url = `/api/db/${name}${id ? `?id=${encodeURIComponent(id)}` : ''}`;
     return method === 'del' ? api.del(url) : api[method](url, { doc: text });
-  }, 'db', 'pages', 'posts', 'menus', 'forms', 'themes', 'settings', 'entries', 'contentTypes', 'dataSources', 'templates', 'editor');
+  }, 'db', 'pages', 'posts', 'categories', 'menus', 'forms', 'themes', 'settings', 'entries', 'contentTypes', 'dataSources', 'templates', 'editor');
   const go = (n: string) => { setPage(1); setFilter(''); setApplied(''); navigate(`/base/${n}`); };
   const done = (message: string) => ({ onSuccess: () => { toast(message); setDoc(null); }, onError: showError });
   const readOnly = known?.readOnly ?? null;

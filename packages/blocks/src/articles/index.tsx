@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { postsIn } from '../categories';
 import { defineBlock } from '../types';
 import { columnsStyle, formatDate, Placeholder, imageProps, gridSizes } from '../util';
 
@@ -30,7 +31,7 @@ export const articles = defineBlock({
     { key: 'paginate', label: 'Pagination', kind: 'toggle' },
   ],
   render: ({ props, ctx }) => {
-    const all = ctx.posts.filter((p) => !props.category || p.category === props.category);
+    const all = props.category ? postsIn(ctx, props.category) : ctx.posts;
     const pages = Math.max(1, Math.ceil(all.length / props.limit));
     const page = props.paginate ? Math.min(ctx.pageNumber, pages) : 1;
     const shown = all.slice((page - 1) * props.limit, page * props.limit);

@@ -34,6 +34,7 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
     db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection('pages').createIndex({ slug: 1 }, { unique: true }),
     db.collection('posts').createIndex({ slug: 1 }, { unique: true }),
+    db.collection('categories').createIndex({ slug: 1 }, { unique: true }),
     db.collection('posts').createIndex({ status: 1, publishedAt: -1 }),
     db.collection('entries').createIndex({ typeId: 1 }),
     db.collection('submissions').createIndex({ formId: 1, createdAt: -1 }),

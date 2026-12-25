@@ -52,6 +52,7 @@ test('image, menu, article et formulaire', async ({ admin, ready }) => {
   expect(post).toContain('/media/');
 
   await admin.goto(`${ready.url}/admin/menus`);
+  await admin.getByRole('link', { name: 'Menu principal' }).click();
   await admin.getByRole('button', { name: 'Ajouter un élément' }).click();
   await admin.getByLabel('Libellé').last().fill('Externe');
   await admin.getByLabel('Adresse').last().fill('https://exemple.com');

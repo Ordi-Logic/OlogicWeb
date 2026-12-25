@@ -1,4 +1,4 @@
-// Script du site public : menu mobile, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement.
+// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement.
 document.documentElement.classList.add('js');
 
 document.addEventListener('click', (e) => {
@@ -8,6 +8,51 @@ document.addEventListener('click', (e) => {
   const open = nav?.classList.toggle('is-open') ?? false;
   button.setAttribute('aria-expanded', String(open));
 });
+
+// Sous-menus : ouverture au toucher et au clavier; Échap ou un clic ailleurs les referme.
+const closeSubmenus = (keep) => {
+  for (const li of document.querySelectorAll('.ol-menu li.is-open')) {
+    if (keep && li.contains(keep)) continue;
+    li.classList.remove('is-open');
+    li.querySelector('.ol-sub-toggle')?.setAttribute('aria-expanded', 'false');
+  }
+};
+// Un sous-menu qui sortirait de l'écran à droite s'ouvre de l'autre côté.
+const placeSubmenu = (li) => {
+  const list = li.querySelector(':scope > ul');
+  if (!list || li.classList.contains('ol-panel')) return;
+  li.classList.remove('ol-flip');
+  if (list.getBoundingClientRect().right > document.documentElement.clientWidth) li.classList.add('ol-flip');
+};
+for (const type of ['pointerover', 'focusin'])
+  document.addEventListener(type, (e) => {
+    const li = e.target.closest?.('.ol-menu li.has-children');
+    if (li) placeSubmenu(li);
+  });
+document.addEventListener('click', (e) => {
+  const toggle = e.target.closest?.('.ol-sub-toggle');
+  closeSubmenus(e.target);
+  if (!toggle) return;
+  const li = toggle.closest('li');
+  const open = li.classList.toggle('is-open');
+  li.classList.toggle('is-closed', !open);
+  toggle.setAttribute('aria-expanded', String(open));
+  if (open) placeSubmenu(li);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const li = document.activeElement?.closest('.ol-menu li.has-children');
+  closeSubmenus();
+  if (!li) return;
+  // `is-closed` l'emporte sur le survol et le focus, jusqu'à ce que l'un d'eux quitte l'élément.
+  li.classList.add('is-closed');
+  li.querySelector('a, .ol-sub-toggle')?.focus();
+});
+for (const type of ['pointerout', 'focusout'])
+  document.addEventListener(type, (e) => {
+    const li = e.target.closest?.('.ol-menu li.is-closed');
+    if (li && !li.contains(e.relatedTarget)) li.classList.remove('is-closed');
+  });
 
 // Le lecteur YouTube ou Vimeo n'est chargé qu'à la demande du visiteur.
 document.addEventListener('click', (e) => {

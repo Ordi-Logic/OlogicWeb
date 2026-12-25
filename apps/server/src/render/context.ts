@@ -1,5 +1,5 @@
 import { collectHeadings, dateVars, type RenderContext } from '@ologic/blocks';
-import { zSettings, type Layout, type Page, type Settings, type Theme } from '@ologic/shared';
+import { zMenu, zSettings, type Layout, type Menu, type MenuLeaf, type Page, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 
@@ -10,13 +10,20 @@ export async function getTheme(store: Store, settings: Settings): Promise<Theme 
   return (await store.themes.findOne({ _id: settings.activeThemeId })) ?? (await store.themes.findOne());
 }
 
+/** Retire les éléments de menu qui ne s'adressent pas à cette personne. */
+function menuFor(menu: Menu, connected: boolean): Menu {
+  const keep = <T extends MenuLeaf>(list: T[]) => list.filter((i) => i.visibility !== (connected ? 'guests' : 'members'));
+  return { ...menu, items: keep(menu.items).map((i) => ({ ...i, children: keep(i.children).map((g) => ({ ...g, children: keep(g.children) })) })) };
+}
+
 /** Tout ce dont les blocs ont besoin, sauf les données liées et les titres propres à une page. */
 export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string } | null = null): Promise<RenderContext> {
-  const [pages, menus, forms, posts] = await Promise.all([
+  const [pages, menus, forms, posts, categories] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
     store.forms.find().toArray(),
     store.posts.find({ status: 'published' }, { projection: { html: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
+    store.categories.find().sort({ name: 1 }).toArray(),
   ]);
   return {
     mode,
@@ -24,9 +31,13 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     language: settings.language,
     // Sur le site, un visiteur anonyme ne voit pas les liens de menu vers les pages réservées.
     pages: pages.filter((p) => mode === 'edit' || viewer || p.published!.visibility !== 'members').map((p) => ({ _id: p._id, slug: p.slug, title: p.published!.title, isHome: p._id === settings.homePageId })),
-    menus,
+    // La lecture complète les menus enregistrés avant l'ajout de nouveaux réglages.
+    menus: menus.map((m) => zMenu.parse(m)).map((m) => (mode === 'edit' ? m : menuFor(m, Boolean(viewer)))),
     forms,
-    posts: posts.map(({ _id, title, slug, excerpt, cover, category, publishedAt }) => ({ _id, title, slug, excerpt, cover, category, publishedAt })),
+    posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => ({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt })),
+    categories: categories.map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
+    viewer: mode === 'public' && viewer ? { name: viewer.name } : null,
+    canRegister: false,
     headings: [],
     vars: {
       ...Object.fromEntries(settings.variables.map((v) => [v.name, v.value])),

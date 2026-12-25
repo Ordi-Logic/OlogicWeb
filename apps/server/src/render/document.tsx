@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { formatDate, imageProps, LayoutView, pageCss, type RenderContext } from '@ologic/blocks';
+import { categoryHref, formatDate, getBlock, imageProps, LayoutView, pageCss, type CategoryRef, type RenderContext } from '@ologic/blocks';
 import type { Content, Post, Settings, Theme } from '@ologic/shared';
 
 interface DocumentArgs {
@@ -51,15 +51,37 @@ export function renderDocument({ settings, theme, ctx, header, footer, content, 
 }
 
 export function PostView({ post, ctx }: { post: Post; ctx: RenderContext }) {
+  const categories = ctx.categories.filter((c) => post.categories.includes(c._id));
   return (
     <article className="ol-post">
       <header>
         <h1>{post.title}</h1>
-        <p>{[formatDate(post.publishedAt, ctx.language), post.author, post.category].filter(Boolean).join(' · ')}</p>
+        <p>
+          {[formatDate(post.publishedAt, ctx.language), post.author].filter(Boolean).join(' · ')}
+          {categories.map((c, i) => <Fragment key={c._id}>{i ? ', ' : ' · '}<a href={categoryHref(c)}>{c.name}</a></Fragment>)}
+        </p>
       </header>
       {post.cover && <img className="ol-cover" {...imageProps(ctx, post.cover, '(max-width: 46rem) 100vw, 46rem')} alt="" />}
       <div className="ol-text" dangerouslySetInnerHTML={{ __html: post.html }} />
     </article>
+  );
+}
+
+/** Articles d'une catégorie, sous-catégories comprises, présentés comme par le bloc Articles. */
+export function CategoryView({ category, ctx }: { category: CategoryRef; ctx: RenderContext }) {
+  const list = getBlock('articles')!;
+  const parent = ctx.categories.find((c) => c._id === category.parentId);
+  const subs = ctx.categories.filter((c) => c.parentId === category._id);
+  return (
+    <div className="ol-category">
+      <header>
+        {parent && <p><a href={categoryHref(parent)}>{parent.name}</a></p>}
+        <h1>{category.name}</h1>
+        {category.description && <p>{category.description}</p>}
+        {subs.length > 0 && <ul className="ol-category-subs">{subs.map((c) => <li key={c._id}><a href={categoryHref(c)}>{c.name}</a></li>)}</ul>}
+      </header>
+      {list.render({ props: { ...(list.defaults as object), category: category._id, limit: 12, paginate: true }, ctx, blockId: 'categorie', rows: undefined })}
+    </div>
   );
 }
 

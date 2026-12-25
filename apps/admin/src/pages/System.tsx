@@ -215,7 +215,7 @@ export function SettingsPage() {
 }
 
 /* ---------- Import et export ---------- */
-const NAMES: Record<string, string> = { site: 'Site complet', themes: 'Thèmes', menus: 'Menus', forms: 'Formulaires', contentTypes: 'Collections', entries: 'Entrées', dataSources: "Sources d'API", templates: 'Modèles', posts: 'Articles', pages: 'Pages' };
+const NAMES: Record<string, string> = { site: 'Site complet', themes: 'Thèmes', categories: 'Catégories', menus: 'Menus', forms: 'Formulaires', contentTypes: 'Collections', entries: 'Entrées', dataSources: "Sources d'API", templates: 'Modèles', posts: 'Articles', pages: 'Pages' };
 interface Backup { _id: string; createdAt: string; size: number; reason: string }
 
 function FullBackup() {

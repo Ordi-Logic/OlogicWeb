@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { newId, zSettings, type DataSource, type Role } from '@ologic/shared';
+import { newId, slugify, zMenu, zSettings, type Category, type DataSource, type Role } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { HttpError, notFound } from '../errors';
@@ -17,6 +17,8 @@ interface Options<C extends Resource> {
   before?: (next: Docs[C], prev: Docs[C] | null, userName: string) => Promise<Docs[C]> | Docs[C];
   beforeDelete?: (id: string) => Promise<void>;
   view?: (doc: Docs[C]) => Docs[C];
+  /** Valeurs par défaut calculées à la création. */
+  fill?: (body: Record<string, unknown>) => Record<string, unknown>;
 }
 
 export function registerResources(app: FastifyInstance, store: Store, data: DataService) {
@@ -37,7 +39,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     });
     app.post<{ Body: Record<string, unknown> }>(url, write, async (req) => {
       const now = new Date().toISOString();
-      const doc = await normalize(name, { ...req.body, _id: newId(), createdAt: now, updatedAt: now }, lookup);
+      const doc = await normalize(name, { ...o.fill?.(req.body ?? {}), ...req.body, _id: newId(), createdAt: now, updatedAt: now }, lookup);
       const ready = o.before ? await o.before(doc, null, req.user!.name) : doc;
       await col.insertOne(ready);
       return view(ready);
@@ -63,7 +65,23 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       if ((await getSettings(store)).activeThemeId === id) throw new HttpError(409, 'Ce thème est utilisé par le site. Activez-en un autre avant de le supprimer.');
     },
   });
-  resource('menus', { write: 'ecriture' });
+  resource('menus', { write: 'ecriture', view: (m) => zMenu.parse(m) });
+  resource('categories', {
+    write: 'ecriture',
+    fill: (body) => ({ slug: slugify(String(body.name ?? '')) || `categorie-${newId().slice(1, 7)}` }),
+    before: async (next: Category) => {
+      if (!next.parentId) return next;
+      const parent = await store.categories.findOne({ _id: next.parentId });
+      if (next.parentId === next._id || !parent) throw new HttpError(400, "La catégorie parente n'existe pas");
+      if (parent.parentId || (await store.categories.findOne({ parentId: next._id }))) throw new HttpError(400, 'Les catégories ont deux niveaux au plus');
+      return next;
+    },
+    // Les articles perdent la catégorie, et ses sous-catégories deviennent des catégories principales.
+    beforeDelete: async (id) => {
+      for (const p of await store.posts.find({ categories: id }).toArray()) await store.posts.updateOne({ _id: p._id }, { $set: { categories: p.categories.filter((c) => c !== id) } });
+      for (const c of await store.categories.find({ parentId: id }).toArray()) await store.categories.updateOne({ _id: c._id }, { $set: { parentId: '' } });
+    },
+  });
   resource('forms', {
     write: 'ecriture',
     beforeDelete: async (id) => void (await store.submissions.deleteMany({ formId: id })),
@@ -80,6 +98,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     sort: { createdAt: -1 },
     before: (next, prev, userName) => ({
       ...next,
+      category: undefined,
       author: next.author || prev?.author || userName,
       publishedAt: next.publishedAt ?? (next.status === 'published' ? new Date().toISOString() : null),
     }),

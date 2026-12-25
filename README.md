@@ -97,6 +97,14 @@ Le bloc Tableau affiche jusqu'à 1000 lignes d'une collection ou d'une API. La r
 
 Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. Le lecteur YouTube ou Vimeo n'est chargé qu'au clic du visiteur ; ces deux domaines sont les seuls autorisés en cadre par la politique de sécurité (`apps/server/src/app.ts`).
 
+### Menus et catégories
+
+« Menus » présente la liste des menus ; chacun s'ouvre pour être configuré. Un élément pointe vers une page, une catégorie d'articles ou une adresse libre, et peut avoir des sous-éléments sur deux étages. Le sous-menu s'affiche en liste déroulante ou en panneau : chaque sous-élément qui a des liens y forme une colonne titrée. « Visible par » montre un élément à tout le monde, aux seules personnes connectées ou aux seuls visiteurs. Au toucher et au clavier, les sous-menus s'ouvrent avec le chevron ; sur mobile, tout est déplié.
+
+Les catégories ont deux niveaux au plus, et un article peut en avoir plusieurs. Chacune a sa page `/categories/adresse`, qui comprend les articles de ses sous-catégories. Dans un menu, un élément « Catégorie » est un simple lien, ou un sous-menu de ses articles récents (« Articles en sous-menu »), regroupés par sous-catégorie. Au démarrage, une catégorie saisie en texte par une version antérieure devient une vraie catégorie. L'adresse `categories` est réservée : renommez avant la mise à jour une page qui la porterait.
+
+Le bloc Connexion affiche un formulaire (ou un lien) pour s'identifier, puis le nom, « Mon compte » et « Se déconnecter ».
+
 ### Variables dans les textes
 
 Écrivez `{{nom}}` dans le texte d'un bloc, ou choisissez la variable dans la barre d'outils de l'éditeur de texte. Fournies : `date`, `heure`, `jour`, `mois`, `annee`, `site`, `page` et `visiteur` (nom de la personne connectée, vide sinon). Vos propres variables et le fuseau horaire se règlent dans « Réglages ». Les variables ne s'appliquent ni aux liens, ni aux images, ni aux données liées, ni aux articles. L'heure est celle du chargement de la page.
@@ -117,14 +125,14 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 |---|---|
 | Membre du site | Voir le contenu réservé du site. Aucun accès à l'administration |
 | Lecture | Consulter l'administration, les brouillons et le contenu |
-| Écriture | Créer, modifier et publier pages, articles, médias, menus, formulaires et entrées; voir les réponses aux formulaires |
+| Écriture | Créer, modifier et publier pages, articles, catégories, médias, menus, formulaires et entrées; voir les réponses aux formulaires |
 | Administrateur | Tout, dont utilisateurs, thèmes, CSS du site, réglages, collections, API, base de données et import |
 
 Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse de démarrer si une route l'oublie.
 
 ## Espace membre
 
-Une page, une section ou un bloc peut être réservé aux personnes connectées (champ « Visible par » de l'éditeur, puis « Publier »). Le serveur retire ce contenu avant de répondre à un visiteur anonyme ; une page réservée le renvoie à la connexion. Les membres se connectent sur `/espace-membre/connexion` (ajoutez ce lien à un menu). Tout compte actif, d'administration compris, voit le contenu réservé.
+Une page, une section ou un bloc peut être réservé aux personnes connectées (champ « Visible par » de l'éditeur, puis « Publier »). Le serveur retire ce contenu avant de répondre à un visiteur anonyme ; une page réservée le renvoie à la connexion. Les membres se connectent avec le bloc Connexion ou sur `/espace-membre/connexion`. Tout compte actif, d'administration compris, voit le contenu réservé.
 
 Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Le visiteur confirme alors son adresse par un lien valable 48 heures, y choisit son mot de passe, puis attend l'approbation d'un administrateur. L'inscription et « Mot de passe oublié » (réservé aux membres) demandent `SMTP_URL`, `MAIL_FROM` et `PUBLIC_URL`.
 

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { BlockDefinition, BlockField, ItemField } from '@ologic/blocks';
-import type { Form, Menu, Post } from '@ologic/shared';
+import { categoryTree, type Category, type Form, type Menu } from '@ologic/shared';
 import { useApi } from '../api';
 import { ColorInput } from '../components/ColorInput';
 import { LinkInput } from '../components/LinkInput';
@@ -70,7 +70,7 @@ function ItemsField({ f, value, onChange }: { f: Extract<BlockField, { kind: 'it
 function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unknown; onChange: (v: unknown) => void; blockId: string }) {
   const menus = useApi<Menu[]>('menus', f.kind === 'menu');
   const forms = useApi<Form[]>('forms', f.kind === 'form');
-  const posts = useApi<Post[]>('posts', f.kind === 'category');
+  const categories = useApi<Category[]>('categories', f.kind === 'category');
   const text = String(value ?? '');
   const named = (list?: { _id: string; name: string }[]) => [{ value: '', label: 'Aucun' }, ...(list ?? []).map((m) => ({ value: m._id, label: m.name }))];
   switch (f.kind) {
@@ -87,7 +87,12 @@ function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unkn
     case 'color': return <ColorInput label={f.label} value={text} onChange={onChange} />;
     case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data)} onChange={onChange} />;
     case 'form': return <SelectField label={f.label} value={text} options={named(forms.data)} onChange={onChange} />;
-    case 'category': return <SelectField label={f.label} value={text} options={[{ value: '', label: 'Toutes' }, ...[...new Set(posts.data?.map((p) => p.category).filter(Boolean))].map((c) => ({ value: c!, label: c! }))]} onChange={onChange} />;
+    case 'category': {
+      const options = categoryTree(categories.data ?? []).map(({ category, depth }) => ({ value: category._id, label: `${depth ? '— ' : ''}${category.name}` }));
+      // Les blocs enregistrés avant les identifiants désignent la catégorie par son nom.
+      const value = categories.data?.find((c) => c.name === text)?._id ?? text;
+      return <SelectField label={f.label} value={value} options={[{ value: '', label: 'Toutes' }, ...options]} onChange={onChange} />;
+    }
   }
 }
 

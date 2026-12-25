@@ -12,7 +12,7 @@ import type { Images } from '../images';
 import { submissionMail, type SendMail } from '../mail';
 import { escapeHtml } from '../sanitize';
 import { getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
-import { Message, PostView, renderDocument } from './document';
+import { CategoryView, Message, PostView, renderDocument } from './document';
 import { isReservedForm, publicContent } from './visibility';
 
 export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, sendMail: SendMail | null, images: Images, authenticate: Authenticate) {
@@ -31,7 +31,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       viewer,
       header: shown(draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null)),
       footer: shown(draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null)),
-      ctx: { ...ctx, path: req.url.split('?')[0], url: base(req) + req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+      ctx: { ...ctx, canRegister: settings.registration && Boolean(sendMail && env.publicUrl), path: req.url.split('?')[0], url: base(req) + req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
 
@@ -92,12 +92,16 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   app.get('/robots.txt', async (req, reply) => reply.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${base(req)}/sitemap.xml\n`));
 
   app.get('/sitemap.xml', async (req, reply) => {
-    const [settings, pages, posts] = await Promise.all([
+    const [settings, pages, posts, categories] = await Promise.all([
       getSettings(store),
       store.pages.find({ kind: 'page', published: { $ne: null }, 'published.seo.noindex': { $ne: true }, 'published.visibility': { $ne: 'members' } }, { projection: { slug: 1 } }).toArray(),
-      store.posts.find({ status: 'published' }, { projection: { slug: 1 } }).toArray(),
+      store.posts.find({ status: 'published' }, { projection: { slug: 1, categories: 1 } }).toArray(),
+      store.categories.find().toArray(),
     ]);
-    const urls = [...pages.map((p) => (p._id === settings.homePageId ? '/' : `/${p.slug}`)), ...posts.map((p) => `/articles/${p.slug}`)];
+    // Une catégorie sans article publié n'a rien à montrer aux moteurs de recherche.
+    const used = new Set(posts.flatMap((p) => p.categories ?? []));
+    const listed = categories.filter((c) => used.has(c._id) || categories.some((x) => x.parentId === c._id && used.has(x._id)));
+    const urls = [...pages.map((p) => (p._id === settings.homePageId ? '/' : `/${p.slug}`)), ...posts.map((p) => `/articles/${p.slug}`), ...listed.map((c) => `/categories/${c.slug}`)];
     return reply.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${escapeHtml(base(req) + u)}</loc></url>`).join('')}</urlset>`);
   });
 
@@ -108,6 +112,16 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const ctx = await withImages(await withLayouts({ ...s.ctx, title: post.title }, data, { sections: [] }, others), others, post.cover);
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', canonical: `${base(req)}/articles/${post.slug}` }, children: <PostView post={post} ctx={ctx} /> }));
+  });
+
+  app.get<{ Params: { slug: string } }>('/categories/:slug', async (req, reply) => {
+    const found = await store.categories.findOne({ slug: req.params.slug });
+    if (!found) return send404(req, reply);
+    const s = await shell(req);
+    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const linked = await withLayouts({ ...s.ctx, title: found.name }, data, { sections: [] }, others);
+    const ctx = await withImages(linked, others, linked.posts);
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: found.name, description: found.description, canonical: `${base(req)}/categories/${found.slug}` }, children: <CategoryView category={found} ctx={ctx} /> }));
   });
 
   app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/forms/:id', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } }, bodyLimit: 256 * 1024 }, async (req, reply) => {

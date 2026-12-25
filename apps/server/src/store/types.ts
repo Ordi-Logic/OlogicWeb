@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { Category, ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux deux modes (MongoDB et fichiers). Seules les opérations dont le CMS se sert sont
@@ -75,6 +75,7 @@ export interface Store {
   themes: Collection<Theme>;
   templates: Collection<Template>;
   menus: Collection<Menu>;
+  categories: Collection<Category>;
   forms: Collection<Form>;
   submissions: Collection<SubmissionDoc>;
   contentTypes: Collection<ContentType>;
@@ -99,6 +100,7 @@ export function withCollections(core: Core): Store {
     themes: core.collection('themes'),
     templates: core.collection('templates'),
     menus: core.collection('menus'),
+    categories: core.collection('categories'),
     forms: core.collection('forms'),
     submissions: core.collection('submissions'),
     contentTypes: core.collection('contentTypes'),

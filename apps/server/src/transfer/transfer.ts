@@ -5,6 +5,7 @@ import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize } from '../normalize';
 import { getSettings } from '../render/context';
 import { freeSlug } from '../routes/pages';
+import { upgradeData } from '../upgrade';
 import { readFile, saveMedia, sniffImage } from '../routes/media';
 
 type AnyDoc = { _id: string } & Record<string, unknown>;
@@ -33,6 +34,13 @@ export async function exportData(store: Store, scope: 'site' | TransferCollectio
       const refs = (key: string) => [...text.matchAll(new RegExp(`"${key}":"([^"]+)"`, 'g'))].map((m) => m[1]);
       data.forms = await docsOf(store, 'forms', { _id: { $in: refs('formId') } });
       data.menus = await docsOf(store, 'menus', { _id: { $in: refs('menuId') } });
+    }
+    // Les articles et les menus emportent les catégories qu'ils citent, parents compris.
+    if (scope === 'posts' || data.menus) {
+      const cited = new Set([...docs.flatMap((d) => (d.categories as string[] | undefined) ?? []), ...[...JSON.stringify(data.menus ?? []).matchAll(/"categoryId":"([^"]+)"/g)].map((m) => m[1])]);
+      const all = await docsOf(store, 'categories');
+      for (const c of all) if (cited.has(c._id) && c.parentId) cited.add(String(c.parentId));
+      if (cited.size) data.categories = all.filter((c) => cited.has(c._id));
     }
   }
   if (withMedia) {
@@ -124,9 +132,9 @@ async function write(store: Store, plan: Plan, o: ImportOptions) {
         const existing = await store.pages.findOne({ _id: doc._id }, { projection: { version: 1 } });
         if (existing) doc.version = existing.version + 1;
       }
-      if (name === 'posts') {
+      if (name === 'posts' || name === 'categories') {
         const base = String(doc.slug);
-        for (let n = 2; await store.posts.findOne({ slug: String(doc.slug), _id: { $ne: doc._id } }); n++) doc.slug = `${base}-${n}`;
+        for (let n = 2; await c.findOne({ slug: String(doc.slug), _id: { $ne: doc._id } }); n++) doc.slug = `${base}-${n}`;
       }
       await c.replaceOne({ _id: doc._id }, doc, { upsert: true });
     }
@@ -135,6 +143,7 @@ async function write(store: Store, plan: Plan, o: ImportOptions) {
     const s = zSettings.parse(plan.file.data.settings);
     await store.settings.replaceOne({ _id: 'site' }, s, { upsert: true });
   }
+  await upgradeData(store);
 }
 
 export async function createBackup(store: Store, reason: string): Promise<string> {

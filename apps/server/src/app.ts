@@ -22,6 +22,7 @@ import { registerMedia } from './routes/media';
 import { registerPages } from './routes/pages';
 import { registerResources } from './routes/resources';
 import { registerTransfer } from './transfer/routes';
+import { upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
@@ -55,6 +56,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     return reply.code(status).send({ error: err.message, details: err.details });
   });
 
+  await upgradeData(store);
   registerAuth(app, store, env);
   const data = createDataService(store, env.allowedPrivateHosts);
   const { authenticate } = await registerAuthRoutes(app, store, announceSetup, sendMail, env.publicUrl);

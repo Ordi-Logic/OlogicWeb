@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, ArrowLeftRight, ClipboardList, Users as UsersIcon, type LucideIcon } from 'lucide-react';
+import { Boxes, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, type LucideIcon } from 'lucide-react';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useRouteError } from 'react-router';
@@ -18,14 +18,17 @@ const themes = () => import('./pages/Themes');
 const data = () => import('./pages/Data');
 const system = () => import('./pages/System');
 const Posts = load(posts, 'Posts'), PostEditor = load(posts, 'PostEditor');
-const Media = load(() => import('./pages/Media'), 'Media'), Menus = load(() => import('./pages/Menus'), 'Menus');
+const Media = load(() => import('./pages/Media'), 'Media');
+const menus = () => import('./pages/Menus');
+const Menus = load(menus, 'Menus'), MenuEditor = load(menus, 'MenuEditor');
+const Categories = load(() => import('./pages/Categories'), 'Categories');
 const Forms = load(forms, 'Forms'), FormEditor = load(forms, 'FormEditor'), FormResponses = load(forms, 'FormResponses');
 const Themes = load(themes, 'Themes'), ThemeEditor = load(themes, 'ThemeEditor');
 const Collections = load(data, 'Collections'), Entries = load(data, 'Entries'), Sources = load(data, 'Sources'), Browser = load(data, 'Browser');
 const Users = load(system, 'Users'), Account = load(system, 'Account'), SettingsPage = load(system, 'SettingsPage'), Transfer = load(system, 'Transfer');
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
-  { title: 'Contenu', items: [['/pages', 'Pages', FileText], ['/articles', 'Articles', Newspaper], ['/medias', 'Médias', Image], ['/menus', 'Menus', ListTree], ['/formulaires', 'Formulaires', ClipboardList]] },
+  { title: 'Contenu', items: [['/pages', 'Pages', FileText], ['/articles', 'Articles', Newspaper], ['/categories', 'Catégories', Tags], ['/medias', 'Médias', Image], ['/menus', 'Menus', ListTree], ['/formulaires', 'Formulaires', ClipboardList]] },
   { title: 'Apparence', items: [['/themes', 'Thèmes et CSS', Palette], ['/modeles', 'Modèles de page', LayoutTemplate]] },
   { title: 'Données', items: [['/collections', 'Collections', Boxes], ['/api', 'API externes', Plug], ['/base', 'Base de données', Database, 'admin']] },
   { title: 'Système', items: [['/reglages', 'Réglages', Cog], ['/utilisateurs', 'Utilisateurs', UsersIcon, 'admin'], ['/transfert', 'Import et export', ArrowLeftRight, 'admin']] },
@@ -81,6 +84,8 @@ const router = createBrowserRouter([
         { path: '/articles/:id', element: <PostEditor /> },
         { path: '/medias', element: <Media /> },
         { path: '/menus', element: <Menus /> },
+        { path: '/menus/:id', element: <MenuEditor /> },
+        { path: '/categories', element: <Categories /> },
         { path: '/formulaires', element: <Forms /> },
         { path: '/formulaires/:id', element: <FormEditor /> },
         { path: '/formulaires/:id/reponses', element: <FormResponses /> },

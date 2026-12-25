@@ -111,7 +111,19 @@ td a { font-weight: 550; }
 .menu-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: start; }
 .menu-row > .row { padding-top: 24px; }
 .menu-item { border-top: 1px solid var(--line); padding-top: 12px; }
-.menu-children { margin-left: 32px; }
+.menu-children { margin-left: 32px; border-left: 2px solid var(--line); padding-left: 14px; }
+.menu-options { display: flex; flex-wrap: wrap; gap: 12px; }
+.menu-options > .field { width: 220px; }
+.menu-item { margin-bottom: 4px; }
+.card > .plain > .btn { margin-top: 12px; }
+.category-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: start; }
+.category.sub { margin-left: 32px; }
+.add-row { max-width: 460px; margin-bottom: 20px; }
+.checklist { border: 0; padding: 0; }
+.checklist legend { font-size: 0.88rem; font-weight: 550; padding: 0; margin-bottom: 4px; }
+.checklist .toggle { display: flex; }
+.checklist .toggle.sub { margin-left: 22px; }
+.checklist .row { margin-top: 6px; }
 .type-row { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 12px; align-items: start; }
 .type-row > .toggle, .type-row > .btn { margin-top: 24px; }
 .type-row > .field:nth-child(5) { grid-column: 1 / -1; }
@@ -266,7 +278,7 @@ button.media-tile:hover { border-color: var(--grid); }
   .nav-group a, .nav-group button { width: auto; }
   .content { padding: 20px 16px 48px; }
   .content > table, .content > .page-head + table { display: block; overflow-x: auto; }
-  .split, .two, .menu-row, .type-row, .browser, .theme-main { grid-template-columns: minmax(0, 1fr); }
+  .split, .two, .category-row, .menu-row, .type-row, .browser, .theme-main { grid-template-columns: minmax(0, 1fr); }
   .editor { height: auto; min-height: 100vh; }
   .editor-bar { flex-wrap: wrap; }
   .editor-main { grid-template-columns: minmax(0, 1fr); }

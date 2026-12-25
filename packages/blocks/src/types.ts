@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { Form, Menu } from '@ologic/shared';
+import type { Category, Form, Menu } from '@ologic/shared';
 
 export type BlockFieldKind =
   | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' }
@@ -30,7 +30,8 @@ export interface BindableProp {
 }
 
 export interface PageRef { _id: string; title: string; slug: string; isHome: boolean }
-export interface PostSummary { _id: string; title: string; slug: string; excerpt: string; cover: string; category: string; publishedAt: string | null }
+export interface PostSummary { _id: string; title: string; slug: string; excerpt: string; cover: string; categories: string[]; publishedAt: string | null }
+export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 'description'>;
 export interface Heading { blockId: string; anchor: string; level: number; text: string }
 
 export interface RenderContext {
@@ -41,6 +42,11 @@ export interface RenderContext {
   menus: Menu[];
   forms: Form[];
   posts: PostSummary[];
+  categories: CategoryRef[];
+  /** Personne connectée sur le site; null dans l'éditeur et pour un visiteur anonyme. */
+  viewer: { name: string } | null;
+  /** Inscription libre ouverte et courriels configurés. */
+  canRegister: boolean;
   headings: Heading[];
   /** Valeurs des variables `{{nom}}`, sauf `page`, qui suit `title`. */
   vars: Record<string, string>;

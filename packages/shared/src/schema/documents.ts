@@ -57,6 +57,26 @@ export const zTemplate = z.object({
 });
 export type Template = z.infer<typeof zTemplate>;
 
+/* ---------- Catégories ---------- */
+export const zCategory = z.object({
+  _id: zId,
+  name: zName,
+  slug: z.string().max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Adresse invalide'),
+  /** Vide : catégorie principale. Une sous-catégorie ne peut pas en avoir à son tour. */
+  parentId: z.string().max(64).default(''),
+  description: z.string().max(500).default(''),
+  ...zStamps,
+});
+export type Category = z.infer<typeof zCategory>;
+
+/** Les catégories principales, chacune suivie de ses sous-catégories. */
+export function categoryTree<C extends { _id: string; parentId: string }>(list: C[]): { category: C; depth: 0 | 1 }[] {
+  const ids = new Set(list.filter((c) => !c.parentId).map((c) => c._id));
+  return list
+    .filter((c) => !ids.has(c.parentId))
+    .flatMap((c) => [{ category: c, depth: 0 as const }, ...list.filter((x) => x.parentId === c._id).map((x) => ({ category: x, depth: 1 as const }))]);
+}
+
 /* ---------- Articles ---------- */
 export const zPost = z.object({
   _id: zId,
@@ -64,7 +84,9 @@ export const zPost = z.object({
   slug: z.string().max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Adresse invalide'),
   excerpt: z.string().max(1000).default(''),
   cover: zImage.default(''),
-  category: z.string().trim().max(80).default(''),
+  categories: z.array(zId).max(20).default([]),
+  /** Ancien champ unique, encore présent dans les exports antérieurs : converti à l'enregistrement. */
+  category: z.string().trim().max(80).optional(),
   html: z.string().max(500000).default(''),
   status: z.enum(['draft', 'published']).default('draft'),
   publishedAt: z.string().nullable().default(null),
@@ -74,14 +96,28 @@ export const zPost = z.object({
 export type Post = z.infer<typeof zPost>;
 
 /* ---------- Menus ---------- */
+export const MENU_VISIBILITY = { all: 'Tout le monde', members: 'Personnes connectées', guests: 'Visiteurs non connectés' } as const;
 const zMenuLeaf = z.object({
   id: zId,
   label: z.string().trim().min(1, 'Libellé requis').max(100),
   /** Page liée : le lien suit la page si son adresse change. */
   pageId: z.string().max(64).default(''),
+  /** Catégorie d'articles liée. */
+  categoryId: z.string().max(64).default(''),
   href: zHref.default(''),
+  visibility: z.enum(['all', 'members', 'guests']).default('all'),
+  /** Pour une catégorie : nombre d'articles récents placés en sous-menu; 0, simple lien. */
+  articles: z.number().int().min(0).max(20).default(0),
 });
-export const zMenuItem = zMenuLeaf.extend({ children: z.array(zMenuLeaf).max(30).default([]) });
+export type MenuLeaf = z.infer<typeof zMenuLeaf>;
+/** Deuxième niveau : un lien, ou le titre d'un groupe de liens. */
+const zMenuGroup = zMenuLeaf.extend({ children: z.array(zMenuLeaf).max(30).default([]) });
+export type MenuGroup = z.infer<typeof zMenuGroup>;
+export const zMenuItem = zMenuLeaf.extend({
+  /** Présentation du sous-menu : liste déroulante (comme dans une application) ou panneau en colonnes. */
+  display: z.enum(['dropdown', 'panel']).default('dropdown'),
+  children: z.array(zMenuGroup).max(30).default([]),
+});
 export type MenuItem = z.infer<typeof zMenuItem>;
 export const zMenu = z.object({ _id: zId, name: zName, items: z.array(zMenuItem).max(50).default([]), ...zStamps });
 export type Menu = z.infer<typeof zMenu>;
