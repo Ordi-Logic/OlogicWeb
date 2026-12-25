@@ -1,3 +1,4 @@
 - [x] **Carroussel** : Permettre d'afficher un carroussel d'image.
 - [x] **Média sociaux** : Permettre d'avoir un lien de partage vers les média sociaux
-- [ ] **Update** : Permettre de vérifier sur le dépôt GitHub s'il existe une mise à jour (Release)
+- [x] **Update** : Permettre de vérifier sur le dépôt GitHub s'il existe une mise à jour (Release)
+- [ ] **Page sécurisé** : Permettre a des utilisateurs de s'identifier sur le site comme utilisateur et d'avoir accès a du contenu supplémentaire non accessible lorsque non identifier.

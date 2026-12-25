@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { InjectOptions } from 'fastify';
 import { buildApp } from '../../apps/server/src/app';
+import type { FetchRelease } from '../../apps/server/src/update';
 import { openStore } from '../../apps/server/src/store';
 import { readEnv } from '../../apps/server/src/env';
 import { tempStorage } from '../storage';
@@ -8,12 +9,12 @@ import { tempStorage } from '../storage';
 const root = resolve(import.meta.dirname, '../..');
 export const PASSWORD = 'motdepasse-test';
 
-export async function startApp(extraEnv: Record<string, string> = {}, setup = true) {
+export async function startApp(extraEnv: Record<string, string> = {}, setup = true, fetchRelease?: FetchRelease) {
   const storage = await tempStorage();
   const env = readEnv({ ...storage.env, ...extraEnv });
   const store = await openStore(env);
   let token = '';
-  const app = await buildApp(store, { env, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
+  const app = await buildApp(store, { env, fetchRelease, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
 
   const as = (cookie: string) => async (method: InjectOptions['method'], url: string, payload?: unknown) => {
     const res = await app.inject({ method, url, payload: payload as InjectOptions['payload'], headers: cookie ? { cookie } : {} });

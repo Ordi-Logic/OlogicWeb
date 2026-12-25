@@ -95,6 +95,12 @@ Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. 
 
 Exportez-le depuis l'administration, déposez le fichier dans `templates/pages` ou `templates/themes`, puis ajoutez-le aux listes de `apps/server/src/templates.ts`.
 
+## Mises à jour
+
+Dans Réglages, un administrateur peut vérifier s'il existe une Release plus récente sur GitHub. La demande part du serveur, seulement au clic. L'installation reste manuelle : sauvegardez, puis `git pull`, `npm install`, `npm run build` et redémarrez le CMS.
+
+Pour annoncer une version : changez `version` dans `package.json`, puis publiez une Release dont l'étiquette porte le même numéro (`v0.2.0`). Les préversions et les brouillons sont ignorés.
+
 ## Niveaux d'accès
 
 | Niveau | Droits |

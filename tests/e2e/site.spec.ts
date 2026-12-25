@@ -45,6 +45,13 @@ test('le niveau lecture ne peut rien modifier', async ({ admin, ready, browser }
 });
 
 test('changer de thème, exporter puis importer', async ({ admin, ready }) => {
+  // Bouton de mise à jour, avec une réponse simulée pour ne pas dépendre de GitHub. Placé ici pour éviter une connexion de plus, limitée à 10 par minute.
+  await admin.route('**/api/update', (route) => route.fulfill({ json: { current: '0.1.0', latest: { version: 'v0.2.0', name: 'Version 0.2.0', notes: 'Carrousel', url: 'https://github.com/Ordi-Logic/OlogicWeb/releases/tag/v0.2.0', publishedAt: null, newer: true } } }));
+  await admin.goto(`${ready.url}/admin/reglages`);
+  await admin.getByRole('button', { name: 'Vérifier les mises à jour' }).click();
+  await expect(admin.getByText('La version v0.2.0 est disponible.')).toBeVisible();
+  await expect(admin.getByRole('link', { name: 'Voir la Release sur GitHub' })).toHaveAttribute('href', /tag\/v0\.2\.0$/);
+
   await admin.goto(`${ready.url}/admin/themes`);
   await admin.locator('.theme-card', { hasText: 'Techno sombre' }).getByRole('button', { name: 'Activer' }).click();
   await expect(admin.getByText('Thème « Techno sombre » activé')).toBeVisible();

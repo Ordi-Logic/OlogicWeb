@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ROLE_LABELS, ROLES, type ImportPreview, type PublicUser, type Role, type Settings } from '@ologic/shared';
+import { ROLE_LABELS, ROLES, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus } from '@ologic/shared';
 import { api, useAction, useApi, useCan, useMe, type PageSummary } from '../api';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
@@ -66,6 +66,40 @@ export function Account() {
 }
 
 /* ---------- Réglages ---------- */
+/** Rien n'est demandé à GitHub tant que l'administrateur n'a pas cliqué. */
+function Updates() {
+  const check = useAction(() => api.get<UpdateStatus>('/api/update'));
+  const latest = check.data?.latest;
+  return (
+    <section className="card narrow">
+      <h2>Mises à jour</h2>
+      <p>Compare la version installée à la dernière Release publiée sur GitHub. Rien n'est installé.</p>
+      <Button busy={check.isPending} onClick={() => check.mutate(undefined)}>Vérifier les mises à jour</Button>
+      <div role="status">
+        {check.isError && <p>{check.error.message}</p>}
+        {check.data && !latest && <p>Version installée : {check.data.current}. Aucune Release n'est publiée pour le moment.</p>}
+        {check.data && latest && (
+          <>
+            <p>
+              {latest.newer === true && <strong>La version {latest.version} est disponible. </strong>}
+              {latest.newer === false && <strong>OlogicWeb est à jour. </strong>}
+              {latest.newer === null && <strong>Dernière Release : {latest.version}. </strong>}
+              Version installée : {check.data.current}.
+            </p>
+            {latest.newer !== false && (
+              <>
+                <h3>{latest.name}{latest.publishedAt && <small> {fmtDate(latest.publishedAt)}</small>}</h3>
+                {latest.notes && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{latest.notes}</p>}
+                <p><a href={latest.url} target="_blank" rel="noopener noreferrer">Voir la Release sur GitHub</a></p>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function SettingsPage() {
   const settings = useApi<Settings>('settings');
   const pages = useApi<PageSummary[]>('pages');
@@ -85,6 +119,7 @@ export function SettingsPage() {
         <TextField label="Langue du site" help="Exemples : fr, fr-CA, en." value={d.language} onChange={(language) => setD({ ...d, language })} />
         <ImageInput label="Icône du site" value={d.favicon} onChange={(favicon) => setD({ ...d, favicon })} />
       </fieldset>
+      {admin && <Updates />}
     </>
   );
 }
