@@ -42,6 +42,8 @@ export interface RenderContext {
   forms: Form[];
   posts: PostSummary[];
   headings: Heading[];
+  /** Valeurs des variables `{{nom}}`, sauf `page`, qui suit `title`. */
+  vars: Record<string, string>;
   /** Données liées, déjà associées aux propriétés et nettoyées, par identifiant de bloc. */
   data: Record<string, Record<string, string>[]>;
   path: string;

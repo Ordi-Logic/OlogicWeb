@@ -91,9 +91,15 @@ Le bloc Carrousel fait défiler des images, à la main (boutons, points ou gliss
 
 Le bloc Partage propose des liens vers Facebook, X, LinkedIn, Bluesky, WhatsApp et le courriel, plus la copie du lien. Aucun script de ces réseaux n'est chargé. Les liens reprennent l'adresse de la page affichée ; derrière un reverse proxy, réglez `PUBLIC_URL`. Placé dans le pied de page, le bloc apparaît aussi sur les articles.
 
+Les logos sont dessinés dans le bloc : les liens sont des boutons ronds sans texte.
+
 Le bloc Tableau affiche jusqu'à 1000 lignes d'une collection ou d'une API. La recherche, les filtres, le tri par les en-têtes et les pages fonctionnent dans le navigateur ; sans JavaScript, toutes les lignes sont affichées.
 
 Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. Le lecteur YouTube ou Vimeo n'est chargé qu'au clic du visiteur ; ces deux domaines sont les seuls autorisés en cadre par la politique de sécurité (`apps/server/src/app.ts`).
+
+### Variables dans les textes
+
+Écrivez `{{nom}}` dans le texte d'un bloc, ou choisissez la variable dans la barre d'outils de l'éditeur de texte. Fournies : `date`, `heure`, `jour`, `mois`, `annee`, `site`, `page` et `visiteur` (nom de la personne connectée, vide sinon). Vos propres variables et le fuseau horaire se règlent dans « Réglages ». Les variables ne s'appliquent ni aux liens, ni aux images, ni aux données liées, ni aux articles. L'heure est celle du chargement de la page.
 
 ### Ajouter un modèle de page ou un thème fourni
 
@@ -109,11 +115,20 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 
 | Niveau | Droits |
 |---|---|
+| Membre du site | Voir le contenu réservé du site. Aucun accès à l'administration |
 | Lecture | Consulter l'administration, les brouillons et le contenu |
 | Écriture | Créer, modifier et publier pages, articles, médias, menus, formulaires et entrées; voir les réponses aux formulaires |
 | Administrateur | Tout, dont utilisateurs, thèmes, CSS du site, réglages, collections, API, base de données et import |
 
 Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse de démarrer si une route l'oublie.
+
+## Espace membre
+
+Une page, une section ou un bloc peut être réservé aux personnes connectées (champ « Visible par » de l'éditeur, puis « Publier »). Le serveur retire ce contenu avant de répondre à un visiteur anonyme ; une page réservée le renvoie à la connexion. Les membres se connectent sur `/espace-membre/connexion` (ajoutez ce lien à un menu). Tout compte actif, d'administration compris, voit le contenu réservé.
+
+Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Le visiteur confirme alors son adresse par un lien valable 48 heures, y choisit son mot de passe, puis attend l'approbation d'un administrateur. L'inscription et « Mot de passe oublié » (réservé aux membres) demandent `SMTP_URL`, `MAIL_FROM` et `PUBLIC_URL`.
+
+Limites : les images de la médiathèque restent accessibles à qui connaît leur adresse ; les articles ne peuvent pas être réservés ; un lien de menu saisi à la main vers une page réservée reste visible. L'adresse `espace-membre` est réservée : renommez avant la mise à jour une page qui la porterait.
 
 ## Comptes et connexion
 

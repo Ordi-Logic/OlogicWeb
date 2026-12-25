@@ -7,10 +7,12 @@ export const PASSWORD = 'motdepasse-test';
 interface Site { url: string; token: string }
 
 /** Chaque processus de test a son serveur compilé et sa base temporaire. */
-export const test = base.extend<{ admin: Page; problems: string[] }, { site: Site; ready: Site }>({
+export const test = base.extend<{ admin: Page; problems: string[] }, { isolate: string; site: Site; ready: Site }>({
+  // `test.use({ isolate: 'nom' })` donne à un fichier son propre serveur : site non installé, limites de connexion vierges.
+  isolate: ['', { option: true, scope: 'worker' }],
   site: [
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
+    async ({ isolate }, use) => {
+      void isolate;
       // E2E_STORE=files fait tourner les mêmes tests avec l'enregistrement en fichiers.
       const storage = await tempStorage(process.env.E2E_STORE ?? 'mongo');
       const server = spawn('node', [resolve('apps/server/dist/server.js')], { env: { ...process.env, MONGODB_URI: '', ...storage.env, PORT: '0', HOST: '127.0.0.1' } });

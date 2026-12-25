@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { RESERVED_SLUGS, SLUG_RE, zCss, zHref, zId, zImage, zStamps } from './common';
+import { RESERVED_SLUGS, SLUG_RE, zCss, zHref, zId, zImage, zStamps, zVisibility } from './common';
 import { zLayout } from './layout';
 
-export const ROLES = ['lecture', 'ecriture', 'admin'] as const;
+/** `membre` n'a accès qu'au contenu réservé du site : placé en premier, `hasRole` lui refuse l'administration. */
+export const ROLES = ['membre', 'lecture', 'ecriture', 'admin'] as const;
 export const zRole = z.enum(ROLES);
 export type Role = z.infer<typeof zRole>;
-export const ROLE_LABELS: Record<Role, string> = { lecture: 'Lecture', ecriture: 'Écriture', admin: 'Administrateur' };
+export const ROLE_LABELS: Record<Role, string> = { membre: 'Membre du site', lecture: 'Lecture', ecriture: 'Écriture', admin: 'Administrateur' };
 export const hasRole = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed);
 
 const zName = z.string().trim().min(1, 'Nom requis').max(200);
@@ -22,6 +23,7 @@ export const zContent = z.object({
     })
     .prefault({}),
   css: z.string().max(200000).default(''),
+  visibility: zVisibility,
   layout: zLayout.prefault({}),
 });
 export type Content = z.infer<typeof zContent>;
@@ -264,6 +266,35 @@ export const zDataSource = z.object({
 export type DataSource = z.infer<typeof zDataSource>;
 
 /* ---------- Réglages et utilisateurs ---------- */
+/** Variables fournies, utilisables dans les textes sous la forme `{{nom}}`. */
+export const BUILTIN_VARS = {
+  date: 'Date du jour',
+  heure: 'Heure',
+  jour: 'Jour de la semaine',
+  mois: 'Mois',
+  annee: 'Année',
+  site: 'Nom du site',
+  page: 'Titre de la page',
+  visiteur: 'Nom de la personne connectée',
+} as const;
+
+export const zVariable = z.object({
+  name: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{0,40}$/, 'Nom de variable invalide : minuscules, chiffres et _')
+    .refine((n) => !Object.hasOwn(BUILTIN_VARS, n), 'Ce nom de variable est réservé'),
+  value: z.string().max(1000),
+});
+
+const isTimeZone = (v: string) => {
+  try {
+    new Intl.DateTimeFormat('fr', { timeZone: v });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const zSettings = z.object({
   _id: z.literal('site').default('site'),
   siteName: z.string().trim().min(1, 'Nom du site requis').max(200).default('Mon site'),
@@ -272,12 +303,22 @@ export const zSettings = z.object({
   homePageId: z.string().max(64).default(''),
   activeThemeId: z.string().max(64).default(''),
   favicon: zImage.default(''),
+  /** Vide : fuseau du serveur. */
+  timeZone: z.string().max(100).refine((v) => !v || isTimeZone(v), 'Fuseau horaire inconnu').default(''),
+  variables: z
+    .array(zVariable)
+    .max(100)
+    .default([])
+    .refine((l) => new Set(l.map((v) => v.name)).size === l.length, 'Deux variables ont le même nom'),
+  /** Inscription libre au site, avec courriel confirmé puis approbation. */
+  registration: z.boolean().default(false),
   updatedAt: z.string().default(''),
 });
 export type Settings = z.infer<typeof zSettings>;
 
 export const zPassword = z.string().min(10, 'Le mot de passe doit compter au moins 10 caractères').max(200);
 export const zEmail = z.string().trim().toLowerCase().pipe(z.email('Adresse courriel invalide')).pipe(z.string().max(200));
+export type UserStatus = 'unconfirmed' | 'pending' | 'active';
 export interface PublicUser {
   _id: string;
   name: string;
@@ -287,6 +328,7 @@ export interface PublicUser {
   lastLoginAt: string | null;
   /** Double authentification active. Le secret ne quitte jamais le serveur. */
   totp: boolean;
+  status: UserStatus;
 }
 export interface MediaItem {
   _id: string;

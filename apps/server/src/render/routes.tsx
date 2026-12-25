@@ -1,30 +1,36 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { RenderContext } from '@ologic/blocks';
 import { newId, validateSubmission, type Page } from '@ologic/shared';
+import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
+import { sessionUser } from '../auth/plugin';
+import type { Authenticate } from '../auth/routes';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import type { Env } from '../env';
-import { notFound } from '../errors';
+import { HttpError, notFound } from '../errors';
 import type { Images } from '../images';
 import { submissionMail, type SendMail } from '../mail';
 import { escapeHtml } from '../sanitize';
 import { getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
 import { Message, PostView, renderDocument } from './document';
+import { isReservedForm, publicContent } from './visibility';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, sendMail: SendMail | null, images: Images) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, sendMail: SendMail | null, images: Images, authenticate: Authenticate) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
-  const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(body);
+  const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', reply.request.user ? 'private, no-cache' : 'no-cache').send(body);
 
   async function shell(req: FastifyRequest, draft?: Page) {
-    const settings = await getSettings(store);
-    const [theme, zones, ctx] = await Promise.all([getTheme(store, settings), getZones(store), siteContext(store, settings, 'public')]);
+    const [settings, viewer] = await Promise.all([getSettings(store), sessionUser(store, req)]);
+    const [theme, zones, ctx] = await Promise.all([getTheme(store, settings), getZones(store), siteContext(store, settings, 'public', viewer)]);
+    const shown = <C extends Page['published']>(content: C) => (viewer ? content : publicContent(content));
     const q = req.query as Record<string, unknown>;
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     return {
       settings,
       theme,
-      header: draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null),
-      footer: draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null),
+      viewer,
+      header: shown(draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null)),
+      footer: shown(draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null)),
       ctx: { ...ctx, path: req.url.split('?')[0], url: base(req) + req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
@@ -34,7 +40,9 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
 
   async function sendPage(req: FastifyRequest, reply: FastifyReply, page: Page, preview = false) {
     const s = await shell(req, preview ? page : undefined);
-    const content = page.kind !== 'page' ? null : preview ? page.draft : page.published!;
+    const full = page.kind !== 'page' ? null : preview ? page.draft : page.published!;
+    if (!preview && full?.visibility === 'members' && !s.viewer) return reply.redirect(`${LOGIN_PATH}?suite=${encodeURIComponent(safePath(req.url, '/'))}`, 302);
+    const content = s.viewer ? full : publicContent(full);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const isHome = page._id === s.settings.homePageId;
     const address = base(req) + (isHome ? '/' : `/${page.slug}`);
@@ -66,6 +74,15 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: 'Page introuvable', noindex: true }, children: <Message title="Page introuvable" text="Cette adresse n’existe pas ou n’est plus publiée." /> }));
   }
 
+  /** Pages de l'espace membre : l'habillage du site autour d'un contenu fourni. */
+  const view: SendView = async (req, reply, title, children) => {
+    const s = await shell(req);
+    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const ctx = await withImages(await withLayouts({ ...s.ctx, title, url: '' }, data, { sections: [] }, others), others);
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
+  };
+  registerMembers(app, { store, env, sendMail, authenticate, view });
+
   app.get<{ Params: { id: string } }>('/api/pages/:id/preview', { config: { access: 'lecture' } }, async (req, reply) => {
     const page = await store.pages.findOne({ _id: req.params.id });
     if (!page) throw notFound('Page');
@@ -77,7 +94,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   app.get('/sitemap.xml', async (req, reply) => {
     const [settings, pages, posts] = await Promise.all([
       getSettings(store),
-      store.pages.find({ kind: 'page', published: { $ne: null }, 'published.seo.noindex': { $ne: true } }, { projection: { slug: 1 } }).toArray(),
+      store.pages.find({ kind: 'page', published: { $ne: null }, 'published.seo.noindex': { $ne: true }, 'published.visibility': { $ne: 'members' } }, { projection: { slug: 1 } }).toArray(),
       store.posts.find({ status: 'published' }, { projection: { slug: 1 } }).toArray(),
     ]);
     const urls = [...pages.map((p) => (p._id === settings.homePageId ? '/' : `/${p.slug}`)), ...posts.map((p) => `/articles/${p.slug}`)];
@@ -100,6 +117,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const raw = typeof body._page === 'string' ? body._page : '/';
     const page = /^\/(?![/\\])[^\s\\]*$/.test(raw) ? raw.split(/[?#]/)[0] : '/';
     const wantsJson = req.headers.accept?.includes('application/json');
+    if (!(await sessionUser(store, req)) && isReservedForm(await store.pages.find({ published: { $ne: null } }).toArray(), form._id)) throw new HttpError(401, 'Connectez-vous pour envoyer ce formulaire');
     const result = validateSubmission(form, body);
     // Champ piège rempli : on répond comme si tout allait bien, sans rien enregistrer.
     const trapped = Boolean(body._site_web);

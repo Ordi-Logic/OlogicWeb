@@ -29,8 +29,10 @@ export function submissionMail(form: Form, values: Record<string, unknown>, { to
   };
 }
 
-export function registerMail(app: FastifyInstance, send: SendMail | null) {
-  app.get('/api/mail', { config: { access: 'lecture' } }, async () => ({ configured: send !== null }));
+export const memberMail = (siteName: string, to: string, subject: string, text: string): Mail => ({ to, subject: `[${siteName}] ${subject}`, text });
+
+export function registerMail(app: FastifyInstance, send: SendMail | null, publicUrl: string) {
+  app.get('/api/mail', { config: { access: 'lecture' } }, async () => ({ configured: send !== null, links: publicUrl !== '' }));
 
   app.post('/api/mail/test', { config: { access: 'admin', rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
     if (!send) throw new HttpError(409, "L'envoi de courriels n'est pas configuré : indiquez SMTP_URL et MAIL_FROM dans .env.");

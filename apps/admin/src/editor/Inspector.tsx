@@ -12,6 +12,11 @@ import { edit, useEditor } from './store';
 import { StylePanel } from './StylePanel';
 
 const DEVICE_LABEL = { desktop: 'ordinateur', tablet: 'tablette', mobile: 'mobile' };
+/** « Tout le monde » n'enregistre rien : c'est la valeur par défaut. */
+function VisibilityField({ value, onChange, help }: { value?: 'public' | 'members'; onChange: (v: 'members' | undefined) => void; help?: string }) {
+  return <SelectField label="Visible par" help={help} value={value === 'members' ? 'members' : ''} options={[{ value: '', label: 'Tout le monde' }, { value: 'members', label: 'Les personnes connectées' }]} onChange={(v) => onChange(v ? 'members' : undefined)} />;
+}
+
 type Tab = 'contenu' | 'disposition' | 'style' | 'donnees' | 'css';
 
 function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string][]; value: T; onChange: (t: T) => void }) {
@@ -34,6 +39,7 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
         {tab === 'contenu' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>Bloc inconnu</Empty>)}
         {tab === 'disposition' && (
           <>
+            <VisibilityField value={block.visibility} onChange={(v) => update((b) => void (b.visibility = v), 'visibility')} />
             <p className="hint">Position pour l'écran : <strong>{DEVICE_LABEL[device]}</strong></p>
             <div className="two">
               <NumberField label="Colonne" min={1} max={12} value={p.col} onChange={(col) => place({ col, span: Math.min(p.span, 13 - col) })} />
@@ -72,6 +78,7 @@ function SectionInspector({ section }: { section: Section }) {
           <>
             <TextField label="Nom" help="Visible dans l'éditeur seulement." value={section.name} onChange={(v) => update((s) => void (s.name = v), 'name')} />
             <SelectField label="Largeur du contenu" value={section.width} options={[{ value: 'contained', label: 'Centrée' }, { value: 'full', label: 'Pleine largeur' }]} onChange={(v) => update((s) => void (s.width = v as Section['width']), 'width')} />
+            <VisibilityField value={section.visibility} onChange={(v) => update((s) => void (s.visibility = v), 'visibility')} />
             {section.zones.length > 0 && <Button onClick={() => update((s) => void (s.zones = []), 'zones')}>Retirer les emplacements guides</Button>}
           </>
         ) : <StylePanel section style={section.style} device={device} onChange={(fn) => update((s) => fn((s.style[device] ??= {}) as Style), `style-${device}`)} />}
@@ -101,6 +108,7 @@ function PageInspector() {
             <Field label="Adresse" error={slugCheck.success ? undefined : slugCheck.error.issues[0].message}>
               {(id) => <div className="row"><span className="prefix">/</span><input id={id} value={slug} onChange={(e) => useEditor.setState({ slug: e.target.value })} onBlur={() => !zSlug.safeParse(slug).success && useEditor.setState({ slug: slug.split('/').map(slugify).filter(Boolean).join('/') || page.slug })} /></div>}
             </Field>
+            <VisibilityField value={content.visibility} help="Une page réservée demande de se connecter." onChange={(v) => edit((c) => void (c.visibility = v), 'visibility')} />
             <h3>Moteurs de recherche et partage</h3>
             <TextField label="Titre affiché" placeholder={content.title} value={content.seo.title} onChange={(title) => seo({ title })} />
             <TextArea label="Description" value={content.seo.description} onChange={(description) => seo({ description })} />

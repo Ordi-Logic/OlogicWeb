@@ -33,8 +33,11 @@ export function isSafeImage(v: string): boolean {
 }
 export const zImage = z.string().trim().max(2000).refine(isSafeImage, "Adresse d'image invalide");
 
+/** Absent : visible de tous. */
+export const zVisibility = z.enum(['public', 'members']).optional();
+
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
-export const RESERVED_SLUGS = ['admin', 'api', 'media', 'assets', 'articles', 'forms', 'robots.txt', 'sitemap.xml'];
+export const RESERVED_SLUGS = ['admin', 'api', 'media', 'assets', 'articles', 'forms', 'espace-membre', 'robots.txt', 'sitemap.xml'];
 
 export function slugify(text: string): string {
   return text

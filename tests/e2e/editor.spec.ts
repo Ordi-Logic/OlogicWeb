@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, PASSWORD, test } from './fixtures';
 
+test.use({ isolate: 'installation' });
+
 const canvas = (page: Page) => page.frameLocator('iframe[title="Aperçu du site"]');
 const saved = (page: Page) => expect(page.locator('.save')).toHaveText('Brouillon enregistré');
 

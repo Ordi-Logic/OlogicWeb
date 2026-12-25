@@ -4,6 +4,7 @@ import { BASE_CSS } from './baseCss';
 import { getBlock } from './registry';
 import type { Heading, RenderContext } from './types';
 import { Placeholder } from './util';
+import { fillProps, fillVars, type Vars } from './vars';
 
 type DivProps = HTMLAttributes<HTMLElement> & { [data: `data-${string}`]: string | undefined };
 
@@ -17,17 +18,14 @@ export interface EditorHooks {
   blockExtra: (b: Block, s: Section) => ReactNode;
 }
 
-const boundProps = (block: Block, ctx: RenderContext): Record<string, unknown> => {
-  const def = getBlock(block.type);
-  const row = block.binding && !def?.bindsList ? ctx.data[block.id]?.[0] : undefined;
-  if (!def || !row) return block.props;
-  return def.applyRow ? def.applyRow(block.props, row) : { ...block.props, ...row };
-};
-
 const BlockContent = memo(function BlockContent({ block, ctx }: { block: Block; ctx: RenderContext }) {
   const def = getBlock(block.type);
   if (!def) return <Placeholder ctx={ctx}>Type de bloc inconnu : {block.type}</Placeholder>;
-  return <>{def.render({ props: { ...def.defaults, ...boundProps(block, ctx) }, ctx, blockId: block.id, rows: block.binding ? (ctx.data[block.id] ?? []) : undefined })}</>;
+  // Les variables portent sur les textes saisis, avant que les données liées les remplacent.
+  const own = fillProps(def, { ...def.defaults, ...block.props }, { ...ctx.vars, page: ctx.title });
+  const row = block.binding && !def.bindsList ? ctx.data[block.id]?.[0] : undefined;
+  const props = !row ? own : def.applyRow ? def.applyRow(own, row) : { ...own, ...row };
+  return <>{def.render({ props, ctx, blockId: block.id, rows: block.binding ? (ctx.data[block.id] ?? []) : undefined })}</>;
 });
 
 export function LayoutView({ layout, ctx, editor }: { layout: Layout; ctx: RenderContext; editor?: EditorHooks }) {
@@ -48,13 +46,13 @@ export function LayoutView({ layout, ctx, editor }: { layout: Layout; ctx: Rende
 }
 
 /** Titres de la page, avec des ancres uniques, pour le bloc Index. */
-export function collectHeadings(layout: Layout, data: RenderContext['data'] = {}): Heading[] {
+export function collectHeadings(layout: Layout, data: RenderContext['data'] = {}, vars: Vars = {}): Heading[] {
   const used = new Set<string>();
   const out: Heading[] = [];
   for (const s of layout.sections)
     for (const b of readingOrder(s.blocks)) {
       if (b.type !== 'title' && b.type !== 'hero') continue;
-      const text = String((b.binding && data[b.id]?.[0]?.text) || b.props.text || '').trim();
+      const text = String((b.binding && data[b.id]?.[0]?.text) || fillVars(String(b.props.text || ''), vars)).trim();
       if (!text) continue;
       const base = slugify(text) || 'section';
       let anchor = base;

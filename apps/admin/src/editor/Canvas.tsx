@@ -169,6 +169,7 @@ export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderCon
     return {
       sectionProps: (s) => ({
         'data-section': s.id,
+        'data-restricted': s.visibility === 'members' ? 'true' : undefined,
         'data-selected': selection?.kind === 'section' ? selected(s.id) : undefined,
         onClick: (e) => { e.stopPropagation(); select({ kind: 'section', id: s.id }); },
         onDragOver: (e) => {
@@ -228,6 +229,7 @@ export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderCon
       },
       blockProps: (b, s) => ({
         'data-block': b.id,
+        'data-restricted': b.visibility === 'members' ? 'true' : undefined,
         'data-selected': selected(b.id),
         'data-dragging': drag?.kind === 'move' && drag.id === b.id ? 'true' : undefined,
         tabIndex: 0,

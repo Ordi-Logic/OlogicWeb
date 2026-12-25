@@ -39,7 +39,7 @@ function ItemInput({ f, value, onChange }: { f: ItemField; value: string; onChan
   switch (f.kind) {
     case 'text': return <TextField label={f.label} value={value} onChange={onChange} />;
     case 'textarea': return <TextArea label={f.label} rows={3} value={value} onChange={onChange} />;
-    case 'richtext': return <Field label={f.label}>{() => <RichText label={f.label} value={value} onChange={onChange} />}</Field>;
+    case 'richtext': return <Field label={f.label}>{() => <RichText variables label={f.label} value={value} onChange={onChange} />}</Field>;
     case 'image': return <ImageInput label={f.label} value={value} onChange={onChange} />;
     case 'link': return <LinkInput label={f.label} value={value} onChange={onChange} />;
   }
@@ -76,7 +76,7 @@ function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unkn
   switch (f.kind) {
     case 'text': return <TextField label={f.label} help={f.help} value={text} onChange={onChange} />;
     case 'textarea': return <TextArea label={f.label} help={f.help} rows={2} value={text} onChange={onChange} />;
-    case 'richtext': return <Field label={f.label} help={f.help}>{() => <RichText key={blockId} label={f.label} value={text} onChange={onChange} />}</Field>;
+    case 'richtext': return <Field label={f.label} help={f.help}>{() => <RichText key={blockId} variables label={f.label} value={text} onChange={onChange} />}</Field>;
     case 'number': return <NumberField label={f.label} help={f.help} min={f.min} max={f.max} value={Number(value)} onChange={onChange} />;
     case 'toggle': return <Toggle label={f.label} checked={Boolean(value)} onChange={onChange} />;
     case 'select': return <SelectField label={f.label} help={f.help} value={text} options={f.options} onChange={onChange} />;

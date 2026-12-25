@@ -16,7 +16,18 @@ const COOKIE = 'ologic_session';
 const DAYS = 7;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export const publicUser = ({ _id, name, email, role, createdAt, lastLoginAt, totp }: UserDoc): PublicUser => ({ _id, name, email, role, createdAt, lastLoginAt, totp: Boolean(totp) });
+export const publicUser = ({ _id, name, email, role, createdAt, lastLoginAt, totp, status }: UserDoc): PublicUser => ({ _id, name, email, role, createdAt, lastLoginAt, totp: Boolean(totp), status: status ?? 'active' });
+
+/** Personne connectée d'après le témoin de session; renseigne aussi `req.user`. */
+export async function sessionUser(store: Store, req: FastifyRequest): Promise<UserDoc | null> {
+  const token = req.cookies[COOKIE];
+  if (!token) return null;
+  const session = await store.sessions.findOne({ _id: digest(token), expiresAt: { $gt: new Date() } });
+  if (!session) return null;
+  req.user = await store.users.findOne({ _id: session.userId });
+  req.sessionId = session._id;
+  return req.user;
+}
 
 export function registerAuth(app: FastifyInstance, store: Store, env: Env) {
   app.decorateRequest('user', null);
@@ -31,14 +42,7 @@ export function registerAuth(app: FastifyInstance, store: Store, env: Env) {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) checkOrigin(req, env);
     const access = req.routeOptions.config.access;
     if (!req.url.startsWith('/api')) return;
-    const token = req.cookies[COOKIE];
-    if (token) {
-      const session = await store.sessions.findOne({ _id: digest(token), expiresAt: { $gt: new Date() } });
-      if (session) {
-        req.user = await store.users.findOne({ _id: session.userId });
-        req.sessionId = session._id;
-      }
-    }
+    await sessionUser(store, req);
     if (access === undefined || access === 'public') return;
     if (!req.user) throw new HttpError(401, 'Connexion requise');
     if (!hasRole(req.user.role, access)) throw new HttpError(403, `Cette action demande le niveau « ${ROLE_LABELS[access]} »`);

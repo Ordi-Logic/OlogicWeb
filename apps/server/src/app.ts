@@ -57,7 +57,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
 
   registerAuth(app, store, env);
   const data = createDataService(store, env.allowedPrivateHosts);
-  await registerAuthRoutes(app, store, announceSetup);
+  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, sendMail, env.publicUrl);
   registerPages(app, store, data);
   registerResources(app, store, data);
   const images = createImages(store);
@@ -65,7 +65,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerBrowser(app, store);
   registerTransfer(app, store);
   registerUpdate(app, fetchRelease);
-  registerMail(app, sendMail);
+  registerMail(app, sendMail, env.publicUrl);
   registerBackups(app, backups);
   app.all('/api/*', { config: { access: 'public' } }, async () => {
     throw new HttpError(404, "Cette adresse d'API n'existe pas");
@@ -78,6 +78,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, sendMail, images);
+  registerPublic(app, store, data, env, sendMail, images, authenticate);
   return app;
 }

@@ -52,6 +52,7 @@ a{color:var(--primary);text-underline-offset:.18em}
 .ol-field>label:not(.ol-check),.ol-field legend{display:block;font-weight:600;margin-bottom:.35em;padding:0}
 .ol-field input:not([type=checkbox],[type=radio]),.ol-field textarea,.ol-field select{width:100%;padding:.65em .8em;font:inherit;color:var(--text);background:var(--bg);border:1px solid color-mix(in srgb,var(--text) 50%,var(--bg));border-radius:var(--radius)}
 .ol-check{display:flex;gap:.5em;align-items:baseline;margin:.25em 0}.ol-field small{display:block;margin-top:.3em;opacity:.8}.ol-required{color:var(--accent)}
+.ol-member{display:flex;flex-direction:column;gap:var(--space);max-width:28rem;margin-block:var(--space)}.ol-member .ol-field{flex:0 0 auto}.ol-member .ol-button{align-self:flex-start}
 .ol-hp{position:absolute;left:-9999px}.ol-form-status{flex:1 1 100%;margin:0;font-weight:600}.ol-form-status:empty{display:none}
 .ol-form-status[data-state=error]{border-inline-start:4px solid #c62828;padding-inline-start:.75em}.ol-form-status[data-state=ok]{border-inline-start:4px solid var(--accent);padding-inline-start:.75em}
 .ol-table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:.6em .8em;border-bottom:1px solid var(--border);vertical-align:top}
@@ -110,8 +111,9 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-share ul{list-style:none;margin:0;padding:0}
 .ol-share-center,.ol-share-center ul{justify-content:center}.ol-share-right,.ol-share-right ul{justify-content:flex-end}
 .ol-share-heading{font-weight:600}
-.ol-share a,.ol-share button{display:inline-block;font:inherit;font-size:.9em;line-height:1.2;padding:.5em 1em;color:inherit;background:transparent;border:1px solid currentColor;border-radius:var(--radius);text-decoration:none;cursor:pointer}
-.ol-share a:hover,.ol-share button:hover{text-decoration:underline}
+.ol-share a,.ol-share button{display:grid;place-items:center;width:2.5rem;height:2.5rem;padding:0;color:inherit;background:transparent;border:1px solid currentColor;border-radius:50%;cursor:pointer}
+.ol-share svg{width:1.15rem;height:1.15rem}
+.ol-share a:hover,.ol-share button:hover{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 .ol-share-copy{display:none;align-items:center;gap:.5em}.js .ol-share-copy,.ol-share-preview{display:flex}
 @media (max-width:1023px){.ol-cards{grid-template-columns:repeat(min(var(--cols,3),2),minmax(0,1fr))}}
 @media (max-width:639px){

@@ -64,7 +64,7 @@ export function Pages() {
                   const home = settings.data?.homePageId === p._id;
                   return (
                     <tr key={p._id}>
-                      <td><Link to={`/pages/${p._id}`}>{p.title}</Link>{home && <span className="tag">Accueil</span>}</td>
+                      <td><Link to={`/pages/${p._id}`}>{p.title}</Link>{home && <span className="tag">Accueil</span>}{p.restricted && <span className="tag">Réservée</span>}</td>
                       <td><code>{home ? '/' : `/${p.slug}`}</code></td>
                       <td>{status(p)}</td>
                       <td>{fmtDate(p.updatedAt)}<small> {p.updatedBy}</small></td>

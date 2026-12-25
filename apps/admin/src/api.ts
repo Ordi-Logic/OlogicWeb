@@ -34,7 +34,7 @@ export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => n < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
 });
 
-export interface PageSummary { _id: string; kind: 'page' | 'header' | 'footer'; slug: string; title: string; published: boolean; pending: boolean; publishedAt: string | null; updatedAt: string; updatedBy: string }
+export interface PageSummary { restricted: boolean; _id: string; kind: 'page' | 'header' | 'footer'; slug: string; title: string; published: boolean; pending: boolean; publishedAt: string | null; updatedAt: string; updatedBy: string }
 
 /** Lecture d'une ressource; la clé de cache est l'adresse sans /api/. */
 export const useApi = <T>(path: string, enabled = true) => useQuery({ queryKey: path.split('/'), queryFn: () => api.get<T>(`/api/${path}`), enabled });

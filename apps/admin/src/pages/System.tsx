@@ -2,13 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileUp, Pencil, Plus, ShieldOff, Trash2 } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { useEffect, useState } from 'react';
-import { ROLE_LABELS, ROLES, type FullBackupStatus, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus } from '@ologic/shared';
+import { BUILTIN_VARS, ROLE_LABELS, ROLES, type FullBackupStatus, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus } from '@ologic/shared';
 import { api, useAction, useApi, useCan, useMe, type PageSummary } from '../api';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 
 /* ---------- Utilisateurs ---------- */
 const ROLE_HELP: Record<Role, string> = {
+  membre: "Voit le contenu réservé du site. Aucun accès à l'administration.",
   lecture: "Consulte l'administration sans rien modifier.",
   ecriture: 'Crée, modifie et publie le contenu. Voit les réponses aux formulaires.',
   admin: 'Gère aussi les utilisateurs, les thèmes, les réglages, les données et les imports.',
@@ -31,15 +32,22 @@ export function Users() {
   const [form, setForm] = useState<PublicUser | 'new' | null>(null);
   const remove = useAction((id: string) => api.del(`/api/users/${id}`), 'users');
   const reset2fa = useAction((id: string) => api.del(`/api/users/${id}/totp`), 'users');
+  const approve = useAction((id: string) => api.post(`/api/users/${id}/approve`), 'users');
+  // Les demandes à traiter en premier.
+  const list = [...(users.data ?? [])].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
+  const waiting = list.filter((u) => u.status === 'pending').length;
   return (
     <>
       <PageHead title="Utilisateurs"><Button variant="primary" icon={<Plus size={16} />} onClick={() => setForm('new')}>Nouvel utilisateur</Button></PageHead>
       <Loader query={users}>
         {() => (
+          <>
+          {waiting > 0 && <p role="status">{waiting === 1 ? '1 compte attend votre approbation.' : `${waiting} comptes attendent votre approbation.`}</p>}
           <table>
             <thead><tr><th>Nom</th><th>Courriel</th><th>Niveau</th><th>Dernière connexion</th><th><span className="sr">Actions</span></th></tr></thead>
-            <tbody>{users.data!.map((u) => <tr key={u._id}><td>{u.name}{u._id === me.data?._id && <span className="tag">Vous</span>}{u.totp && <span className="tag tag-ok">2FA</span>}</td><td>{u.email}</td><td>{ROLE_LABELS[u.role]}</td><td>{fmtDate(u.lastLoginAt)}</td><td className="row-actions"><Button variant="ghost" icon={<Pencil size={15} />} aria-label={`Modifier ${u.name}`} onClick={() => setForm(u)} />{u.totp && u._id !== me.data?._id && <Button variant="ghost" icon={<ShieldOff size={15} />} title="Retirer la double authentification" aria-label={`Retirer la double authentification de ${u.name}`} onClick={async () => { if (await confirmAction({ title: `Retirer la double authentification de ${u.name}?`, text: 'Le mot de passe suffira pour se connecter. À faire seulement si le téléphone et les codes de secours sont perdus.', action: 'Retirer', danger: true })) reset2fa.mutate(u._id, { onError: showError }); }} />}{u._id !== me.data?._id && <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={`Supprimer ${u.name}`} onClick={async () => { if (await confirmAction({ title: `Supprimer ${u.name}?`, text: 'Ce compte ne pourra plus se connecter. Le contenu créé est conservé.', action: 'Supprimer', danger: true })) remove.mutate(u._id, { onError: showError }); }} />}</td></tr>)}</tbody>
+            <tbody>{list.map((u) => <tr key={u._id}><td>{u.name}{u._id === me.data?._id && <span className="tag">Vous</span>}{u.totp && <span className="tag tag-ok">2FA</span>}{u.status === 'pending' && <span className="tag">À approuver</span>}{u.status === 'unconfirmed' && <span className="tag">Courriel non confirmé</span>}</td><td>{u.email}</td><td>{ROLE_LABELS[u.role]}</td><td>{fmtDate(u.lastLoginAt)}</td><td className="row-actions">{u.status === 'pending' && <Button variant="primary" aria-label={`Approuver ${u.name}`} onClick={() => approve.mutate(u._id, { onSuccess: () => toast('Compte approuvé'), onError: showError })}>Approuver</Button>}<Button variant="ghost" icon={<Pencil size={15} />} aria-label={`Modifier ${u.name}`} onClick={() => setForm(u)} />{u.totp && u._id !== me.data?._id && <Button variant="ghost" icon={<ShieldOff size={15} />} title="Retirer la double authentification" aria-label={`Retirer la double authentification de ${u.name}`} onClick={async () => { if (await confirmAction({ title: `Retirer la double authentification de ${u.name}?`, text: 'Le mot de passe suffira pour se connecter. À faire seulement si le téléphone et les codes de secours sont perdus.', action: 'Retirer', danger: true })) reset2fa.mutate(u._id, { onError: showError }); }} />}{u._id !== me.data?._id && <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={`Supprimer ${u.name}`} onClick={async () => { if (await confirmAction({ title: `Supprimer ${u.name}?`, text: 'Ce compte ne pourra plus se connecter. Le contenu créé est conservé.', action: 'Supprimer', danger: true })) remove.mutate(u._id, { onError: showError }); }} />}</td></tr>)}</tbody>
           </table>
+          </>
         )}
       </Loader>
       {form && <UserForm user={form === 'new' ? null : form} onClose={() => setForm(null)} />}
@@ -146,6 +154,40 @@ function Updates() {
   );
 }
 
+function Members({ settings, disabled, onChange }: { settings: Settings; disabled: boolean; onChange: (registration: boolean) => void }) {
+  const mail = useApi<{ configured: boolean; links: boolean }>('mail');
+  return (
+    <fieldset className="plain card narrow" disabled={disabled}>
+      <h2>Espace membre</h2>
+      <p>Les membres se connectent sur <a href="/espace-membre/connexion" target="_blank" rel="noreferrer">/espace-membre/connexion</a> et voient le contenu réservé.</p>
+      <Toggle label="Inscription libre" checked={settings.registration} onChange={onChange} />
+      <p className="hint">Le visiteur confirme son adresse par courriel, puis un administrateur approuve le compte dans « Utilisateurs ».</p>
+      {mail.data && !(mail.data.configured && mail.data.links) && <p role="alert">L'inscription et « Mot de passe oublié » restent fermés tant que SMTP_URL, MAIL_FROM et PUBLIC_URL ne sont pas indiqués dans <code>.env</code>.</p>}
+    </fieldset>
+  );
+}
+
+function Variables({ settings, disabled, onChange }: { settings: Settings; disabled: boolean; onChange: (patch: Partial<Settings>) => void }) {
+  const list = settings.variables;
+  const set = (i: number, patch: Partial<Settings['variables'][number]>) => onChange({ variables: list.map((v, n) => (n === i ? { ...v, ...patch } : v)) });
+  return (
+    <fieldset className="plain card narrow" disabled={disabled}>
+      <h2>Variables</h2>
+      <p>Écrivez <code>{'{{nom}}'}</code> dans le texte d'un bloc pour y placer une valeur. Fournies : {Object.keys(BUILTIN_VARS).map((n) => `{{${n}}}`).join(', ')}.</p>
+      <SelectField label="Fuseau horaire" help="Pour la date et l'heure." value={settings.timeZone} options={[{ value: '', label: 'Celui du serveur' }, ...Intl.supportedValuesOf('timeZone').map((z) => ({ value: z, label: z }))]} onChange={(timeZone) => onChange({ timeZone })} />
+      {list.map((v, i) => (
+        <fieldset key={i} className="item">
+          <legend>{v.name ? `{{${v.name}}}` : 'Nouvelle variable'}</legend>
+          <TextField label="Nom" help="Minuscules, chiffres et _. Exemple : telephone" value={v.name} onChange={(name) => set(i, { name })} />
+          <TextField label="Valeur" value={v.value} onChange={(value) => set(i, { value })} />
+          <Button icon={<Trash2 size={14} />} onClick={() => onChange({ variables: list.filter((_, n) => n !== i) })}>Retirer</Button>
+        </fieldset>
+      ))}
+      <Button icon={<Plus size={14} />} onClick={() => onChange({ variables: [...list, { name: '', value: '' }] })}>Ajouter une variable</Button>
+    </fieldset>
+  );
+}
+
 export function SettingsPage() {
   const settings = useApi<Settings>('settings');
   const pages = useApi<PageSummary[]>('pages');
@@ -165,6 +207,8 @@ export function SettingsPage() {
         <TextField label="Langue du site" help="Exemples : fr, fr-CA, en." value={d.language} onChange={(language) => setD({ ...d, language })} />
         <ImageInput label="Icône du site" value={d.favicon} onChange={(favicon) => setD({ ...d, favicon })} />
       </fieldset>
+      <Members settings={d} disabled={!admin} onChange={(registration) => setD({ ...d, registration })} />
+      <Variables settings={d} disabled={!admin} onChange={(patch) => setD({ ...d, ...patch })} />
       {admin && <Updates />}
     </>
   );

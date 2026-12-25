@@ -44,7 +44,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
     return store.collection(name);
   };
   const mask = (name: string, doc: Doc): Doc => {
-    if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}) };
+    if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}), ...(doc.token ? { token: '(masqué)' } : {}) };
     if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;
     return doc;
   };

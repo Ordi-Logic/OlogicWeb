@@ -4,16 +4,20 @@ import { z } from 'zod';
 import { newId, zEmail, zPassword, zRole } from '@ologic/shared';
 import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
+import { memberMail, type SendMail } from '../mail';
 import { seedSite } from '../seed';
 import { getSettings } from '../render/context';
 import { closeSession, openSession, publicUser } from './plugin';
 import { hashPassword, verifyPassword } from './passwords';
 import { currentStep, hashRecovery, newRecoveryCodes, newSecret, otpauthUri, verifyTotp } from './totp';
 
+/** Courriel, mot de passe et second facteur d'un compte actif; partagé entre l'administration et le site. */
+export type Authenticate = (email: string, password: string, code: string) => Promise<UserDoc>;
+
 const zUserName = z.string().trim().min(1, 'Nom requis').max(200);
 const limit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
-export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void) {
+export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, sendMail: SendMail | null, publicUrl: string) {
   const lock = createLock();
   let setupToken: string | null = null;
   if ((await store.users.countDocuments({}, { limit: 1 })) === 0) {
@@ -59,18 +63,24 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       return Boolean(await store.users.findOneAndUpdate({ _id: userId, 'totp.lastStep': totp.lastStep, 'totp.recovery': totp.recovery }, { $set: { totp: next } }, { returnDocument: 'after' }));
     });
 
-  app.post('/api/auth/login', { config: { access: 'public', ...limit } }, async (req, reply) => {
-    const { email, password, code } = z.object({ email: z.string().trim().toLowerCase().max(200), password: z.string().max(200), code: z.string().max(40).default('') }).parse(req.body);
+  const authenticate: Authenticate = async (email, password, code) => {
     const user = await store.users.findOne({ email });
     // Le calcul a lieu même pour un compte inexistant, pour ne pas révéler les adresses connues.
     const ok = await verifyPassword(password, user?.passwordHash ?? dummyHash);
-    if (!user || !ok) throw new HttpError(401, 'Courriel ou mot de passe incorrect');
+    if (!user || !ok || user.status === 'unconfirmed') throw new HttpError(401, 'Courriel ou mot de passe incorrect');
+    if (user.status === 'pending') throw new HttpError(403, "Votre compte attend l'approbation d'un administrateur");
     // Le second facteur n'est demandé qu'après un mot de passe juste.
     if (user.totp) {
       if (!code.trim()) throw new HttpError(401, 'Entrez le code de vérification', { totp: true });
       if (!(await consumeCode(user._id, code))) throw new HttpError(401, 'Code de vérification incorrect ou déjà utilisé', { totp: true });
     }
     await store.users.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date().toISOString() } });
+    return user;
+  };
+
+  app.post('/api/auth/login', { config: { access: 'public', ...limit } }, async (req, reply) => {
+    const { email, password, code } = z.object({ email: z.string().trim().toLowerCase().max(200), password: z.string().max(200), code: z.string().max(40).default('') }).parse(req.body);
+    const user = await authenticate(email, password, code);
     await openSession(store, reply, user._id);
     return publicUser(user);
   });
@@ -149,11 +159,23 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       if (!user) throw notFound('Utilisateur');
       if (body.role !== 'admin') await assertAnotherAdmin(id);
       if (await store.users.findOne({ email: body.email, _id: { $ne: id } })) throw new HttpError(409, 'Cette adresse courriel est déjà utilisée');
-      const next: UserDoc = { ...user, name: body.name, email: body.email, role: body.role, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
+      // Un compte d'administration est toujours actif : « il doit rester un administrateur » en dépend.
+      const next: UserDoc = { ...user, ...(body.role !== 'membre' ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, role: body.role, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
       await store.users.replaceOne({ _id: id }, next);
       if (body.password) await store.sessions.deleteMany({ userId: id, _id: { $ne: req.sessionId! } });
       return publicUser(next);
     });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/users/:id/approve', admin, async (req) => {
+    const user = await store.users.findOneAndUpdate({ _id: req.params.id, status: 'pending' }, { $set: { status: 'active' } }, { returnDocument: 'after' });
+    if (!user) throw new HttpError(409, "Ce compte n'attend pas d'approbation");
+    if (sendMail) {
+      const { siteName } = await getSettings(store);
+      const link = publicUrl ? `\nConnexion : ${publicUrl}/espace-membre/connexion\n` : '';
+      void sendMail(memberMail(siteName, user.email, 'Compte approuvé', `Votre compte est approuvé : vous pouvez vous connecter.\n${link}`)).catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
+    }
+    return publicUser(user);
   });
 
   /** Pour un utilisateur qui a perdu son téléphone et ses codes de secours. */
@@ -175,4 +197,6 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       return { ok: true };
     }),
   );
+
+  return { authenticate };
 }

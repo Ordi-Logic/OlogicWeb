@@ -9,6 +9,7 @@ import { Button, confirmAction, download, Empty, fmtDate, Loader, Modal, showErr
 import { Canvas, handleKey } from './Canvas';
 import { Inspector } from './Inspector';
 import { Palette } from './Palette';
+import { Resizer, usePanelWidth } from './Resizer';
 import { isDirty, loadPage, redo, undo, useEditor } from './store';
 
 interface EditorContext { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null }
@@ -73,8 +74,8 @@ function useRenderContext(base: EditorContext | undefined, content: Content) {
     }, 300);
     return () => { current = false; clearTimeout(timer); };
   }, [bound]);
-  const headings = JSON.stringify(collectHeadings(content.layout, resolved.data));
-  const ctx = useMemo(() => base && { ...base.ctx, data: resolved.data, headings: JSON.parse(headings) as RenderContext['headings'] }, [base, resolved.data, headings]);
+  const headings = JSON.stringify(collectHeadings(content.layout, resolved.data, { ...base?.ctx.vars, page: content.title }));
+  const ctx = useMemo(() => base && { ...base.ctx, title: content.title, data: resolved.data, headings: JSON.parse(headings) as RenderContext['headings'] }, [base, content.title, resolved.data, headings]);
   return { ctx, errors: resolved.errors };
 }
 
@@ -109,6 +110,8 @@ export default function Editor() {
   const [error, setError] = useState<Error | null>(null);
   const [modal, setModal] = useState<'revisions' | 'template' | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [paletteWidth, setPaletteWidth] = usePanelWidth('palette');
+  const [inspectorWidth, setInspectorWidth] = usePanelWidth('inspector');
   const { state, setState, save } = useAutosave(id, canEdit && page?._id === id);
   const { ctx, errors } = useRenderContext(base.data, content);
 
@@ -187,9 +190,10 @@ export default function Editor() {
           <Button variant="danger" onClick={() => void save(state.version)}>Garder la mienne</Button>
         </div>
       )}
-      <div className={canEdit ? 'editor-main' : 'editor-main editor-readonly'}>
-        {canEdit && <Palette />}
+      <div className={canEdit ? 'editor-main' : 'editor-main editor-readonly'} style={{ '--palette-width': paletteWidth && `${paletteWidth}px`, '--inspector-width': inspectorWidth && `${inspectorWidth}px` } as React.CSSProperties}>
+        {canEdit && <><Palette /><Resizer panel="palette" width={paletteWidth} onChange={setPaletteWidth} /></>}
         <div className="stage"><Canvas ctx={ctx} theme={base.data.theme} header={base.data.header} footer={base.data.footer} canEdit={canEdit} /></div>
+        <Resizer panel="inspector" width={inspectorWidth} onChange={setInspectorWidth} />
         <Inspector errors={errors} />
       </div>
       {modal === 'revisions' && <Revisions id={id} onClose={() => setModal(null)} onRestore={async (rev) => { setModal(null); await act(`restore/${rev}`, 'Version reprise comme brouillon'); }} />}

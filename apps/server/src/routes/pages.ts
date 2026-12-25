@@ -31,7 +31,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
 
   app.get('/api/pages', read, async () => {
     const pages = await store.pages.find({}, { projection: { 'draft.layout': 0, 'draft.css': 0, 'published.layout': 0, 'published.css': 0 } }).sort({ slug: 1 }).toArray();
-    return pages.map((p) => ({ _id: p._id, kind: p.kind, slug: p.slug, title: p.draft.title, published: p.published !== null, publishedAt: p.publishedAt, updatedAt: p.updatedAt, updatedBy: p.updatedBy, pending: p.published !== null && p.updatedAt > (p.publishedAt ?? '') }));
+    return pages.map((p) => ({ _id: p._id, kind: p.kind, slug: p.slug, title: p.draft.title, restricted: p.draft.visibility === 'members', published: p.published !== null, publishedAt: p.publishedAt, updatedAt: p.updatedAt, updatedBy: p.updatedBy, pending: p.published !== null && p.updatedAt > (p.publishedAt ?? '') }));
   });
   app.get<ById>('/api/pages/:id', read, (req) => find(req.params.id));
 
@@ -106,9 +106,9 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
   });
 
   /* ---------- Contexte de l'éditeur ---------- */
-  app.get('/api/editor/context', read, async () => {
+  app.get('/api/editor/context', read, async (req) => {
     const settings = await getSettings(store);
-    const [ctx, theme, zones] = await Promise.all([siteContext(store, settings, 'edit'), getTheme(store, settings), getZones(store)]);
+    const [ctx, theme, zones] = await Promise.all([siteContext(store, settings, 'edit', req.user), getTheme(store, settings), getZones(store)]);
     return { ctx, theme, header: zones.header?.published ?? null, footer: zones.footer?.published ?? null };
   });
   app.post('/api/editor/data', { config: { access: 'lecture' }, bodyLimit: 1024 * 1024 }, async (req) => {

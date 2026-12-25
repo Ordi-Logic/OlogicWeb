@@ -1,12 +1,16 @@
 import type { Readable, Writable } from 'node:stream';
-import type { ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme } from '@ologic/shared';
+import type { ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux deux modes (MongoDB et fichiers). Seules les opérations dont le CMS se sert sont
  * décrites ici, avec le sens qu'elles ont dans MongoDB : toute opération ajoutée doit exister dans les deux.
  */
 
-export interface UserDoc { _id: string; name: string; email: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null }
+export interface UserDoc { _id: string; name: string; email: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null;
+  /** Absent : actif. */
+  status?: UserStatus;
+  /** Empreinte du lien envoyé par courriel pour choisir un mot de passe. */
+  token?: { hash: string; expiresAt: string } | null }
 /** Double authentification : `lastStep` est le dernier intervalle utilisé, `recovery` les empreintes des codes de secours restants. */
 export interface TotpState { secret: string; lastStep: number; recovery: string[] }
 export interface SessionDoc { _id: string; userId: string; expiresAt: Date }

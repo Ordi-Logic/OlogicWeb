@@ -59,6 +59,8 @@ function Guard() {
   const me = useMe();
   if (me.isPending) return <p className="loading">Chargement…</p>;
   if (me.error) return <Empty><Server size={28} />{me.error.message}</Empty>;
+  if (me.data?.role === 'membre')
+    return <Empty>Votre compte n'a pas accès à l'administration.<a className="btn" href="/espace-membre">Aller à mon espace membre</a></Empty>;
   return me.data ? <Suspense fallback={<p className="loading">Chargement…</p>}><Outlet /></Suspense> : <Login />;
 }
 function Crash() {
