@@ -65,7 +65,10 @@ describe('sessions et comptes', () => {
     const me = (await t.admin('GET', '/api/auth/me')).body.user;
     const down = (u: { _id: string; name: string; email: string }) => t.admin('PUT', `/api/users/${u._id}`, { name: u.name, email: u.email, role: 'lecture' });
     const results = await Promise.all([down(second), down(me)]);
-    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    // Le second refus est 403 si le demandeur a perdu son rôle avant le contrôle de sa propre demande.
+    const [done, refused] = results.map((r) => r.status).sort();
+    expect(done).toBe(200);
+    expect([403, 409]).toContain(refused);
     expect(await t.store.users.countDocuments({ role: 'admin' })).toBe(1);
     await t.store.users.updateOne({ _id: me._id }, { $set: { role: 'admin' } });
   });
