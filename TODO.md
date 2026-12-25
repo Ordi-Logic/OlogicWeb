@@ -1,1 +1,3 @@
-- [x] **Médias** : Drag and drop des images pour leur ajout.
+- [x] **Carroussel** : Permettre d'afficher un carroussel d'image.
+- [ ] **Média sociaux** : Permettre d'avoir un lien de partage vers les média sociaux
+- [ ] **Update** : Permettre de vérifier sur le dépôt GitHub s'il existe une mise à jour (Release)

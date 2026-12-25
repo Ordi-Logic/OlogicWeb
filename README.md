@@ -83,6 +83,8 @@ Le même composant React affiche un bloc dans l'éditeur et sur le site. Les vis
 
 La palette, l'inspecteur, la validation et le rendu suivent sans autre changement. Une propriété qui contient du HTML doit figurer dans `htmlProps` pour être nettoyée par le serveur ; `liste.champ` (ex. : `items.answer`) vise un champ de chaque élément d'une liste saisie avec un champ de type `items`.
 
+Le bloc Carrousel fait défiler des images, à la main (boutons, points ou glissement) ou automatiquement, toutes les 2 à 30 secondes. Le défilement automatique se met en pause au survol et lors de la navigation au clavier ; il ne démarre pas si le visiteur a demandé moins d'animations. Les images peuvent venir d'une collection ou d'une API.
+
 Le bloc Tableau affiche jusqu'à 1000 lignes d'une collection ou d'une API. La recherche, les filtres, le tri par les en-têtes et les pages fonctionnent dans le navigateur ; sans JavaScript, toutes les lignes sont affichées.
 
 Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. Le lecteur YouTube ou Vimeo n'est chargé qu'au clic du visiteur ; ces deux domaines sont les seuls autorisés en cadre par la politique de sécurité (`apps/server/src/app.ts`).

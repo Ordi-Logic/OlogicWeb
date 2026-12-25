@@ -1,4 +1,4 @@
-// Script du site public : menu mobile, lecture des vidéos au clic, tableaux (recherche, filtres, pages) et envoi des formulaires sans rechargement.
+// Script du site public : menu mobile, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels et envoi des formulaires sans rechargement.
 document.documentElement.classList.add('js');
 
 document.addEventListener('click', (e) => {
@@ -91,6 +91,59 @@ function setupTable(root) {
   show();
 }
 document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.ol-datatable').forEach(setupTable));
+
+// Le défilement repose sur celui du navigateur (glissement au doigt compris); le script ajoute les boutons et l'automatisme.
+function setupCarousel(root) {
+  const track = root.querySelector('.ol-carousel-track');
+  const slides = [...track.children];
+  if (slides.length < 2) return;
+  const dots = [...root.querySelectorAll('[data-slide]')];
+  const play = root.querySelector('.ol-carousel-play');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const delay = Number(root.dataset.autoplay) * 1000;
+  // Les visiteurs qui limitent les animations lancent eux-mêmes le défilement.
+  let playing = delay > 0 && !still.matches;
+  let hovered = false;
+  let current = 0;
+  let timer, settle;
+  const mark = (index) => {
+    current = index;
+    dots.forEach((dot, i) => (i === index ? dot.setAttribute('aria-current', 'true') : dot.removeAttribute('aria-current')));
+  };
+  const schedule = () => {
+    clearTimeout(timer);
+    if (!playing || hovered || document.hidden || root.querySelector(':focus-visible')) return;
+    timer = setTimeout(() => go(current + 1), delay);
+  };
+  const go = (index) => {
+    mark((index + slides.length) % slides.length);
+    const left = slides[current].getBoundingClientRect().left - track.getBoundingClientRect().left;
+    track.scrollBy({ left, behavior: still.matches ? 'auto' : 'smooth' });
+    schedule();
+  };
+  const refresh = () => {
+    track.setAttribute('aria-live', playing ? 'off' : 'polite');
+    if (play) play.textContent = playing ? 'Pause' : 'Lecture';
+    schedule();
+  };
+  for (const button of root.querySelectorAll('[data-step]')) button.addEventListener('click', () => go(current + Number(button.dataset.step)));
+  dots.forEach((dot, i) => dot.addEventListener('click', () => go(i)));
+  play?.addEventListener('click', () => { playing = !playing; refresh(); });
+  track.addEventListener('scroll', () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      mark(Math.min(slides.length - 1, Math.round(Math.abs(track.scrollLeft) / track.clientWidth)));
+      schedule();
+    }, 120);
+  });
+  root.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hovered = true; schedule(); } });
+  root.addEventListener('pointerleave', () => { hovered = false; schedule(); });
+  root.addEventListener('focusin', schedule);
+  root.addEventListener('focusout', () => setTimeout(schedule));
+  document.addEventListener('visibilitychange', schedule);
+  refresh();
+}
+document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.ol-carousel').forEach(setupCarousel));
 
 document.addEventListener('submit', async (e) => {
   const form = e.target.closest?.('.ol-form');

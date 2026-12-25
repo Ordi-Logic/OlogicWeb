@@ -1,11 +1,11 @@
-import { Box, ClipboardList, Database, Heading, Image, LayoutGrid, ListCollapse, ListTree, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Table, Video, type LucideIcon } from 'lucide-react';
+import { Box, ClipboardList, Database, GalleryHorizontal, Heading, Image, LayoutGrid, ListCollapse, ListTree, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Table, Video, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { BLOCKS, getBlock } from '@ologic/blocks';
 import { GRID_TEMPLATES, readingOrder } from '@ologic/shared';
 import { insertBlock, newSection } from './ops';
 import { edit, select, useEditor, type Drag } from './store';
 
-const ICONS: Record<string, LucideIcon> = { ClipboardList, Database, Heading, Image, LayoutGrid, ListCollapse, ListTree, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Table, Video };
+const ICONS: Record<string, LucideIcon> = { ClipboardList, Database, GalleryHorizontal, Heading, Image, LayoutGrid, ListCollapse, ListTree, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Table, Video };
 
 const draggable = (drag: Drag, name: string) => ({
   draggable: true,

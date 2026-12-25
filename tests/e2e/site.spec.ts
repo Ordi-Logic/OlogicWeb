@@ -100,6 +100,44 @@ test('bannière, cartes, accordéon et vidéo au clic', async ({ admin, ready, p
   expect(problems).toEqual([]);
 });
 
+test('carrousel manuel et automatique', async ({ admin, ready, problems, browser }) => {
+  const api = async (method: 'post' | 'put', path: string, data: object) => {
+    const res = await admin.request[method](`${ready.url}/api/${path}`, { data });
+    expect(res.ok(), await res.text()).toBe(true);
+    return res.json();
+  };
+  const page = await api('post', 'pages', { title: 'Photos' });
+  const images = ['ville', 'plante', 'vagues'].map((name) => ({ src: `/assets/demo/${name}.svg`, alt: name }));
+  const block = (id: string, row: number, props: object) => ({ id, type: 'carousel', props: { images, ...props }, layout: { desktop: { col: 1, span: 12, row, rowSpan: 1 } } });
+  const blocks = [block('m', 1, {}), block('a', 2, { mode: 'auto', delay: 2 })];
+  const saved = await api('put', `pages/${page._id}`, { version: page.version, slug: page.slug, draft: { ...page.draft, layout: { sections: [{ id: 's1', blocks }] } } });
+  await api('post', `pages/${page._id}/publish`, { version: saved.version });
+
+  const ctx = await browser.newContext();
+  const visitor = await ctx.newPage();
+  await visitor.goto(`${ready.url}/${page.slug}`);
+  const manual = visitor.locator('.b-m .ol-carousel');
+  const auto = visitor.locator('.b-a .ol-carousel');
+  const current = (c: typeof manual) => c.locator('[aria-current="true"]');
+  await manual.getByRole('button', { name: 'Image suivante' }).click();
+  await expect(current(manual)).toHaveAccessibleName('Image 2');
+  await expect(manual.getByRole('img', { name: 'plante' })).toBeInViewport({ ratio: 0.9 });
+  await manual.getByRole('button', { name: 'Image précédente' }).click();
+  await manual.getByRole('button', { name: 'Image précédente' }).click();
+  await expect(current(manual)).toHaveAccessibleName('Image 3');
+  await manual.getByRole('button', { name: 'Image 1' }).click();
+  await expect(manual.getByRole('img', { name: 'ville' })).toBeInViewport({ ratio: 0.9 });
+
+  await auto.scrollIntoViewIfNeeded();
+  await visitor.mouse.move(0, 0);
+  await expect(current(auto)).toHaveAccessibleName('Image 2', { timeout: 6000 });
+  await auto.getByRole('button', { name: 'Pause' }).click();
+  await expect(auto.getByRole('button', { name: 'Lecture' })).toBeVisible();
+  await expect(current(manual)).toHaveAccessibleName('Image 1');
+  await ctx.close();
+  expect(problems).toEqual([]);
+});
+
 test('l’éditeur ajoute et remplit un accordéon', async ({ admin, ready, problems }) => {
   const res = await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Aide' } });
   const page = (await res.json()) as { _id: string };

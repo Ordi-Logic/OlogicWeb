@@ -96,6 +96,16 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-video-button{position:relative;display:flex;align-items:center;gap:.6em;padding:.8em 1.3em;border-radius:999px;background:#000c;font-weight:600}
 .ol-video-button::before{content:"";border-block:.45em solid transparent;border-inline-start:.75em solid currentColor}
 .ol-video-play:hover .ol-video-button{background:#000}
+.ol-carousel-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ol-carousel-track::-webkit-scrollbar{display:none}
+.ol-slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}.ol-slide a{display:block}
+.ol-carousel-controls{display:none;justify-content:center;align-items:center;gap:.75rem;margin-top:.75rem}
+.js .ol-carousel-controls,.ol-carousel-preview .ol-carousel-controls{display:flex}
+.ol-carousel-controls button{font:inherit;line-height:1;min-width:2.25rem;height:2.25rem;padding:0 .7em;background:transparent;color:inherit;border:1px solid currentColor;border-radius:var(--radius);cursor:pointer}
+.ol-carousel-controls .ol-carousel-dots{display:flex;flex-wrap:wrap;justify-content:center;min-width:0}
+.ol-carousel-controls .ol-carousel-dots button{display:grid;place-items:center;min-width:1.5rem;width:1.5rem;height:1.5rem;padding:0;border:0}
+.ol-carousel-dots button::before{content:"";width:.6rem;height:.6rem;border-radius:50%;border:1px solid currentColor}
+.ol-carousel-dots button[aria-current]::before{background:currentColor}
 @media (max-width:1023px){.ol-cards{grid-template-columns:repeat(min(var(--cols,3),2),minmax(0,1fr))}}
 @media (max-width:639px){
 .ol-cards:not(.ol-gallery){grid-template-columns:minmax(0,1fr)}

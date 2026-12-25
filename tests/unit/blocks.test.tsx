@@ -63,6 +63,19 @@ describe('nouveaux blocs', () => {
     expect(out.match(/<tr>/g)).toHaveLength(4);
     expect(html('table', {}, {}, [])).toContain('Aucune donnée');
   });
+  it('construit le carrousel, manuel ou automatique', () => {
+    const images = [{ src: '/a.jpg' }, { src: '' }, { src: '/b.jpg', caption: 'Deux' }];
+    const manual = html('carousel', { images });
+    expect(manual.match(/<figure/g)).toHaveLength(2);
+    expect(manual).not.toContain('data-autoplay');
+    expect(manual).not.toContain('ol-carousel-play');
+    const auto = html('carousel', { images, mode: 'auto', delay: 3 });
+    expect(auto).toContain('data-autoplay="3"');
+    expect(auto).toContain('ol-carousel-play');
+    expect(html('carousel', { images: [{ src: '/a.jpg' }], mode: 'auto' })).not.toMatch(/<button|data-autoplay/);
+    expect(html('carousel', { images }, {}, [{ src: '/c.jpg' }])).toContain('/c.jpg');
+    expect(html('carousel', { images }, {}, [])).toBe('');
+  });
   it('inscrit le titre de la bannière au sommaire', () => {
     const layout = zLayout.parse({ sections: [{ id: 's1', blocks: [{ id: 'h', type: 'hero', props: { text: 'Accueil' }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } }] }] });
     expect(collectHeadings(layout)).toEqual([{ blockId: 'h', anchor: 'accueil', level: 1, text: 'Accueil' }]);
