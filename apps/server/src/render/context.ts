@@ -28,6 +28,8 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     headings: [],
     data: {},
     path: '/',
+    url: '',
+    title: settings.siteName,
     pageNumber: 1,
     formSent: '',
     formError: '',

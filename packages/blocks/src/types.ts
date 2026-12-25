@@ -45,6 +45,9 @@ export interface RenderContext {
   /** Données liées, déjà associées aux propriétés et nettoyées, par identifiant de bloc. */
   data: Record<string, Record<string, string>[]>;
   path: string;
+  /** Adresse publique complète et titre de ce qui est affiché; l'adresse est vide dans l'éditeur. */
+  url: string;
+  title: string;
   pageNumber: number;
   formSent: string;
   formError: string;

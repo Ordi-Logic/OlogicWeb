@@ -106,6 +106,13 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-carousel-controls .ol-carousel-dots button{display:grid;place-items:center;min-width:1.5rem;width:1.5rem;height:1.5rem;padding:0;border:0}
 .ol-carousel-dots button::before{content:"";width:.6rem;height:.6rem;border-radius:50%;border:1px solid currentColor}
 .ol-carousel-dots button[aria-current]::before{background:currentColor}
+.ol-share,.ol-share ul{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}
+.ol-share ul{list-style:none;margin:0;padding:0}
+.ol-share-center,.ol-share-center ul{justify-content:center}.ol-share-right,.ol-share-right ul{justify-content:flex-end}
+.ol-share-heading{font-weight:600}
+.ol-share a,.ol-share button{display:inline-block;font:inherit;font-size:.9em;line-height:1.2;padding:.5em 1em;color:inherit;background:transparent;border:1px solid currentColor;border-radius:var(--radius);text-decoration:none;cursor:pointer}
+.ol-share a:hover,.ol-share button:hover{text-decoration:underline}
+.ol-share-copy{display:none;align-items:center;gap:.5em}.js .ol-share-copy,.ol-share-preview{display:flex}
 @media (max-width:1023px){.ol-cards{grid-template-columns:repeat(min(var(--cols,3),2),minmax(0,1fr))}}
 @media (max-width:639px){
 .ol-cards:not(.ol-gallery){grid-template-columns:minmax(0,1fr)}

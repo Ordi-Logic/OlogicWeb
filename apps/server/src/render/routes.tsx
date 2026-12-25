@@ -22,7 +22,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       theme,
       header: draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null),
       footer: draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null),
-      ctx: { ...ctx, path: req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+      ctx: { ...ctx, path: req.url.split('?')[0], url: base(req) + req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
 
@@ -30,8 +30,11 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const s = await shell(req, preview ? page : undefined);
     const content = page.kind !== 'page' ? null : preview ? page.draft : page.published!;
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const ctx = await withLayouts(s.ctx, data, content?.layout ?? { sections: [] }, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
     const isHome = page._id === s.settings.homePageId;
+    const address = base(req) + (isHome ? '/' : `/${page.slug}`);
+    // En aperçu, les liens de partage visent la page publique et non l'adresse de l'aperçu.
+    const shared = { ...s.ctx, url: page.kind === 'page' ? address : '', title: isHome ? s.settings.siteName : (content?.title ?? s.settings.siteName) };
+    const ctx = await withLayouts(shared, data, content?.layout ?? { sections: [] }, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
     const seo = content?.seo;
     return html(reply, renderDocument({
       ...s,
@@ -43,7 +46,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
         description: seo?.description || (isHome ? s.settings.description : ''),
         image: seo?.image,
         noindex: preview || seo?.noindex,
-        canonical: preview ? undefined : base(req) + (isHome ? '/' : `/${page.slug}`),
+        canonical: preview ? undefined : address,
       },
     }));
   }
@@ -79,7 +82,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     if (!post) return send404(req, reply);
     const s = await shell(req);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const ctx = await withLayouts(s.ctx, data, { sections: [] }, others);
+    const ctx = await withLayouts({ ...s.ctx, title: post.title }, data, { sections: [] }, others);
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', canonical: `${base(req)}/articles/${post.slug}` }, children: <PostView post={post} language={s.settings.language} /> }));
   });
 

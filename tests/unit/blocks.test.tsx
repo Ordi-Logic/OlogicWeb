@@ -4,7 +4,7 @@ import { collectHeadings, getBlock, type RenderContext } from '@ologic/blocks';
 import { zLayout } from '@ologic/shared';
 import { parseVideo } from '../../packages/blocks/src/video/parse';
 
-const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', pages: [], menus: [], forms: [], posts: [], headings: [], data: {}, path: '/', pageNumber: 1, formSent: '', formError: '' };
+const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', pages: [], menus: [], forms: [], posts: [], headings: [], data: {}, path: '/', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
 const html = (type: string, props: Record<string, unknown> = {}, extra: Partial<RenderContext> = {}, rows?: Record<string, string>[]) => {
   const def = getBlock(type)!;
   return renderToStaticMarkup(<>{def.render({ props: { ...def.defaults, ...props }, ctx: { ...ctx, ...extra }, blockId: 'b1', rows })}</>);
@@ -75,6 +75,15 @@ describe('nouveaux blocs', () => {
     expect(html('carousel', { images: [{ src: '/a.jpg' }], mode: 'auto' })).not.toMatch(/<button|data-autoplay/);
     expect(html('carousel', { images }, {}, [{ src: '/c.jpg' }])).toContain('/c.jpg');
     expect(html('carousel', { images }, {}, [])).toBe('');
+  });
+  it('encode l’adresse et le titre dans les liens de partage', () => {
+    const out = html('share', {}, { url: 'https://exemple.ca/a?b=1', title: 'Été & hiver' });
+    expect(out).toContain('sharer.php?u=https%3A%2F%2Fexemple.ca%2Fa%3Fb%3D1');
+    expect(out).toContain('text=%C3%89t%C3%A9%20%26%20hiver');
+    expect(out).toContain('data-copy="https://exemple.ca/a?b=1"');
+    expect(out).not.toContain('wa.me');
+    const none = { facebook: false, x: false, linkedin: false, email: false, copy: false };
+    expect(html('share', none)).toBe('');
   });
   it('inscrit le titre de la bannière au sommaire', () => {
     const layout = zLayout.parse({ sections: [{ id: 's1', blocks: [{ id: 'h', type: 'hero', props: { text: 'Accueil' }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } }] }] });

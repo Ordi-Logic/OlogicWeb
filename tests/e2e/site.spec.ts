@@ -138,6 +138,29 @@ test('carrousel manuel et automatique', async ({ admin, ready, problems, browser
   expect(problems).toEqual([]);
 });
 
+test('liens de partage et copie du lien', async ({ admin, ready, problems, browser }) => {
+  const api = async (method: 'post' | 'put', path: string, data: object) => {
+    const res = await admin.request[method](`${ready.url}/api/${path}`, { data });
+    expect(res.ok(), await res.text()).toBe(true);
+    return res.json();
+  };
+  const page = await api('post', 'pages', { title: 'Nouvelles' });
+  const block = { id: 'p', type: 'share', props: {}, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } };
+  const saved = await api('put', `pages/${page._id}`, { version: page.version, slug: page.slug, draft: { ...page.draft, layout: { sections: [{ id: 's1', blocks: [block] }] } } });
+  await api('post', `pages/${page._id}/publish`, { version: saved.version });
+
+  const ctx = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const visitor = await ctx.newPage();
+  const address = `${ready.url}/${page.slug}`;
+  await visitor.goto(`${address}?utm=1`);
+  await expect(visitor.getByRole('link', { name: 'Facebook' })).toHaveAttribute('href', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(address)}`);
+  await visitor.getByRole('button', { name: 'Copier le lien' }).click();
+  await expect(visitor.getByRole('status')).toHaveText('Lien copié');
+  expect(await visitor.evaluate(() => navigator.clipboard.readText())).toBe(address);
+  await ctx.close();
+  expect(problems).toEqual([]);
+});
+
 test('l’éditeur ajoute et remplit un accordéon', async ({ admin, ready, problems }) => {
   const res = await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Aide' } });
   const page = (await res.json()) as { _id: string };

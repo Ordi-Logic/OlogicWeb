@@ -1,4 +1,4 @@
-// Script du site public : menu mobile, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels et envoi des formulaires sans rechargement.
+// Script du site public : menu mobile, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement.
 document.documentElement.classList.add('js');
 
 document.addEventListener('click', (e) => {
@@ -21,6 +21,19 @@ document.addEventListener('click', (e) => {
   frame.allowFullscreen = true;
   link.replaceWith(frame);
   frame.focus();
+});
+
+document.addEventListener('click', async (e) => {
+  const button = e.target.closest?.('button[data-copy]');
+  if (!button) return;
+  const url = button.dataset.copy || location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    button.nextElementSibling.textContent = 'Lien copié';
+  } catch {
+    // Presse-papiers refusé ou site en HTTP : le visiteur copie l'adresse lui-même.
+    window.prompt('Copiez le lien :', url);
+  }
 });
 
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
