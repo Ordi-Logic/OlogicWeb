@@ -20,7 +20,7 @@ const MATRIX: [string, 'GET' | 'POST' | 'PUT' | 'DELETE', string][] = [
   ...['menus', 'forms', 'posts', 'entries', 'templates'].flatMap((r): [string, 'POST' | 'PUT' | 'DELETE', string][] => [['ecriture', 'POST', `/api/${r}`], ['ecriture', 'PUT', `/api/${r}/zz`], ['ecriture', 'DELETE', `/api/${r}/zz`]]),
   ['ecriture', 'POST', '/api/media'], ['ecriture', 'DELETE', '/api/media/zz'], ['ecriture', 'GET', '/api/forms/zz/submissions'], ['ecriture', 'GET', '/api/forms/zz/submissions.csv'], ['ecriture', 'DELETE', '/api/submissions/zz'], ['ecriture', 'GET', '/api/export?scope=forms&id=zz'],
   ...['themes', 'contentTypes', 'dataSources'].flatMap((r): [string, 'POST' | 'PUT' | 'DELETE', string][] => [['admin', 'POST', `/api/${r}`], ['admin', 'PUT', `/api/${r}/zz`], ['admin', 'DELETE', `/api/${r}/zz`]]),
-  ['admin', 'PUT', '/api/settings'], ['admin', 'GET', '/api/users'], ['admin', 'POST', '/api/users'], ['admin', 'PUT', '/api/users/zz'], ['admin', 'DELETE', '/api/users/zz'], ['admin', 'POST', '/api/data/test'],
+  ['admin', 'PUT', '/api/settings'], ['admin', 'GET', '/api/users'], ['admin', 'POST', '/api/users'], ['admin', 'PUT', '/api/users/zz'], ['admin', 'DELETE', '/api/users/zz/totp'], ['lecture', 'POST', '/api/auth/totp/setup'], ['admin', 'POST', '/api/mail/test'], ['admin', 'GET', '/api/full-backup'], ['lecture', 'POST', '/api/auth/totp/enable'], ['lecture', 'POST', '/api/auth/totp/disable'], ['admin', 'DELETE', '/api/users/zz'], ['admin', 'POST', '/api/data/test'],
   ['admin', 'GET', '/api/db'], ['admin', 'GET', '/api/db/pages'], ['admin', 'POST', '/api/db/pages'], ['admin', 'PUT', '/api/db/pages'], ['admin', 'DELETE', '/api/db/pages'],
   ['admin', 'GET', '/api/export?scope=site'], ['admin', 'GET', '/api/export?scope=dataSources&id=zz'], ['admin', 'GET', '/api/export?scope=pages'], ['admin', 'POST', '/api/import'], ['admin', 'POST', '/api/import/preview'], ['admin', 'GET', '/api/backups'], ['admin', 'GET', '/api/backups/zz'], ['admin', 'POST', '/api/backups/zz/restore'], ['admin', 'POST', '/api/backups'],
 ];
@@ -32,7 +32,7 @@ describe('matrice des droits', () => {
       const { status } = await clients[who](method, url, method === 'GET' || method === 'DELETE' ? undefined : {});
       if (who === 'anonyme') expect(status, who).toBe(401);
       else if (ORDER.indexOf(who) < ORDER.indexOf(needed)) expect(status, who).toBe(403);
-      else expect([200, 400, 404, 406, 415], `${who} ${status}`).toContain(status);
+      else expect([200, 400, 404, 406, 409, 415], `${who} ${status}`).toContain(status);
     }
   });
 });

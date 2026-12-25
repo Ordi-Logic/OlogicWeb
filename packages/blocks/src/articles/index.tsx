@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineBlock } from '../types';
-import { columnsStyle, formatDate, Placeholder } from '../util';
+import { columnsStyle, formatDate, Placeholder, imageProps, gridSizes } from '../util';
 
 export const articles = defineBlock({
   type: 'articles',
@@ -41,7 +41,7 @@ export const articles = defineBlock({
         <div className={props.display === 'cards' ? 'ol-cards' : 'ol-list'} style={columnsStyle(props.columns)}>
           {shown.map((p) => (
             <article key={p._id} className="ol-card">
-              {props.showImage && p.cover && <img src={p.cover} alt="" loading="lazy" />}
+              {props.showImage && p.cover && <img {...imageProps(ctx, p.cover, gridSizes(3))} alt="" loading="lazy" />}
               <div className="ol-card-body">
                 <h3><a href={`/articles/${p.slug}`}>{p.title}</a></h3>
                 {props.showDate && p.publishedAt && <time dateTime={p.publishedAt}>{formatDate(p.publishedAt, ctx.language)}</time>}

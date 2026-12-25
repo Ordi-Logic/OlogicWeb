@@ -6,7 +6,9 @@ import type { ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Sett
  * décrites ici, avec le sens qu'elles ont dans MongoDB : toute opération ajoutée doit exister dans les deux.
  */
 
-export interface UserDoc { _id: string; name: string; email: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null }
+export interface UserDoc { _id: string; name: string; email: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null }
+/** Double authentification : `lastStep` est le dernier intervalle utilisé, `recovery` les empreintes des codes de secours restants. */
+export interface TotpState { secret: string; lastStep: number; recovery: string[] }
 export interface SessionDoc { _id: string; userId: string; expiresAt: Date }
 export interface RevisionDoc { _id: string; pageId: string; content: Page['draft']; publishedAt: string; by: string }
 export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }
@@ -53,6 +55,8 @@ export interface Bucket {
 }
 
 export const BUCKETS = ['media', 'backups'] as const;
+/** Fichiers recalculables (variantes d'images) : ni migrés ni sauvegardés. */
+export const CACHE_BUCKET = 'variants';
 
 export interface Store {
   kind: 'mongo' | 'files';
@@ -77,9 +81,10 @@ export interface Store {
   sessions: Collection<SessionDoc>;
   media: Bucket;
   backups: Bucket;
+  variants: Bucket;
 }
 
-type Core = Pick<Store, 'kind' | 'location' | 'collection' | 'listCollections' | 'close' | 'media' | 'backups'>;
+type Core = Pick<Store, 'kind' | 'location' | 'collection' | 'listCollections' | 'close' | 'media' | 'backups' | 'variants'>;
 
 export function withCollections(core: Core): Store {
   return {

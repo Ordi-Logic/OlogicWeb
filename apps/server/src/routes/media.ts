@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { newId, type MediaItem } from '@ologic/shared';
+import { IMAGE_WIDTHS, newId, type MediaItem } from '@ologic/shared';
 import type { Store, StoredFile } from '../store';
 import { HttpError, notFound } from '../errors';
+import { imageSize, type Images } from '../images';
 
 export const MAX_MEDIA = 15 * 1024 * 1024;
 
@@ -20,8 +21,9 @@ export async function saveMedia(store: Store, id: string, filename: string, cont
   const kind = sniffImage(content);
   if (!kind) throw new HttpError(400, `« ${filename} » n'est pas une image acceptée (JPEG, PNG, GIF, WebP ou AVIF)`);
   const name = `${filename.replace(/\.[^.]*$/, '').normalize('NFC').replace(/[^\p{L}\p{N} _-]+/gu, '-').slice(0, 120) || 'image'}.${kind.ext}`;
+  const size = await imageSize(content);
   await new Promise<void>((resolve, reject) => {
-    const up = store.media.openUploadStreamWithId(id, name, { metadata: { contentType: kind.type } });
+    const up = store.media.openUploadStreamWithId(id, name, { metadata: { contentType: kind.type, ...(size ? { width: size[0], height: size[1] } : {}) } });
     up.on('finish', () => resolve()).on('error', reject);
     up.end(content);
   });
@@ -38,7 +40,7 @@ export const mediaItem = (f: StoredFile): MediaItem => {
   return { _id: id, filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), size: f.length, uploadedAt: f.uploadDate.toISOString(), url: `/media/${id}/${encodeURIComponent(f.filename).replace(/[()']/g, '-')}` };
 };
 
-export function registerMedia(app: FastifyInstance, store: Store) {
+export function registerMedia(app: FastifyInstance, store: Store, images: Images) {
   app.get('/api/media', { config: { access: 'lecture' } }, async () => (await store.media.find().sort({ uploadDate: -1 }).toArray()).map(mediaItem));
 
   app.post('/api/media', { config: { access: 'ecriture' } }, async (req) => {
@@ -56,18 +58,26 @@ export function registerMedia(app: FastifyInstance, store: Store) {
   app.delete<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'ecriture' } }, async (req) => {
     if (!(await store.media.find({ _id: req.params.id }).hasNext())) throw notFound('Image');
     await store.media.delete(req.params.id);
+    await images.remove(req.params.id);
     return { ok: true };
   });
 
-  app.get<{ Params: { id: string } }>('/media/:id/*', async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { w?: string } }>('/media/:id/*', async (req, reply) => {
+    const { w } = req.query;
+    const width = IMAGE_WIDTHS.find((n) => String(n) === w);
+    // Seules quelques largeurs sont permises : un visiteur ne doit pas pouvoir faire calculer des images à volonté.
+    if (w !== undefined && !width) throw new HttpError(400, `Largeurs possibles : ${IMAGE_WIDTHS.join(', ')}`);
     const [file] = await store.media.find({ _id: req.params.id }).toArray();
     if (!file) throw notFound('Image');
-    if (req.headers['if-none-match'] === `"${req.params.id}"`) return reply.code(304).send();
+    const etag = `"${req.params.id}${width ? `-${width}` : ''}"`;
+    if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+    const variant = width ? await images.variant(file, width) : null;
+    const [sent] = variant ? await store.variants.find({ _id: variant }).toArray() : [file];
     return reply
-      .type(String(file.metadata?.contentType ?? 'application/octet-stream'))
-      .header('content-length', file.length)
+      .type(String(sent.metadata?.contentType ?? 'application/octet-stream'))
+      .header('content-length', sent.length)
       .header('cache-control', 'public, max-age=31536000, immutable')
-      .header('etag', `"${req.params.id}"`)
-      .send(store.media.openDownloadStream(req.params.id));
+      .header('etag', etag)
+      .send(variant ? store.variants.openDownloadStream(variant) : store.media.openDownloadStream(req.params.id));
   });
 }

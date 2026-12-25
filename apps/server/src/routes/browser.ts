@@ -16,6 +16,8 @@ const READ_ONLY: Record<string, string> = {
   'media.chunks': 'Utilisez la page Médias',
   'backups.files': 'Utilisez la page Import et export',
   'backups.chunks': 'Utilisez la page Import et export',
+  'variants.files': 'Ces images réduites sont gérées par le CMS',
+  'variants.chunks': 'Ces images réduites sont gérées par le CMS',
 };
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,100}$/;
 const PAGE_SIZE = 25;
@@ -27,7 +29,7 @@ export function assertSafeFilter(value: unknown): void {
   if (value === null || typeof value !== 'object') return;
   for (const [k, v] of Object.entries(value)) {
     if (['$where', '$function', '$accumulator', '$expr', '$jsonSchema'].includes(k)) throw new HttpError(400, `Opérateur non permis : ${k}`);
-    if (/passwordHash|^headers(\.|$)/.test(k)) throw new HttpError(400, `Champ non consultable : ${k}`);
+    if (/passwordHash|^totp(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, `Champ non consultable : ${k}`);
     assertSafeFilter(v);
   }
 }
@@ -42,7 +44,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
     return store.collection(name);
   };
   const mask = (name: string, doc: Doc): Doc => {
-    if (name === 'users') return { ...doc, passwordHash: '(masqué)' };
+    if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}) };
     if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;
     return doc;
   };

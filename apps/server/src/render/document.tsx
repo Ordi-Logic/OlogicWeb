@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { formatDate, LayoutView, pageCss, type RenderContext } from '@ologic/blocks';
+import { formatDate, imageProps, LayoutView, pageCss, type RenderContext } from '@ologic/blocks';
 import type { Content, Post, Settings, Theme } from '@ologic/shared';
 
 interface DocumentArgs {
@@ -50,14 +50,14 @@ export function renderDocument({ settings, theme, ctx, header, footer, content, 
   );
 }
 
-export function PostView({ post, language }: { post: Post; language: string }) {
+export function PostView({ post, ctx }: { post: Post; ctx: RenderContext }) {
   return (
     <article className="ol-post">
       <header>
         <h1>{post.title}</h1>
-        <p>{[formatDate(post.publishedAt, language), post.author, post.category].filter(Boolean).join(' · ')}</p>
+        <p>{[formatDate(post.publishedAt, ctx.language), post.author, post.category].filter(Boolean).join(' · ')}</p>
       </header>
-      {post.cover && <img className="ol-cover" src={post.cover} alt="" />}
+      {post.cover && <img className="ol-cover" {...imageProps(ctx, post.cover, '(max-width: 46rem) 100vw, 46rem')} alt="" />}
       <div className="ol-text" dangerouslySetInnerHTML={{ __html: post.html }} />
     </article>
   );

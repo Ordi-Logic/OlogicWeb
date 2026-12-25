@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, FileUp, Pencil, Plus, ShieldOff, Trash2 } from 'lucide-react';
+import { toDataURL } from 'qrcode';
 import { useEffect, useState } from 'react';
-import { ROLE_LABELS, ROLES, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus } from '@ologic/shared';
+import { ROLE_LABELS, ROLES, type FullBackupStatus, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus } from '@ologic/shared';
 import { api, useAction, useApi, useCan, useMe, type PageSummary } from '../api';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
@@ -29,6 +30,7 @@ export function Users() {
   const me = useMe();
   const [form, setForm] = useState<PublicUser | 'new' | null>(null);
   const remove = useAction((id: string) => api.del(`/api/users/${id}`), 'users');
+  const reset2fa = useAction((id: string) => api.del(`/api/users/${id}/totp`), 'users');
   return (
     <>
       <PageHead title="Utilisateurs"><Button variant="primary" icon={<Plus size={16} />} onClick={() => setForm('new')}>Nouvel utilisateur</Button></PageHead>
@@ -36,7 +38,7 @@ export function Users() {
         {() => (
           <table>
             <thead><tr><th>Nom</th><th>Courriel</th><th>Niveau</th><th>Dernière connexion</th><th><span className="sr">Actions</span></th></tr></thead>
-            <tbody>{users.data!.map((u) => <tr key={u._id}><td>{u.name}{u._id === me.data?._id && <span className="tag">Vous</span>}</td><td>{u.email}</td><td>{ROLE_LABELS[u.role]}</td><td>{fmtDate(u.lastLoginAt)}</td><td className="row-actions"><Button variant="ghost" icon={<Pencil size={15} />} aria-label={`Modifier ${u.name}`} onClick={() => setForm(u)} />{u._id !== me.data?._id && <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={`Supprimer ${u.name}`} onClick={async () => { if (await confirmAction({ title: `Supprimer ${u.name}?`, text: 'Ce compte ne pourra plus se connecter. Le contenu créé est conservé.', action: 'Supprimer', danger: true })) remove.mutate(u._id, { onError: showError }); }} />}</td></tr>)}</tbody>
+            <tbody>{users.data!.map((u) => <tr key={u._id}><td>{u.name}{u._id === me.data?._id && <span className="tag">Vous</span>}{u.totp && <span className="tag tag-ok">2FA</span>}</td><td>{u.email}</td><td>{ROLE_LABELS[u.role]}</td><td>{fmtDate(u.lastLoginAt)}</td><td className="row-actions"><Button variant="ghost" icon={<Pencil size={15} />} aria-label={`Modifier ${u.name}`} onClick={() => setForm(u)} />{u.totp && u._id !== me.data?._id && <Button variant="ghost" icon={<ShieldOff size={15} />} title="Retirer la double authentification" aria-label={`Retirer la double authentification de ${u.name}`} onClick={async () => { if (await confirmAction({ title: `Retirer la double authentification de ${u.name}?`, text: 'Le mot de passe suffira pour se connecter. À faire seulement si le téléphone et les codes de secours sont perdus.', action: 'Retirer', danger: true })) reset2fa.mutate(u._id, { onError: showError }); }} />}{u._id !== me.data?._id && <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={`Supprimer ${u.name}`} onClick={async () => { if (await confirmAction({ title: `Supprimer ${u.name}?`, text: 'Ce compte ne pourra plus se connecter. Le contenu créé est conservé.', action: 'Supprimer', danger: true })) remove.mutate(u._id, { onError: showError }); }} />}</td></tr>)}</tbody>
           </table>
         )}
       </Loader>
@@ -46,6 +48,49 @@ export function Users() {
 }
 
 /* ---------- Mon compte ---------- */
+function TwoFactor({ active }: { active: boolean }) {
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [pending, setPending] = useState<{ secret: string; qr: string } | null>(null);
+  const [recovery, setRecovery] = useState<string[] | null>(null);
+  const setup = useAction(async () => {
+    const { secret, uri } = await api.post<{ secret: string; uri: string }>('/api/auth/totp/setup', { password });
+    return { secret, qr: await toDataURL(uri, { margin: 2, width: 200 }) };
+  });
+  const enable = useAction(() => api.post<{ recoveryCodes: string[] }>('/api/auth/totp/enable', { password, secret: pending!.secret, code }), 'me', 'users');
+  const disable = useAction(() => api.post('/api/auth/totp/disable', { password }), 'me', 'users');
+  const reset = () => { setPassword(''); setCode(''); setPending(null); };
+  const submit = () => {
+    if (active) disable.mutate(undefined, { onSuccess: () => { toast('Double authentification désactivée'); reset(); setRecovery(null); }, onError: showError });
+    else if (pending) enable.mutate(undefined, { onSuccess: (r) => { setRecovery(r.recoveryCodes); reset(); }, onError: showError });
+    else setup.mutate(undefined, { onSuccess: setPending, onError: showError });
+  };
+  return (
+    <form className="card narrow" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <h2>Double authentification</h2>
+      <p>{active ? 'Active. La connexion demande un code de votre application en plus du mot de passe.' : 'Ajoute à la connexion un code à 6 chiffres donné par une application d’authentification.'}</p>
+      {recovery && (
+        <div role="status">
+          <p><strong>Notez ces codes de secours maintenant : ils ne seront plus affichés.</strong> Chacun remplace une fois le code de l’application.</p>
+          <ul className="recovery-codes">{recovery.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
+        </div>
+      )}
+      {pending && (
+        <>
+          <p>Lisez ce code avec votre application, ou saisissez la clé <code className="secret">{pending.secret}</code>, puis entrez le code affiché.</p>
+          <img src={pending.qr} width={200} height={200} alt="Code QR de la double authentification" />
+          <TextField label="Code de vérification" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={setCode} />
+        </>
+      )}
+      {!pending && <TextField label="Votre mot de passe" type="password" autoComplete="current-password" required value={password} onChange={setPassword} />}
+      <div className="row">
+        <Button type="submit" variant={active ? 'danger' : 'primary'} busy={setup.isPending || enable.isPending || disable.isPending}>{active ? 'Désactiver' : pending ? 'Confirmer' : 'Activer'}</Button>
+        {pending && <Button onClick={reset}>Annuler</Button>}
+      </div>
+    </form>
+  );
+}
+
 export function Account() {
   const me = useMe();
   const [d, setD] = useState({ current: '', password: '', again: '' });
@@ -61,6 +106,7 @@ export function Account() {
         <TextField label="Répéter le nouveau mot de passe" type="password" autoComplete="new-password" required help={mismatch ? 'Les deux mots de passe diffèrent.' : undefined} value={d.again} onChange={(again) => setD({ ...d, again })} />
         <Button type="submit" variant="primary" busy={save.isPending} disabled={!d.password || d.password !== d.again}>Changer le mot de passe</Button>
       </form>
+      {me.data && <TwoFactor active={me.data.totp} />}
     </>
   );
 }
@@ -128,6 +174,28 @@ export function SettingsPage() {
 const NAMES: Record<string, string> = { site: 'Site complet', themes: 'Thèmes', menus: 'Menus', forms: 'Formulaires', contentTypes: 'Collections', entries: 'Entrées', dataSources: "Sources d'API", templates: 'Modèles', posts: 'Articles', pages: 'Pages' };
 interface Backup { _id: string; createdAt: string; size: number; reason: string }
 
+function FullBackup() {
+  const status = useApi<FullBackupStatus>('full-backup');
+  return (
+    <section className="card">
+      <h2>Copie complète du serveur</h2>
+      <p>Tout le site, images, comptes et réponses aux formulaires compris, dans un dossier du serveur.</p>
+      <Loader query={status}>
+        {() => {
+          const s = status.data!;
+          if (!s.enabled) return <Empty>Désactivée. Indiquez BACKUP_DIR dans .env pour l’activer.</Empty>;
+          return (
+            <>
+              <p>{s.lastAt ? `Dernière copie : ${fmtDate(s.lastAt)}. ${s.count} conservée(s).` : 'Aucune copie pour le moment.'} {s.everyHours ? `Une copie est faite toutes les ${s.everyHours} h.` : 'Copie manuelle seulement (npm run backup).'}</p>
+              {s.error && <p className="error" role="alert">La dernière tentative a échoué : {s.error}</p>}
+            </>
+          );
+        }}
+      </Loader>
+    </section>
+  );
+}
+
 export function Transfer() {
   const client = useQueryClient();
   const backups = useApi<Backup[]>('backups');
@@ -185,6 +253,7 @@ export function Transfer() {
           {() => backups.data!.length ? <ul className="list">{backups.data!.map((b) => <li key={b._id}><span>{fmtDate(b.createdAt)} <small>{b.reason}, {fmtSize(b.size)}</small></span><div className="row"><Button variant="ghost" icon={<Download size={15} />} aria-label={`Télécharger la sauvegarde du ${fmtDate(b.createdAt)}`} onClick={() => download(`/api/backups/${b._id}`)} /><Button disabled={busy} onClick={async () => { if (await confirmAction({ title: 'Restaurer cette sauvegarde?', text: `Le contenu du site reviendra à son état du ${fmtDate(b.createdAt)}. L'état actuel est sauvegardé avant.`, action: 'Restaurer', danger: true })) await run(() => api.post(`/api/backups/${b._id}/restore`), 'Sauvegarde restaurée'); }}>Restaurer</Button></div></li>)}</ul> : <Empty>Aucune sauvegarde.</Empty>}
         </Loader>
       </section>
+      <FullBackup />
       {file && (
         <Modal wide title={`Importer « ${file.name} »`} onClose={() => setFile(null)} footer={<><Button onClick={() => setFile(null)}>Annuler</Button><Button variant={mode === 'replace' ? 'danger' : 'primary'} busy={busy} onClick={apply}>Importer</Button></>}>
           <p>{NAMES[file.preview.scope]}, exporté le {fmtDate(file.preview.exportedAt)}.{file.preview.media > 0 && ` ${file.preview.media} image(s).`}</p>

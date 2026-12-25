@@ -8,11 +8,14 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { ZodError } from 'zod';
 import { registerAuth } from './auth/plugin';
+import { createBackups, registerBackups, type Backups } from './backup';
 import { registerAuthRoutes } from './auth/routes';
 import { createDataService } from './data/bindings';
 import type { Store } from './store';
 import type { Env } from './env';
 import { HttpError } from './errors';
+import { createImages } from './images';
+import { createMailer, registerMail, type SendMail } from './mail';
 import { registerPublic } from './render/routes';
 import { registerBrowser } from './routes/browser';
 import { registerMedia } from './routes/media';
@@ -23,9 +26,9 @@ import { githubRelease, registerUpdate, type FetchRelease } from './update';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
-export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease }
+export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups }
 
-export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease }: AppOptions) {
+export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env) }: AppOptions) {
   const app = Fastify({ logger, trustProxy: env.trustProxy, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
@@ -57,10 +60,13 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   await registerAuthRoutes(app, store, announceSetup);
   registerPages(app, store, data);
   registerResources(app, store, data);
-  registerMedia(app, store);
+  const images = createImages(store);
+  registerMedia(app, store, images);
   registerBrowser(app, store);
   registerTransfer(app, store);
   registerUpdate(app, fetchRelease);
+  registerMail(app, sendMail);
+  registerBackups(app, backups);
   app.all('/api/*', { config: { access: 'public' } }, async () => {
     throw new HttpError(404, "Cette adresse d'API n'existe pas");
   });
@@ -72,6 +78,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env);
+  registerPublic(app, store, data, env, sendMail, images);
   return app;
 }

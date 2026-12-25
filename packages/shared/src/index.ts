@@ -5,6 +5,12 @@ export * from './grid';
 export * from './css';
 export * from './transfer';
 
+/** Largeurs des variantes d'images que le serveur sait produire. */
+export const IMAGE_WIDTHS = [480, 960, 1600] as const;
+
+/** État des sauvegardes complètes du serveur. */
+export interface FullBackupStatus { enabled: boolean; everyHours: number; count: number; lastAt: string | null; error: string | null }
+
 /** Réponse de la vérification de mise à jour; `latest` est nul si aucune Release n'est publiée. */
 export interface UpdateStatus {
   current: string;

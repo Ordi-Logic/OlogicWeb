@@ -1,3 +1,4 @@
+import { imageProps } from '../util';
 import { z } from 'zod';
 import { zHref, zImage } from '@ologic/shared';
 import { defineBlock } from '../types';
@@ -49,7 +50,7 @@ export const hero = defineBlock({
     const anchor = ctx.headings.find((h) => h.blockId === blockId)?.anchor;
     return (
       <div className={`ol-hero ol-hero-${props.align}${props.image ? ' ol-hero-image' : ''}${props.fullWidth ? ' ol-hero-full' : ''}`} style={{ minHeight: props.height }}>
-        {props.image && <img src={props.image} alt="" />}
+        {props.image && <img {...imageProps(ctx, props.image, '100vw')} alt="" />}
         {props.image && <div className="ol-hero-veil" style={{ opacity: props.overlay / 100 }} />}
         <Tag id={anchor}>{props.text}</Tag>
         {props.subtitle && <p className="ol-hero-lead">{props.subtitle}</p>}

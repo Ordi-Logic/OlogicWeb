@@ -108,6 +108,8 @@ export const zForm = z.object({
     .refine((f) => new Set(f.map((x) => x.name)).size === f.length, 'Deux champs ont le même nom technique'),
   submitLabel: z.string().trim().min(1).max(80).default('Envoyer'),
   successMessage: z.string().max(500).default('Merci, votre message a bien été envoyé.'),
+  /** Destinataire de l'avis envoyé à chaque réponse; vide : aucun avis. */
+  notifyEmail: z.union([z.literal(''), z.string().trim().pipe(z.email('Adresse courriel invalide'))]).optional(),
   ...zStamps,
 });
 export type Form = z.infer<typeof zForm>;
@@ -283,6 +285,8 @@ export interface PublicUser {
   role: Role;
   createdAt: string;
   lastLoginAt: string | null;
+  /** Double authentification active. Le secret ne quitte jamais le serveur. */
+  totp: boolean;
 }
 export interface MediaItem {
   _id: string;

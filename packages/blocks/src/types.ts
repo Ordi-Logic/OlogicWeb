@@ -51,6 +51,8 @@ export interface RenderContext {
   pageNumber: number;
   formSent: string;
   formError: string;
+  /** Dimensions des images de la médiathèque, par identifiant. Absentes dans l'éditeur. */
+  images?: Record<string, [width: number, height: number]>;
 }
 
 export interface RenderArgs<P> { props: P; ctx: RenderContext; blockId: string; rows: Record<string, string>[] | undefined }

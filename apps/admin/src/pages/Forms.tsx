@@ -64,6 +64,9 @@ function Builder({ form }: { form: Form }) {
   const [d, setD] = useState(form);
   const canEdit = useCan('ecriture');
   const save = useAction((f: Form) => api.put<Form>(`/api/forms/${f._id}`, f), 'forms', 'editor');
+  const mail = useApi<{ configured: boolean }>('mail');
+  const admin = useCan('admin');
+  const test = useAction(() => api.post<{ to: string }>('/api/mail/test'));
   const fields = (list: FormField[]) => setD({ ...d, fields: list });
   const add = (type: FormField['type']) => fields([...d.fields, { id: newId(), name: '', type, label: TYPES[type], required: false, placeholder: '', help: '', options: HAS_OPTIONS.includes(type) ? ['Option 1', 'Option 2'] : [], half: false }]);
   const submit = () => {
@@ -90,6 +93,8 @@ function Builder({ form }: { form: Form }) {
           <TextField label="Nom du formulaire" value={d.name} onChange={(name) => setD({ ...d, name })} />
           <TextField label="Texte du bouton d'envoi" value={d.submitLabel} onChange={(submitLabel) => setD({ ...d, submitLabel })} />
           <TextArea label="Message après l'envoi" value={d.successMessage} onChange={(successMessage) => setD({ ...d, successMessage })} />
+          <TextField label="Avertir par courriel" type="email" value={d.notifyEmail ?? ''} help={mail.data?.configured === false ? "L'envoi de courriels n'est pas configuré sur le serveur (SMTP_URL et MAIL_FROM)." : 'Adresse qui reçoit chaque réponse. Laissez vide pour ne rien envoyer.'} onChange={(notifyEmail) => setD({ ...d, notifyEmail })} />
+          {admin && mail.data?.configured && <Button busy={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: (r) => toast(`Courriel d’essai envoyé à ${r.to}`), onError: showError })}>Envoyer un essai à mon adresse</Button>}
         </div>
       </fieldset>
     </>

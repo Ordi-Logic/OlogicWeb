@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineBlock } from '../types';
-import { columnsStyle, Placeholder } from '../util';
+import { columnsStyle, Placeholder, imageProps, gridSizes } from '../util';
 
 export const datalist = defineBlock({
   type: 'datalist',
@@ -56,7 +56,7 @@ export const datalist = defineBlock({
       <div className={props.display === 'cards' ? 'ol-cards' : 'ol-list'} style={columnsStyle(props.columns)}>
         {rows.map((r, i) => (
           <article key={i} className="ol-card">
-            {r.image && <img src={r.image} alt="" loading="lazy" />}
+            {r.image && <img {...imageProps(ctx, r.image, gridSizes(3))} alt="" loading="lazy" />}
             <div className="ol-card-body">
               {(r.title || r.link) && <h3>{name(r)}</h3>}
               {r.meta && <p className="ol-meta">{r.meta}</p>}

@@ -57,6 +57,8 @@ Si la destination contient déjà des données, la commande s'arrête ; `--force
 | `npm run build` | Compile l'administration et le serveur |
 | `npm start` | Démarre la version compilée |
 | `npm run migrate` | Copie le site de MongoDB vers les fichiers, ou l'inverse |
+| `npm run reset-password` | Redonne accès à un compte |
+| `npm run backup`, `npm run restore` | Copie complète du site, et retour à une copie |
 | `npm test` | Tests unitaires et d'API |
 | `npm run test:e2e` | Compile, puis teste dans Chromium (`npx playwright install chromium` la première fois) |
 | `npm run typecheck`, `npm run lint` | Vérifications du code |
@@ -72,6 +74,8 @@ apps/server       API, rendu du site, authentification, stockage, import et expo
 apps/admin        administration et éditeur (React)
 templates/        grilles, modèles de page et thèmes fournis (JSON)
 ```
+
+Les images de la médiathèque sont proposées au site en variantes WebP de 480, 960 et 1600 px, créées à la première demande (`?w=`) et choisies par le navigateur selon l'écran. Les GIF, les animations et les images externes ne changent pas ; les originaux restent accessibles tels quels, avec leurs métadonnées (dont la position GPS d'une photo, le cas échéant). Les variantes ne sont ni sauvegardées ni migrées : elles sont recréées au besoin.
 
 Le même composant React affiche un bloc dans l'éditeur et sur le site. Les visiteurs reçoivent du HTML et du CSS, sans React.
 
@@ -111,9 +115,37 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 
 Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse de démarrer si une route l'oublie.
 
+## Comptes et connexion
+
+Chaque utilisateur peut activer la double authentification dans « Mon compte » : une application d'authentification (TOTP) donne alors un code à chaque connexion, et huit codes de secours à usage unique sont affichés à l'activation. Un administrateur peut la retirer à un autre utilisateur dans « Utilisateurs ».
+
+Mot de passe ou téléphone perdu sans autre administrateur : sur le serveur, lancez
+
+```bash
+npm run reset-password -- --email adresse@exemple.com            # nouveau mot de passe
+npm run reset-password -- --email adresse@exemple.com --disable-2fa
+```
+
+La commande affiche le nouveau mot de passe et ferme les sessions du compte. En mode fichiers, arrêtez d'abord le CMS. Le secret de la double authentification est enregistré en clair dans le stockage.
+
 ## Sauvegardes et données sensibles
 
-- L'export JSON et les sauvegardes internes ne contiennent ni les comptes ni les réponses aux formulaires. Les sauvegardes internes ne contiennent pas non plus les images. Pour une copie complète, utilisez `mongodump` sur la base, ou copiez le dossier de données.
+### Copie complète automatique
+
+Indiquez `BACKUP_DIR` dans `.env` : le CMS y copie alors tout le site, images, comptes et réponses aux formulaires compris, toutes les `BACKUP_EVERY_HOURS` heures (24), et garde les `BACKUP_KEEP` copies les plus récentes (7). Chaque copie est un dossier de données, dans les deux modes de stockage. La date de la dernière est affichée dans « Import et export ».
+
+```bash
+npm run backup                                  # une copie maintenant
+npm run restore -- <dossier de la copie> --force  # remplace tout le contenu actuel
+```
+
+Arrêtez le CMS avant de restaurer ; en mode fichiers, aussi avant `npm run backup`. Sans `--force`, la restauration n'écrit que dans un stockage vide.
+
+Limites : ce n'est pas un instantané (un contenu modifié pendant la copie peut y être légèrement décalé) ; la copie n'est pas chiffrée et contient les secrets ; placez-la sur un autre disque.
+
+### Exports et sauvegardes internes
+
+- L'export JSON et les sauvegardes internes ne contiennent ni les comptes ni les réponses aux formulaires. Les sauvegardes internes ne contiennent pas non plus les images. Pour une copie complète, utilisez la copie automatique ci-dessus.
 - Les jetons d'API sont enregistrés en clair dans le stockage. L'administration ne les réaffiche pas et les exports les omettent, mais protégez l'accès à la base ou au dossier.
 - Les sources d'API ne peuvent pas appeler le réseau local, sauf les serveurs nommés dans `API_ALLOW_PRIVATE_HOSTS`.
-- Aucun courriel n'est envoyé quand un formulaire est rempli : les réponses se consultent dans l'administration.
+- Les réponses aux formulaires se consultent dans l'administration. Pour être averti par courriel, indiquez `SMTP_URL` et `MAIL_FROM` dans `.env`, puis une adresse dans chaque formulaire. La réponse reste enregistrée si l'envoi échoue (l'échec est noté dans le journal). L'adresse figure dans les exports de formulaires.

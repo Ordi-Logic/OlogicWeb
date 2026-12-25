@@ -2,4 +2,4 @@ export * from './types';
 export * from './registry';
 export * from './LayoutView';
 export * from './baseCss';
-export { formatDate, pageHref } from './util';
+export { formatDate, imageProps, pageHref } from './util';

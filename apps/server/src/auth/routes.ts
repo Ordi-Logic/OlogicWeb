@@ -5,8 +5,10 @@ import { newId, zEmail, zPassword, zRole } from '@ologic/shared';
 import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
 import { seedSite } from '../seed';
+import { getSettings } from '../render/context';
 import { closeSession, openSession, publicUser } from './plugin';
 import { hashPassword, verifyPassword } from './passwords';
+import { currentStep, hashRecovery, newRecoveryCodes, newSecret, otpauthUri, verifyTotp } from './totp';
 
 const zUserName = z.string().trim().min(1, 'Nom requis').max(200);
 const limit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
@@ -44,12 +46,30 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
     });
   });
 
+  /** Accepte le code de l'application ou un code de secours, et le rend inutilisable ensuite. */
+  const consumeCode = (userId: string, code: string) =>
+    lock(async () => {
+      const totp = (await store.users.findOne({ _id: userId }))?.totp;
+      if (!totp) return false;
+      const step = verifyTotp(totp.secret, code.replace(/\s/g, ''), totp.lastStep);
+      const hash = hashRecovery(code);
+      if (step === null && !totp.recovery.includes(hash)) return false;
+      const next = step === null ? { ...totp, recovery: totp.recovery.filter((h) => h !== hash) } : { ...totp, lastStep: step };
+      // Le filtre refuse l'écriture si une autre instance a consommé un code entre-temps.
+      return Boolean(await store.users.findOneAndUpdate({ _id: userId, 'totp.lastStep': totp.lastStep, 'totp.recovery': totp.recovery }, { $set: { totp: next } }, { returnDocument: 'after' }));
+    });
+
   app.post('/api/auth/login', { config: { access: 'public', ...limit } }, async (req, reply) => {
-    const { email, password } = z.object({ email: z.string().trim().toLowerCase().max(200), password: z.string().max(200) }).parse(req.body);
+    const { email, password, code } = z.object({ email: z.string().trim().toLowerCase().max(200), password: z.string().max(200), code: z.string().max(40).default('') }).parse(req.body);
     const user = await store.users.findOne({ email });
     // Le calcul a lieu même pour un compte inexistant, pour ne pas révéler les adresses connues.
     const ok = await verifyPassword(password, user?.passwordHash ?? dummyHash);
     if (!user || !ok) throw new HttpError(401, 'Courriel ou mot de passe incorrect');
+    // Le second facteur n'est demandé qu'après un mot de passe juste.
+    if (user.totp) {
+      if (!code.trim()) throw new HttpError(401, 'Entrez le code de vérification', { totp: true });
+      if (!(await consumeCode(user._id, code))) throw new HttpError(401, 'Code de vérification incorrect ou déjà utilisé', { totp: true });
+    }
     await store.users.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date().toISOString() } });
     await openSession(store, reply, user._id);
     return publicUser(user);
@@ -68,6 +88,43 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
     if (!(await verifyPassword(current, user.passwordHash))) throw new HttpError(400, 'Le mot de passe actuel est incorrect');
     await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password) } });
     await store.sessions.deleteMany({ userId: user._id, _id: { $ne: req.sessionId! } });
+    return { ok: true };
+  });
+
+  /* ---------- Double authentification ---------- */
+  const zCurrent = z.object({ password: z.string().max(200) });
+  const assertPassword = async (user: UserDoc, password: string) => {
+    if (!(await verifyPassword(password, user.passwordHash))) throw new HttpError(400, 'Le mot de passe actuel est incorrect');
+  };
+  const own = { config: { access: 'lecture' as const, ...limit } };
+
+  /** Propose un secret. Rien n'est enregistré tant qu'un premier code ne l'a pas confirmé. */
+  app.post('/api/auth/totp/setup', own, async (req) => {
+    const { password } = zCurrent.parse(req.body);
+    await assertPassword(req.user!, password);
+    if (req.user!.totp) throw new HttpError(409, 'La double authentification est déjà active');
+    const secret = newSecret();
+    const { siteName } = await getSettings(store);
+    return { secret, uri: otpauthUri(secret, req.user!.email, siteName) };
+  });
+
+  app.post('/api/auth/totp/enable', own, async (req) => {
+    const { password, secret, code } = zCurrent.extend({ secret: z.string().regex(/^[A-Z2-7]{32}$/, 'Secret invalide'), code: z.string().max(20) }).parse(req.body);
+    const user = req.user!;
+    await assertPassword(user, password);
+    if (user.totp) throw new HttpError(409, 'La double authentification est déjà active');
+    const step = verifyTotp(secret, code.replace(/\s/g, ''), currentStep() - 2);
+    if (step === null) throw new HttpError(400, "Code incorrect. Vérifiez l'heure du téléphone et du serveur.");
+    const recoveryCodes = newRecoveryCodes();
+    await store.users.updateOne({ _id: user._id }, { $set: { totp: { secret, lastStep: step, recovery: recoveryCodes.map(hashRecovery) } } });
+    await store.sessions.deleteMany({ userId: user._id, _id: { $ne: req.sessionId! } });
+    return { recoveryCodes };
+  });
+
+  app.post('/api/auth/totp/disable', own, async (req) => {
+    const { password } = zCurrent.parse(req.body);
+    await assertPassword(req.user!, password);
+    await store.users.updateOne({ _id: req.user!._id }, { $set: { totp: null } });
     return { ok: true };
   });
 
@@ -97,6 +154,15 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       if (body.password) await store.sessions.deleteMany({ userId: id, _id: { $ne: req.sessionId! } });
       return publicUser(next);
     });
+  });
+
+  /** Pour un utilisateur qui a perdu son téléphone et ses codes de secours. */
+  app.delete<{ Params: { id: string } }>('/api/users/:id/totp', admin, async (req) => {
+    const { id } = req.params;
+    if (id === req.user!._id) throw new HttpError(409, 'Désactivez la vôtre dans « Mon compte »');
+    if (!(await store.users.findOne({ _id: id }))) throw notFound('Utilisateur');
+    await store.users.updateOne({ _id: id }, { $set: { totp: null } });
+    return { ok: true };
   });
 
   app.delete<{ Params: { id: string } }>('/api/users/:id', admin, async (req) =>

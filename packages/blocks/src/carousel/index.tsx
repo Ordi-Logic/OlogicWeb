@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { zImageItem } from '../image';
-import { Placeholder } from '../util';
+import { Placeholder, imageProps } from '../util';
 
 const empty = { src: '', alt: '', caption: '', href: '' };
 
@@ -48,7 +48,7 @@ export const carousel = defineBlock({
       >
         <div className="ol-carousel-track" tabIndex={several ? 0 : undefined}>
           {items.map((i, n) => {
-            const img = <img src={i.src} alt={i.alt} loading={n ? 'lazy' : undefined} style={style} />;
+            const img = <img {...imageProps(ctx, i.src, '100vw')} alt={i.alt} loading={n ? 'lazy' : undefined} style={style} />;
             return (
               <figure key={n} className="ol-figure ol-slide" role="group" aria-roledescription="diapositive" aria-label={`${n + 1} sur ${items.length}`}>
                 {i.href ? <a href={i.href}>{img}</a> : img}

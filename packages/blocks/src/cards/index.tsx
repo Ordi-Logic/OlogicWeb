@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { zHref, zImage } from '@ologic/shared';
 import { defineBlock } from '../types';
-import { columnsStyle, Placeholder } from '../util';
+import { columnsStyle, Placeholder, imageProps, gridSizes } from '../util';
 
 const zItem = z.object({
   image: zImage.default(''),
@@ -52,7 +52,7 @@ export const cards = defineBlock({
       <div className={`ol-cards ol-cards-${props.variant} ol-cards-${props.align}`} style={columnsStyle(props.columns)}>
         {items.map((i, n) => (
           <article key={n} className="ol-card">
-            {i.image && <img src={i.image} alt="" loading="lazy" />}
+            {i.image && <img {...imageProps(ctx, i.image, gridSizes(props.columns))} alt="" loading="lazy" />}
             <div className="ol-card-body">
               {i.title && <h3>{i.title}</h3>}
               {i.text && <p className="ol-card-text">{i.text}</p>}

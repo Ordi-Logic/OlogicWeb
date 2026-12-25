@@ -1,8 +1,8 @@
 import { pipeline } from 'node:stream/promises';
 import { BUCKETS, type Store } from './types';
 
-/** Les sessions ne se copient pas ; les collections de GridFS sont copiées en tant que fichiers. */
-const SKIPPED = /^(sessions|system\..*|(media|backups)\.(files|chunks))$/;
+/** Les sessions et les variantes d'images ne se copient pas ; les collections de GridFS sont copiées en tant que fichiers. */
+const SKIPPED = /^(sessions|system\..*|(media|backups|variants)\.(files|chunks))$/;
 const collectionsOf = async (store: Store) => (await store.listCollections()).filter((n) => !SKIPPED.test(n)).sort();
 
 async function total(store: Store) {

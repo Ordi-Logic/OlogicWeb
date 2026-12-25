@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { zHref, zImage } from '@ologic/shared';
 import { defineBlock } from '../types';
-import { columnsStyle, Placeholder } from '../util';
+import { columnsStyle, Placeholder, imageProps, gridSizes } from '../util';
 
 export const zImageItem = z.object({
   src: zImage.default(''),
@@ -41,7 +41,7 @@ export const image = defineBlock({
     if (!items.length) return <Placeholder ctx={ctx}>Ajoutez une image dans le panneau Contenu</Placeholder>;
     const style = props.ratio === 'auto' ? undefined : { aspectRatio: props.ratio, objectFit: props.fit };
     const figures = items.map((i, n) => {
-      const img = <img src={i.src} alt={i.alt} loading="lazy" style={style} />;
+      const img = <img {...imageProps(ctx, i.src, gridSizes(Math.min(props.columns, items.length)))} alt={i.alt} loading="lazy" style={style} />;
       return (
         <figure key={n} className="ol-figure">
           {i.href ? <a href={i.href}>{img}</a> : img}

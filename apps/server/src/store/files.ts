@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Query } from 'mingo';
 import { BSON } from 'mongodb';
 import { HttpError } from '../errors';
-import { BUCKETS, withCollections, type Bucket, type Collection, type Cursor, type Doc, type Filter, type FindOptions, type Sort, type Store, type StoredFile, type Update } from './types';
+import { BUCKETS, CACHE_BUCKET, withCollections, type Bucket, type Collection, type Cursor, type Doc, type Filter, type FindOptions, type Sort, type Store, type StoredFile, type Update } from './types';
 
 /*
  * Mode fichiers : un dossier par collection, un fichier JSON par document. Les documents sont chargés en mémoire à
@@ -336,7 +336,7 @@ export async function openFiles(dataDir: string): Promise<Store> {
   await makeDir(root);
   const release = await lock(root);
   try {
-    const isBucket = (name: string) => (BUCKETS as readonly string[]).includes(name);
+    const isBucket = (name: string) => name === CACHE_BUCKET || (BUCKETS as readonly string[]).includes(name);
     const collections = new Map<string, ReturnType<typeof collection>>();
     const existing = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory() && NAME_RE.test(d.name) && !isBucket(d.name));
     for (const { name } of existing) collections.set(name, collection(root, name, await readDocs(join(root, name))));
@@ -362,6 +362,7 @@ export async function openFiles(dataDir: string): Promise<Store> {
       },
       media: await bucket(root, 'media'),
       backups: await bucket(root, 'backups'),
+      variants: await bucket(root, CACHE_BUCKET),
     });
   } catch (e) {
     await release();

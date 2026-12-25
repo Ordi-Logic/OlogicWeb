@@ -4,7 +4,7 @@ import './assets.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 await build({
-  entryPoints: { server: resolve(root, 'apps/server/src/index.ts'), migrate: resolve(root, 'apps/server/src/migrate.ts') },
+  entryPoints: { server: resolve(root, 'apps/server/src/index.ts'), migrate: resolve(root, 'apps/server/src/migrate.ts'), 'reset-password': resolve(root, 'apps/server/src/reset-password.ts'), 'backup-cli': resolve(root, 'apps/server/src/backup-cli.ts') },
   outdir: resolve(root, 'apps/server/dist'),
   bundle: true,
   platform: 'node',

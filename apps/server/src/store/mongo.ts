@@ -27,6 +27,7 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
     close: () => client.close(),
     media: bucket(db, 'media'),
     backups: bucket(db, 'backups'),
+    variants: bucket(db, 'variants'),
   });
   await Promise.all([
     db.collection('users').createIndex({ email: 1 }, { unique: true }),

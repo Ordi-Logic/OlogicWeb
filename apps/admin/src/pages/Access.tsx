@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
-import { api, useApi } from '../api';
+import { api, ApiError, useApi } from '../api';
 import { Button, TextField } from '../ui';
 
 function Gate({ title, intro, children, onSubmit, error, busy, action }: { title: string; intro?: string; children: ReactNode; onSubmit: () => void; error: Error | null; busy: boolean; action: string }) {
@@ -24,12 +24,19 @@ export function Login() {
   const setup = useApi<{ needed: boolean }>('setup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const login = useMutation({ mutationFn: () => api.post('/api/auth/login', { email, password }), onSuccess: () => client.resetQueries() });
+  const [code, setCode] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+  const login = useMutation({
+    mutationFn: () => api.post('/api/auth/login', { email, password, code }),
+    onSuccess: () => client.resetQueries(),
+    onError: (e) => { if (e instanceof ApiError && e.details?.totp) setNeedsCode(true); },
+  });
   if (setup.data?.needed) return <Navigate to="/setup" replace />;
   return (
     <Gate title="Connexion" onSubmit={() => login.mutate()} error={login.error} busy={login.isPending} action="Se connecter">
       <TextField label="Courriel" type="email" autoComplete="username" required value={email} onChange={setEmail} />
       <TextField label="Mot de passe" type="password" autoComplete="current-password" required value={password} onChange={setPassword} />
+      {needsCode && <TextField label="Code de vérification" help="Les 6 chiffres de votre application, ou un code de secours." autoComplete="one-time-code" required value={code} onChange={setCode} />}
     </Gate>
   );
 }

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { buildApp } from './app';
+import { createBackups } from './backup';
 import { openStore } from './store';
 import { readEnv } from './env';
 
@@ -8,8 +9,10 @@ const root = resolve(import.meta.dirname, '..');
 try {
   const env = readEnv();
   const store = await openStore(env);
+  const backups = createBackups(store, env, (e) => console.error(`Sauvegarde complète impossible : ${e instanceof Error ? e.message : String(e)}`));
   const app = await buildApp(store, {
     env,
+    backups,
     publicDir: resolve(root, 'public'),
     adminDir: resolve(root, '../admin/dist'),
     logger: { level: process.env.LOG_LEVEL ?? 'warn' },
@@ -17,8 +20,9 @@ try {
   });
   const address = await app.listen({ port: env.port, host: env.host });
   console.log(`OlogicWeb est prêt : ${address} (${store.location})`);
+  backups.start();
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
-    process.once(signal, () => void app.close().then(() => store.close()).then(() => process.exit(0)));
+    process.once(signal, () => void app.close().then(() => backups.stop()).then(() => store.close()).then(() => process.exit(0)));
 } catch (e) {
   console.error(`Démarrage impossible : ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);

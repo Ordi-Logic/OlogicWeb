@@ -13,17 +13,34 @@ export interface Env {
   publicUrl: string;
   trustProxy: boolean;
   allowedPrivateHosts: string[];
+  /** Serveur d'envoi des courriels; vide : aucun envoi. */
+  smtpUrl: string;
+  mailFrom: string;
+  /** Dossier des sauvegardes complètes; vide : aucune. */
+  backupDir: string;
+  /** 0 : pas de sauvegarde automatique. */
+  backupEveryHours: number;
+  backupKeep: number;
 }
 
 export function readEnv(e: NodeJS.ProcessEnv = process.env): Env {
   const port = Number(e.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('PORT invalide');
+  const backupEveryHours = Number(e.BACKUP_EVERY_HOURS || 24);
+  if (!(backupEveryHours >= 0)) throw new Error('BACKUP_EVERY_HOURS invalide');
+  const backupKeep = Number(e.BACKUP_KEEP || 7);
+  if (!Number.isInteger(backupKeep) || backupKeep < 1) throw new Error('BACKUP_KEEP invalide');
   return {
+    backupDir: e.BACKUP_DIR?.trim() ? resolve(appRoot, e.BACKUP_DIR.trim()) : '',
+    backupEveryHours,
+    backupKeep,
     mongoUri: e.MONGODB_URI?.trim() ?? '',
     dbName: e.MONGODB_DB || undefined,
     dataDir: resolve(appRoot, e.DATA_DIR || 'data'),
     host: e.HOST ?? '0.0.0.0',
     port,
+    smtpUrl: e.SMTP_URL?.trim() ?? '',
+    mailFrom: e.MAIL_FROM?.trim() ?? '',
     publicUrl: (e.PUBLIC_URL ?? '').replace(/\/+$/, ''),
     trustProxy: e.TRUST_PROXY === 'true',
     allowedPrivateHosts: (e.API_ALLOW_PRIVATE_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),

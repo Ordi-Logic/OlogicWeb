@@ -1,14 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { RenderContext } from '@ologic/blocks';
 import { newId, validateSubmission, type Page } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import type { Env } from '../env';
 import { notFound } from '../errors';
+import type { Images } from '../images';
+import { submissionMail, type SendMail } from '../mail';
 import { escapeHtml } from '../sanitize';
 import { getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
 import { Message, PostView, renderDocument } from './document';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, sendMail: SendMail | null, images: Images) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(body);
 
@@ -26,6 +29,9 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     };
   }
 
+  /** Ajoute les dimensions des images citées, pour proposer des variantes adaptées à l'écran. */
+  const withImages = async (ctx: RenderContext, ...shown: unknown[]): Promise<RenderContext> => ({ ...ctx, images: await images.sizesIn([ctx.data, ...shown]) });
+
   async function sendPage(req: FastifyRequest, reply: FastifyReply, page: Page, preview = false) {
     const s = await shell(req, preview ? page : undefined);
     const content = page.kind !== 'page' ? null : preview ? page.draft : page.published!;
@@ -34,7 +40,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const address = base(req) + (isHome ? '/' : `/${page.slug}`);
     // En aperçu, les liens de partage visent la page publique et non l'adresse de l'aperçu.
     const shared = { ...s.ctx, url: page.kind === 'page' ? address : '', title: isHome ? s.settings.siteName : (content?.title ?? s.settings.siteName) };
-    const ctx = await withLayouts(shared, data, content?.layout ?? { sections: [] }, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
+    const linked = await withLayouts(shared, data, content?.layout ?? { sections: [] }, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
+    const ctx = await withImages(linked, content, others, linked.posts);
     const seo = content?.seo;
     return html(reply, renderDocument({
       ...s,
@@ -54,7 +61,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   async function send404(req: FastifyRequest, reply: FastifyReply) {
     const s = await shell(req);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const ctx = await withLayouts(s.ctx, data, { sections: [] }, others);
+    const ctx = await withImages(await withLayouts(s.ctx, data, { sections: [] }, others), others);
     reply.code(404);
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: 'Page introuvable', noindex: true }, children: <Message title="Page introuvable" text="Cette adresse n’existe pas ou n’est plus publiée." /> }));
   }
@@ -82,8 +89,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     if (!post) return send404(req, reply);
     const s = await shell(req);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const ctx = await withLayouts({ ...s.ctx, title: post.title }, data, { sections: [] }, others);
-    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', canonical: `${base(req)}/articles/${post.slug}` }, children: <PostView post={post} language={s.settings.language} /> }));
+    const ctx = await withImages(await withLayouts({ ...s.ctx, title: post.title }, data, { sections: [] }, others), others, post.cover);
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', canonical: `${base(req)}/articles/${post.slug}` }, children: <PostView post={post} ctx={ctx} /> }));
   });
 
   app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/forms/:id', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } }, bodyLimit: 256 * 1024 }, async (req, reply) => {
@@ -100,7 +107,15 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       if (wantsJson) return reply.code(400).send({ error: 'Vérifiez les champs indiqués.', fields: result.errors });
       return reply.redirect(`${page}?erreur=${form._id}#form-${form._id}`, 303);
     }
-    if (!trapped) await store.submissions.insertOne({ _id: newId(), formId: form._id, values: result.values, page, createdAt: new Date().toISOString() });
+    if (!trapped) {
+      await store.submissions.insertOne({ _id: newId(), formId: form._id, values: result.values, page, createdAt: new Date().toISOString() });
+      // Sans attendre : la réponse est enregistrée, et le visiteur n'a pas à subir la lenteur ou la panne du serveur SMTP.
+      if (form.notifyEmail && sendMail) {
+        const { siteName } = await getSettings(store);
+        void sendMail(submissionMail(form, result.values, { to: form.notifyEmail, siteName, page, publicUrl: env.publicUrl }))
+          .catch((e: unknown) => req.log.warn(e, 'Avis de formulaire non envoyé'));
+      }
+    }
     if (wantsJson) return { message: form.successMessage };
     return reply.redirect(`${page}?envoye=${form._id}#form-${form._id}`, 303);
   });

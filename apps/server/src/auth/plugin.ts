@@ -16,7 +16,7 @@ const COOKIE = 'ologic_session';
 const DAYS = 7;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export const publicUser = ({ _id, name, email, role, createdAt, lastLoginAt }: UserDoc): PublicUser => ({ _id, name, email, role, createdAt, lastLoginAt });
+export const publicUser = ({ _id, name, email, role, createdAt, lastLoginAt, totp }: UserDoc): PublicUser => ({ _id, name, email, role, createdAt, lastLoginAt, totp: Boolean(totp) });
 
 export function registerAuth(app: FastifyInstance, store: Store, env: Env) {
   app.decorateRequest('user', null);
