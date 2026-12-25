@@ -106,6 +106,10 @@ const zMenuLeaf = z.object({
   categoryId: z.string().max(64).default(''),
   href: zHref.default(''),
   visibility: z.enum(['all', 'members', 'guests']).default('all'),
+  /** Texte affiché sous le lien dans un panneau; vide : celui de la catégorie ou de l'article. */
+  description: z.string().trim().max(200).default(''),
+  /** Pour une catégorie : ses sous-catégories placées en sous-menu. */
+  subcategories: z.boolean().default(false),
   /** Pour une catégorie : nombre d'articles récents placés en sous-menu; 0, simple lien. */
   articles: z.number().int().min(0).max(20).default(0),
 });

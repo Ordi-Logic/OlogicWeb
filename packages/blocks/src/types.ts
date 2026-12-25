@@ -44,8 +44,8 @@ export interface RenderContext {
   posts: PostSummary[];
   categories: CategoryRef[];
   /** Personne connectée sur le site; null dans l'éditeur et pour un visiteur anonyme. */
-  viewer: { name: string } | null;
-  /** Inscription libre ouverte et courriels configurés. */
+  viewer: { name: string; staff?: boolean } | null;
+  /** Inscription libre ouverte. */
   canRegister: boolean;
   headings: Heading[];
   /** Valeurs des variables `{{nom}}`, sauf `page`, qui suit `title`. */

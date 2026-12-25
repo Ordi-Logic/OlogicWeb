@@ -54,6 +54,18 @@ for (const type of ['pointerout', 'focusout'])
     if (li && !li.contains(e.relatedTarget)) li.classList.remove('is-closed');
   });
 
+// Le menu du compte se referme au clic ailleurs et avec Échap.
+document.addEventListener('click', (e) => {
+  for (const menu of document.querySelectorAll('.ol-account[open]')) if (!menu.contains(e.target)) menu.open = false;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  for (const menu of document.querySelectorAll('.ol-account[open]')) {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }
+});
+
 // Le lecteur YouTube ou Vimeo n'est chargé qu'à la demande du visiteur.
 document.addEventListener('click', (e) => {
   const link = e.target.closest?.('a[data-embed]');

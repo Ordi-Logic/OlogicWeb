@@ -125,6 +125,29 @@ describe('menus', () => {
   });
 });
 
+describe('panneau, compte et variables des articles', () => {
+  it('décrit les sous-catégories dans le panneau et propose le compte', async () => {
+    const top = (await t.admin('POST', '/api/categories', { name: 'Cloud' })).body;
+    await t.admin('POST', '/api/categories', { name: 'Calcul', parentId: top._id, description: 'Instances dédiées' });
+    const menu = (await t.admin('POST', '/api/menus', { name: 'Panneau', items: [{ id: 'p', label: 'Produits', display: 'panel', description: 'Titre du panneau', children: [{ id: 'p1', label: 'Infrastructure', categoryId: top._id, subcategories: true }] }] })).body;
+    await publish('Produits', [{ id: 'b-p', type: 'menu', props: { menuId: menu._id, showAccount: true }, layout: at(1) }]);
+    const body = (await get('/produits')).body;
+    expect(body).toContain('<li class="ol-panel-head">Titre du panneau</li>');
+    expect(body).toContain('href="/categories/calcul"');
+    expect(body).toContain('<p class="ol-menu-desc">Instances dédiées</p>');
+    expect(body).toContain('class="ol-account"');
+    expect(body).toContain('href="/espace-membre/connexion?suite=%2Fproduits"');
+  });
+
+  it('remplace les variables d’un article', async () => {
+    await t.admin('POST', '/api/posts', { title: 'Bilan {{site}}', slug: 'bilan', excerpt: 'Sur {{page}}', html: '<p>Ici {{site}}</p>', status: 'published' });
+    const body = (await get('/articles/bilan')).body;
+    expect(body).toContain('<h1>Bilan Site test</h1>');
+    expect(body).toContain('Ici Site test');
+    expect(body).toContain('content="Sur Bilan Site test"');
+  });
+});
+
 describe('bloc Connexion', () => {
   it('propose le formulaire aux visiteurs et le compte aux personnes connectées', async () => {
     await publish('Entrer', [{ id: 'b-l', type: 'login', props: {}, layout: at(1) }]);

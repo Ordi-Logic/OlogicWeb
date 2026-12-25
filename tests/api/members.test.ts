@@ -163,3 +163,33 @@ describe('contenu réservé', () => {
     expect((await get('/secret', member)).status).toBe(302);
   });
 });
+
+describe('inscription sans courriel', () => {
+  it('choisit le mot de passe tout de suite, attend l’approbation et ne touche pas un compte connu', async () => {
+    const solo = await startApp();
+    const send = async (url: string, fields: Record<string, string>, cookie = '') => {
+      const res = await solo.app.inject({ method: 'POST', url, payload: new URLSearchParams(fields).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded', ...(cookie ? { cookie } : {}) } });
+      return { status: res.statusCode, body: res.body, cookie: String([res.headers['set-cookie']].flat()[0] ?? '').split(';')[0] };
+    };
+    const fields = { name: 'Noa', email: 'noa@exemple.test', password: PASSWORD, again: PASSWORD };
+    await solo.admin('PUT', '/api/settings', { registration: true });
+    expect((await send('/espace-membre/inscription', { ...fields, again: 'autre chose' })).status).toBe(400);
+    expect((await send('/espace-membre/inscription', fields)).body).toContain('Demande enregistrée');
+    const before = await solo.store.users.findOne({ email: 'admin@test.ca' });
+    expect((await send('/espace-membre/inscription', { ...fields, email: 'admin@test.ca' })).body).toContain('Demande enregistrée');
+    expect(await solo.store.users.findOne({ email: 'admin@test.ca' })).toEqual(before);
+
+    expect((await send('/espace-membre/connexion', fields)).status).toBe(403);
+    const user = (await solo.store.users.findOne({ email: fields.email }))!;
+    await solo.admin('POST', `/api/users/${user._id}/approve`);
+    const { cookie, status } = await send('/espace-membre/connexion', fields);
+    expect(status).toBe(303);
+
+    expect((await send('/espace-membre/profil', { name: 'Noa B.' }, cookie)).body).toContain('Nom enregistré');
+    const change = { current: PASSWORD, password: 'nouveau-mot-de-passe', again: 'nouveau-mot-de-passe' };
+    expect((await send('/espace-membre/profil/mot-de-passe', { ...change, current: 'faux' }, cookie)).status).toBe(400);
+    expect((await send('/espace-membre/profil/mot-de-passe', change, cookie)).body).toContain('Mot de passe changé');
+    expect((await send('/espace-membre/connexion', { email: fields.email, password: 'nouveau-mot-de-passe' })).status).toBe(303);
+    await solo.stop();
+  });
+});

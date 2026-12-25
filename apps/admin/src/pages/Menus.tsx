@@ -4,13 +4,13 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { categoryTree, MENU_VISIBILITY, newId, type Category, type Menu, type MenuGroup, type MenuItem, type MenuLeaf } from '@ologic/shared';
 import { api, useAction, useApi, useCan, type PageSummary } from '../api';
 import { LinkInput } from '../components/LinkInput';
-import { Button, confirmAction, Empty, fmtDate, Loader, moveItem, NumberField, PageHead, SelectField, showError, TextField, toast } from '../ui';
+import { Button, confirmAction, Empty, fmtDate, Loader, moveItem, NumberField, PageHead, SelectField, showError, TextField, toast, Toggle } from '../ui';
 
 /** Élément à n'importe quel niveau; seuls les deux premiers ont des sous-éléments. */
 type Node = MenuLeaf & { children?: Node[]; display?: MenuItem['display'] };
 interface Choices { pages: PageSummary[]; categories: Category[] }
 
-const leaf = (): MenuLeaf => ({ id: newId(), label: '', pageId: '', categoryId: '', href: '', visibility: 'all', articles: 0 });
+const leaf = (): MenuLeaf => ({ id: newId(), label: '', pageId: '', categoryId: '', href: '', visibility: 'all', description: '', subcategories: false, articles: 0 });
 const LEVELS = 3;
 
 function ItemRow({ node, level, choices, onChange, onMove, onRemove }: { node: Node; level: number; choices: Choices; onChange: (n: Node) => void; onMove: (by: number) => void; onRemove: () => void }) {
@@ -25,7 +25,7 @@ function ItemRow({ node, level, choices, onChange, onMove, onRemove }: { node: N
   const choose = (value: string) => {
     const [kind, id] = value.split(':');
     const name = kind === 'page' ? pages.find((p) => p._id === id)?.title : categories.find((c) => c._id === id)?.name;
-    onChange({ ...node, pageId: kind === 'page' ? id : '', categoryId: kind === 'cat' ? id : '', href: value ? '' : node.href, label: node.label || name || '', articles: kind === 'cat' ? node.articles : 0 });
+    onChange({ ...node, pageId: kind === 'page' ? id : '', categoryId: kind === 'cat' ? id : '', href: value ? '' : node.href, label: node.label || name || '', articles: kind === 'cat' ? node.articles : 0, subcategories: kind === 'cat' && node.subcategories });
   };
   const children = node.children ?? [];
   const setChildren = (list: Node[]) => onChange({ ...node, children: list });
@@ -45,10 +45,12 @@ function ItemRow({ node, level, choices, onChange, onMove, onRemove }: { node: N
       </div>
       <div className="menu-options">
         <SelectField label="Visible par" value={node.visibility} options={Object.entries(MENU_VISIBILITY).map(([value, label]) => ({ value, label }))} onChange={(v) => onChange({ ...node, visibility: v as MenuLeaf['visibility'] })} />
+        {node.categoryId && level < LEVELS && <Toggle label="Sous-catégories en sous-menu" checked={Boolean(node.subcategories)} onChange={(subcategories) => onChange({ ...node, subcategories })} />}
         {node.categoryId && <NumberField label="Articles en sous-menu" help="0 : simple lien vers la catégorie." min={0} max={20} value={node.articles} onChange={(articles) => onChange({ ...node, articles })} />}
-        {level === 1 && (children.length > 0 || (node.categoryId && node.articles > 0)) && (
+        {level === 1 && (children.length > 0 || (node.categoryId && (node.articles > 0 || node.subcategories))) && (
           <SelectField label="Présentation du sous-menu" value={node.display ?? 'dropdown'} options={[{ value: 'dropdown', label: 'Liste déroulante' }, { value: 'panel', label: 'Panneau en colonnes' }]} onChange={(v) => onChange({ ...node, display: v as MenuItem['display'] })} />
         )}
+        <TextField label="Description" value={node.description ?? ''} help={level === 1 ? 'Titre affiché en haut du panneau.' : node.categoryId ? 'Affichée dans un panneau; vide : celle de la catégorie.' : 'Affichée sous le lien dans un panneau.'} onChange={(description) => onChange({ ...node, description })} />
       </div>
       {children.length > 0 && (
         <div className="menu-children">

@@ -1,4 +1,2 @@
 - [x] **Page sécurisé** : Permettre a des utilisateurs de s'identifier sur le site comme utilisateur et d'avoir accès a du contenu supplémentaire non accessible lorsque non identifier.
-- [x] **Menu** : La configuration des menu doit passé par une liste des menus disponible pour commencer comme on le fait avec les articles.
 - [x] **Menu Sous-menu** : Possibilité d'avoir des sous-menus, présentation comme un menu d'application ou un panneau avec les différent choix classé par catégorie.
-- [x] **Catégories** : Permettre me configuré des catégories, les articls doivent pouvoir avoir plusieurs catégorie et les catégories pourrons être également utilisé dans les items d'un menu.

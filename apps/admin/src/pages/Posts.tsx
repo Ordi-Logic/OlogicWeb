@@ -86,8 +86,8 @@ export function PostEditor() {
       </PageHead>
       <fieldset className="plain split" disabled={!canEdit}>
         <div>
-          <TextField label="Titre" value={d.title} onChange={(title) => set({ title })} />
-          <div className="field"><label>Texte</label><RichText label="Texte de l'article" images readOnly={!canEdit} value={d.html} onChange={(html) => setD((x) => ({ ...x!, html }))} /></div>
+          <TextField label="Titre" value={d.title} help="Le titre, le résumé et le texte acceptent les variables, comme {{site}}." onChange={(title) => set({ title })} />
+          <div className="field"><label>Texte</label><RichText label="Texte de l'article" images variables readOnly={!canEdit} value={d.html} onChange={(html) => setD((x) => ({ ...x!, html }))} /></div>
         </div>
         <div>
           <TextField label="Adresse" value={d.slug} placeholder={slugify(d.title)} help="Sous /articles/" onChange={(slug) => set({ slug })} />

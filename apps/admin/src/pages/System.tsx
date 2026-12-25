@@ -161,8 +161,8 @@ function Members({ settings, disabled, onChange }: { settings: Settings; disable
       <h2>Espace membre</h2>
       <p>Les membres se connectent sur <a href="/espace-membre/connexion" target="_blank" rel="noreferrer">/espace-membre/connexion</a> et voient le contenu réservé.</p>
       <Toggle label="Inscription libre" checked={settings.registration} onChange={onChange} />
-      <p className="hint">Le visiteur confirme son adresse par courriel, puis un administrateur approuve le compte dans « Utilisateurs ».</p>
-      {mail.data && !(mail.data.configured && mail.data.links) && <p role="alert">L'inscription et « Mot de passe oublié » restent fermés tant que SMTP_URL, MAIL_FROM et PUBLIC_URL ne sont pas indiqués dans <code>.env</code>.</p>}
+      <p className="hint">Un administrateur approuve chaque compte dans « Utilisateurs ». Avec l'envoi de courriels, le visiteur confirme d'abord son adresse.</p>
+      {mail.data && !(mail.data.configured && mail.data.links) && <p role="alert">Sans SMTP_URL, MAIL_FROM et PUBLIC_URL dans <code>.env</code>, les adresses des inscrits ne sont pas vérifiées et « Mot de passe oublié » reste fermé.</p>}
     </fieldset>
   );
 }

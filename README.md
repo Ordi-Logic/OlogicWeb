@@ -99,15 +99,17 @@ Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. 
 
 ### Menus et catégories
 
-« Menus » présente la liste des menus ; chacun s'ouvre pour être configuré. Un élément pointe vers une page, une catégorie d'articles ou une adresse libre, et peut avoir des sous-éléments sur deux étages. Le sous-menu s'affiche en liste déroulante ou en panneau : chaque sous-élément qui a des liens y forme une colonne titrée. « Visible par » montre un élément à tout le monde, aux seules personnes connectées ou aux seuls visiteurs. Au toucher et au clavier, les sous-menus s'ouvrent avec le chevron ; sur mobile, tout est déplié.
+« Menus » présente la liste des menus ; chacun s'ouvre pour être configuré. Un élément pointe vers une page, une catégorie d'articles ou une adresse libre, et peut avoir des sous-éléments sur deux étages. Le sous-menu s'affiche en liste déroulante ou en panneau : chaque sous-élément qui a des liens y forme une colonne titrée. Dans un panneau, chaque lien peut avoir une description, et la description de l'élément principal sert de titre au panneau. Un élément « Catégorie » peut aussi placer ses sous-catégories en sous-menu (« Sous-catégories en sous-menu »), avec leurs descriptions. « Visible par » montre un élément à tout le monde, aux seules personnes connectées ou aux seuls visiteurs. Au toucher et au clavier, les sous-menus s'ouvrent avec le chevron ; sur mobile, tout est déplié.
 
 Les catégories ont deux niveaux au plus, et un article peut en avoir plusieurs. Chacune a sa page `/categories/adresse`, qui comprend les articles de ses sous-catégories. Dans un menu, un élément « Catégorie » est un simple lien, ou un sous-menu de ses articles récents (« Articles en sous-menu »), regroupés par sous-catégorie. Au démarrage, une catégorie saisie en texte par une version antérieure devient une vraie catégorie. L'adresse `categories` est réservée : renommez avant la mise à jour une page qui la porterait.
+
+Le bloc Menu peut afficher une icône de compte (« Icône de compte ») : connexion et inscription pour un visiteur ; profil, déconnexion et, pour l'équipe, administration pour une personne connectée.
 
 Le bloc Connexion affiche un formulaire (ou un lien) pour s'identifier, puis le nom, « Mon compte » et « Se déconnecter ».
 
 ### Variables dans les textes
 
-Écrivez `{{nom}}` dans le texte d'un bloc, ou choisissez la variable dans la barre d'outils de l'éditeur de texte. Fournies : `date`, `heure`, `jour`, `mois`, `annee`, `site`, `page` et `visiteur` (nom de la personne connectée, vide sinon). Vos propres variables et le fuseau horaire se règlent dans « Réglages ». Les variables ne s'appliquent ni aux liens, ni aux images, ni aux données liées, ni aux articles. L'heure est celle du chargement de la page.
+Écrivez `{{nom}}` dans le texte d'un bloc, ou choisissez la variable dans la barre d'outils de l'éditeur de texte. Fournies : `date`, `heure`, `jour`, `mois`, `annee`, `site`, `page` et `visiteur` (nom de la personne connectée, vide sinon). Vos propres variables et le fuseau horaire se règlent dans « Réglages ». Elles s'appliquent aussi au titre, au résumé et au texte des articles (`page` y désigne le titre de l'article). Les variables ne s'appliquent ni aux liens et images des blocs, ni aux données liées. L'heure est celle du chargement de la page.
 
 ### Ajouter un modèle de page ou un thème fourni
 
@@ -134,7 +136,9 @@ Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse d
 
 Une page, une section ou un bloc peut être réservé aux personnes connectées (champ « Visible par » de l'éditeur, puis « Publier »). Le serveur retire ce contenu avant de répondre à un visiteur anonyme ; une page réservée le renvoie à la connexion. Les membres se connectent avec le bloc Connexion ou sur `/espace-membre/connexion`. Tout compte actif, d'administration compris, voit le contenu réservé.
 
-Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Le visiteur confirme alors son adresse par un lien valable 48 heures, y choisit son mot de passe, puis attend l'approbation d'un administrateur. L'inscription et « Mot de passe oublié » (réservé aux membres) demandent `SMTP_URL`, `MAIL_FROM` et `PUBLIC_URL`.
+Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Chaque compte inscrit attend l'approbation d'un administrateur. Avec `SMTP_URL`, `MAIL_FROM` et `PUBLIC_URL`, le visiteur confirme d'abord son adresse par un lien valable 48 heures et y choisit son mot de passe. Sans eux, il choisit son mot de passe à l'inscription et **son adresse n'est pas vérifiée** : n'approuvez que les personnes que vous reconnaissez. « Mot de passe oublié » (réservé aux membres) demande l'envoi de courriels.
+
+Sur `/espace-membre`, chacun change son nom ; les membres y changent aussi leur mot de passe.
 
 Limites : les images de la médiathèque restent accessibles à qui connaît leur adresse ; les articles ne peuvent pas être réservés ; un lien de menu saisi à la main vers une page réservée reste visible. L'adresse `espace-membre` est réservée : renommez avant la mise à jour une page qui la porterait.
 

@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RenderContext } from '@ologic/blocks';
+import { fillPost, type RenderContext } from '@ologic/blocks';
 import { newId, validateSubmission, type Page } from '@ologic/shared';
 import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
@@ -31,7 +31,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       viewer,
       header: shown(draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null)),
       footer: shown(draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null)),
-      ctx: { ...ctx, canRegister: settings.registration && Boolean(sendMail && env.publicUrl), path: req.url.split('?')[0], url: base(req) + req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+      ctx: { ...ctx, canRegister: settings.registration, path: req.url.split('?')[0], url: base(req) + req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
 
@@ -106,9 +106,10 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   });
 
   app.get<{ Params: { slug: string } }>('/articles/:slug', async (req, reply) => {
-    const post = await store.posts.findOne({ slug: req.params.slug, status: 'published' });
-    if (!post) return send404(req, reply);
+    const found = await store.posts.findOne({ slug: req.params.slug, status: 'published' });
+    if (!found) return send404(req, reply);
     const s = await shell(req);
+    const post = fillPost(found, s.ctx.vars);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const ctx = await withImages(await withLayouts({ ...s.ctx, title: post.title }, data, { sections: [] }, others), others, post.cover);
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', canonical: `${base(req)}/articles/${post.slug}` }, children: <PostView post={post} ctx={ctx} /> }));

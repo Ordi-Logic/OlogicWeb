@@ -20,6 +20,13 @@ export function dateVars(language: string, timeZone: string, now = new Date()): 
   };
 }
 
+/** Variables d'un article; `page` y désigne son titre. */
+export function fillPost<P extends { title: string; excerpt: string; html?: string }>(post: P, vars: Vars): P {
+  const title = fillVars(post.title, vars);
+  const own = { ...vars, page: title };
+  return { ...post, title, excerpt: fillVars(post.excerpt, own), ...(post.html === undefined ? {} : { html: fillVars(post.html, own, true) }) };
+}
+
 const TEXT_KINDS = new Set(['text', 'textarea', 'richtext']);
 
 /** Applique les variables aux textes saisis d'un bloc; les liens, les images et les réglages ne changent pas. */

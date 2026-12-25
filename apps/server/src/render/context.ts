@@ -1,5 +1,5 @@
-import { collectHeadings, dateVars, type RenderContext } from '@ologic/blocks';
-import { zMenu, zSettings, type Layout, type Menu, type MenuLeaf, type Page, type Settings, type Theme } from '@ologic/shared';
+import { collectHeadings, dateVars, fillPost, type RenderContext } from '@ologic/blocks';
+import { zMenu, zSettings, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 
@@ -17,7 +17,7 @@ function menuFor(menu: Menu, connected: boolean): Menu {
 }
 
 /** Tout ce dont les blocs ont besoin, sauf les données liées et les titres propres à une page. */
-export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string } | null = null): Promise<RenderContext> {
+export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; role?: Role } | null = null): Promise<RenderContext> {
   const [pages, menus, forms, posts, categories] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
@@ -25,6 +25,12 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     store.posts.find({ status: 'published' }, { projection: { html: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
     store.categories.find().sort({ name: 1 }).toArray(),
   ]);
+  const vars = {
+    ...Object.fromEntries(settings.variables.map((v) => [v.name, v.value])),
+    ...dateVars(settings.language, settings.timeZone),
+    site: settings.siteName,
+    visiteur: viewer?.name ?? '',
+  };
   return {
     mode,
     siteName: settings.siteName,
@@ -34,17 +40,12 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     // La lecture complète les menus enregistrés avant l'ajout de nouveaux réglages.
     menus: menus.map((m) => zMenu.parse(m)).map((m) => (mode === 'edit' ? m : menuFor(m, Boolean(viewer)))),
     forms,
-    posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => ({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt })),
+    posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => fillPost({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt }, vars)),
     categories: categories.map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
-    viewer: mode === 'public' && viewer ? { name: viewer.name } : null,
+    viewer: mode === 'public' && viewer ? { name: viewer.name, staff: Boolean(viewer.role && viewer.role !== 'membre') } : null,
     canRegister: false,
     headings: [],
-    vars: {
-      ...Object.fromEntries(settings.variables.map((v) => [v.name, v.value])),
-      ...dateVars(settings.language, settings.timeZone),
-      site: settings.siteName,
-      visiteur: viewer?.name ?? '',
-    },
+    vars,
     data: {},
     path: '/',
     url: '',

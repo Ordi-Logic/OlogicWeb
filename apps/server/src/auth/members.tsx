@@ -8,10 +8,11 @@ import type { Env } from '../env';
 import { memberMail, type SendMail } from '../mail';
 import { getSettings } from '../render/context';
 import type { Store, UserDoc } from '../store';
-import { hashPassword } from './passwords';
+import { hashPassword, verifyPassword } from './passwords';
 import { closeSession, openSession, sessionUser } from './plugin';
 import type { Authenticate } from './routes';
 
+const zName = z.string().trim().min(1, 'Nom requis').max(200);
 export const LOGIN_PATH = '/espace-membre/connexion';
 const TOKEN_HOURS = 48;
 const MAX_UNCONFIRMED = 500;
@@ -35,7 +36,7 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
   const lock = createLock();
   // Sans PUBLIC_URL, un en-tête Host falsifié détournerait les liens envoyés.
   const canMail = Boolean(sendMail && env.publicUrl);
-  const canRegister = async () => canMail && (await getSettings(store)).registration;
+  const canRegister = async () => (await getSettings(store)).registration;
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 16 * 1024 });
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -57,17 +58,61 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
   const byToken = async (token: string) => (token ? store.users.findOne({ 'token.hash': digest(token), 'token.expiresAt': { $gt: new Date().toISOString() } }) : null);
 
   /* ---------- Compte ---------- */
-  app.get('/espace-membre', async (req, reply) => {
-    const user = await sessionUser(store, req);
-    if (!user) return reply.redirect(LOGIN_PATH, 302);
-    return view(req, reply, 'Mon compte', (
+  const account = (req: FastifyRequest, reply: FastifyReply, user: UserDoc, note?: { text: string; error?: boolean }) =>
+    view(req, reply, 'Mon compte', (
       <>
-        <p>{user.name}, {user.email}</p>
+        {note && <Note error={note.error}>{note.text}</Note>}
+        <p>{user.email}</p>
+        <form className="ol-member" method="post" action="/espace-membre/profil">
+          <Field label="Nom" name="name" autoComplete="name" value={user.name} />
+          <Submit>Enregistrer le nom</Submit>
+        </form>
+        {/* Un compte d'administration change son mot de passe dans l'administration. */}
+        {user.role === 'membre' ? (
+          <>
+            <h2>Changer le mot de passe</h2>
+            <form className="ol-member" method="post" action="/espace-membre/profil/mot-de-passe">
+              <Field label="Mot de passe actuel" name="current" type="password" autoComplete="current-password" />
+              <Field label="Nouveau mot de passe" name="password" type="password" autoComplete="new-password" help="Au moins 10 caractères." />
+              <Field label="Répéter le nouveau mot de passe" name="again" type="password" autoComplete="new-password" />
+              <Submit>Changer le mot de passe</Submit>
+            </form>
+          </>
+        ) : <p><a href="/admin/compte">Mot de passe et double authentification</a></p>}
         <p><a href="/">Aller sur le site</a></p>
-        {canMail && user.role === 'membre' && <p><a href="/espace-membre/mot-de-passe">Changer le mot de passe</a></p>}
         <form className="ol-member" method="post" action="/espace-membre/deconnexion"><Submit>Se déconnecter</Submit></form>
       </>
     ));
+  app.get('/espace-membre', async (req, reply) => {
+    const user = await sessionUser(store, req);
+    return user ? account(req, reply, user) : reply.redirect(LOGIN_PATH, 302);
+  });
+  app.post('/espace-membre/profil', limit(10), async (req, reply) => {
+    const user = await sessionUser(store, req);
+    if (!user) return reply.redirect(LOGIN_PATH, 303);
+    const name = zName.safeParse(body(req).name);
+    if (!name.success) {
+      reply.code(400);
+      return account(req, reply, user, { text: name.error.issues[0].message, error: true });
+    }
+    await store.users.updateOne({ _id: user._id }, { $set: { name: name.data } });
+    return account(req, reply, { ...user, name: name.data }, { text: 'Nom enregistré.' });
+  });
+  app.post('/espace-membre/profil/mot-de-passe', limit(5), async (req, reply) => {
+    const user = await sessionUser(store, req);
+    if (!user || user.role !== 'membre') return reply.redirect(user ? '/espace-membre' : LOGIN_PATH, 303);
+    const b = body(req);
+    const password = zPassword.safeParse(b.password);
+    const error = !(await verifyPassword(str(b.current).slice(0, 200), user.passwordHash)) ? 'Le mot de passe actuel est incorrect.'
+      : !password.success ? password.error.issues[0].message
+      : b.password !== b.again ? 'Les deux mots de passe diffèrent.' : '';
+    if (error) {
+      reply.code(400);
+      return account(req, reply, user, { text: error, error: true });
+    }
+    await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password.data!) } });
+    await store.sessions.deleteMany({ userId: user._id, _id: { $ne: req.sessionId! } });
+    return account(req, reply, user, { text: 'Mot de passe changé.' });
   });
   app.post('/espace-membre/deconnexion', async (req, reply) => {
     await sessionUser(store, req);
@@ -116,15 +161,45 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
     view(req, reply, 'Créer un compte', (
       <form className="ol-member" method="post" action="/espace-membre/inscription">
         {error && <Note error>{error}</Note>}
-        <p>Vous recevrez un courriel pour confirmer votre adresse et choisir un mot de passe. Un administrateur devra ensuite approuver votre compte.</p>
+        <p>{canMail ? 'Vous recevrez un courriel pour confirmer votre adresse et choisir un mot de passe. Un administrateur devra ensuite approuver votre compte.' : 'Un administrateur devra approuver votre compte avant votre première connexion.'}</p>
         <div className="ol-hp" aria-hidden="true"><label>Ne pas remplir <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
         <Field label="Nom" name="name" autoComplete="name" />
         <Field label="Courriel" name="email" type="email" autoComplete="email" />
+        {!canMail && (
+          <>
+            <Field label="Mot de passe" name="password" type="password" autoComplete="new-password" help="Au moins 10 caractères." />
+            <Field label="Répéter le mot de passe" name="again" type="password" autoComplete="new-password" />
+          </>
+        )}
         <Submit>Créer mon compte</Submit>
       </form>
     ));
   const checkMailView = (req: FastifyRequest, reply: FastifyReply) =>
     view(req, reply, 'Consultez vos courriels', <p>Si l'adresse le permet, un message vient d'y être envoyé. Le lien qu'il contient est valable {TOKEN_HOURS} heures.</p>);
+
+  const newMember = (name: string, email: string, passwordHash: string): UserDoc => ({ _id: newId(), name, email, role: 'membre', passwordHash, createdAt: new Date().toISOString(), lastLoginAt: null });
+  const assertRoom = async (status: 'unconfirmed' | 'pending') => {
+    if ((await store.users.countDocuments({ status })) >= MAX_UNCONFIRMED) throw new HttpError(429, 'Trop de demandes en attente. Réessayez plus tard.');
+  };
+
+  /** Sans courriel : le mot de passe est choisi tout de suite, et l'approbation reste le seul contrôle. */
+  const registerDirect = async (req: FastifyRequest, reply: FastifyReply, name: string, email: string) => {
+    const b = body(req);
+    const password = zPassword.safeParse(b.password);
+    const error = !password.success ? password.error.issues[0].message : b.password !== b.again ? 'Les deux mots de passe diffèrent.' : '';
+    if (error) {
+      reply.code(400);
+      return registerForm(req, reply, error);
+    }
+    // Calculé même pour une adresse connue : la durée de la réponse ne doit pas la révéler.
+    const passwordHash = await hashPassword(password.data!);
+    await lock(async () => {
+      if (await store.users.findOne({ email })) return;
+      await assertRoom('pending');
+      await store.users.insertOne({ ...newMember(name, email, passwordHash), status: 'pending' });
+    });
+    return view(req, reply, 'Demande enregistrée', <p>Un administrateur doit maintenant approuver votre compte. Vous pourrez ensuite <a href={LOGIN_PATH}>vous connecter</a>.</p>);
+  };
 
   app.get('/espace-membre/inscription', async (req, reply) => {
     await assertOpen();
@@ -134,12 +209,13 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
     await assertOpen();
     const b = body(req);
     if (b._site_web) return checkMailView(req, reply);
-    const parsed = z.object({ name: z.string().trim().min(1, 'Nom requis').max(200), email: zEmail }).safeParse(b);
+    const parsed = z.object({ name: zName, email: zEmail }).safeParse(b);
     if (!parsed.success) {
       reply.code(400);
       return registerForm(req, reply, parsed.error.issues[0].message);
     }
     const { name, email } = parsed.data;
+    if (!canMail) return registerDirect(req, reply, name, email);
     await lock(async () => {
       await store.users.deleteMany({ status: 'unconfirmed', 'token.expiresAt': { $lt: new Date().toISOString() } });
       const known = await store.users.findOne({ email });
@@ -149,9 +225,8 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
       const { token, stored } = newToken();
       if (known) await store.users.updateOne({ _id: known._id }, { $set: { name, token: stored } });
       else {
-        if ((await store.users.countDocuments({ status: 'unconfirmed' })) >= MAX_UNCONFIRMED) throw new HttpError(429, 'Trop de demandes en attente. Réessayez plus tard.');
-        const user: UserDoc = { _id: newId(), name, email, role: 'membre', status: 'unconfirmed', token: stored, passwordHash: await hashPassword(randomBytes(32).toString('hex')), createdAt: new Date().toISOString(), lastLoginAt: null };
-        await store.users.insertOne(user);
+        await assertRoom('unconfirmed');
+        await store.users.insertOne({ ...newMember(name, email, await hashPassword(randomBytes(32).toString('hex'))), status: 'unconfirmed', token: stored });
       }
       send(req, email, 'Confirmez votre adresse', `Pour confirmer votre adresse et choisir votre mot de passe :\n${passwordLink(token)}\n\nCe lien est valable ${TOKEN_HOURS} heures. Si vous n'avez rien demandé, ignorez ce message.\n`);
     });
