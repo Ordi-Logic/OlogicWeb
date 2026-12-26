@@ -22,6 +22,7 @@ import { registerMedia } from './routes/media';
 import { registerPages } from './routes/pages';
 import { registerResources } from './routes/resources';
 import { registerTransfer } from './transfer/routes';
+import { registerTrash } from './trash';
 import { upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
 
@@ -66,6 +67,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   const images = createImages(store);
   registerMedia(app, store, images);
   registerBrowser(app, store);
+  await registerTrash(app, store);
   registerTransfer(app, store);
   registerUpdate(app, fetchRelease);
   registerMail(app, mailer, env.publicUrl);

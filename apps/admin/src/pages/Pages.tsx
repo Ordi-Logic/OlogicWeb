@@ -74,7 +74,7 @@ export function Pages() {
                           <>
                             <Button variant="ghost" icon={<Copy size={16} />} title="Dupliquer" aria-label={`Dupliquer ${p.title}`} onClick={() => copy.mutate(p, { onSuccess: () => toast('Page dupliquée'), onError: showError })} />
                             <Button variant="ghost" icon={<Download size={16} />} title="Exporter" aria-label={`Exporter ${p.title}`} onClick={() => download(`/api/export?scope=pages&id=${p._id}&media=1`)} />
-                            <Button variant="ghost" icon={<Trash2 size={16} />} title="Supprimer" aria-label={`Supprimer ${p.title}`} onClick={async () => { if (await confirmAction({ title: `Supprimer « ${p.title} »?`, text: 'La page et ses versions seront supprimées définitivement.', action: 'Supprimer', danger: true })) remove.mutate(p._id, { onError: showError }); }} />
+                            <Button variant="ghost" icon={<Trash2 size={16} />} title="Supprimer" aria-label={`Supprimer ${p.title}`} onClick={async () => { if (await confirmAction({ title: `Supprimer « ${p.title} »?`, text: 'La page et ses versions iront dans la corbeille, d’où vous pourrez la restaurer pendant 30 jours.', action: 'Supprimer', danger: true })) remove.mutate(p._id, { onError: showError }); }} />
                           </>
                         )}
                       </td>

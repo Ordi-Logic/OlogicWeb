@@ -26,7 +26,7 @@ export function Posts() {
                   <td>{categories.filter((c) => p.categories.includes(c._id)).map((c) => c.name).join(', ')}</td>
                   <td>{p.status === 'published' ? <span className="tag tag-ok">Publié</span> : <span className="tag">Brouillon</span>}</td>
                   <td>{fmtDate(p.publishedAt)}</td>
-                  <td className="row-actions">{canEdit && <Button variant="ghost" icon={<Trash2 size={16} />} aria-label={`Supprimer ${p.title}`} title="Supprimer" onClick={async () => { if (await confirmAction({ title: `Supprimer « ${p.title} »?`, text: "L'article sera supprimé définitivement.", action: 'Supprimer', danger: true })) remove.mutate(p._id, { onError: showError }); }} />}</td>
+                  <td className="row-actions">{canEdit && <Button variant="ghost" icon={<Trash2 size={16} />} aria-label={`Supprimer ${p.title}`} title="Supprimer" onClick={async () => { if (await confirmAction({ title: `Supprimer « ${p.title} »?`, text: "L'article ira dans la corbeille, d'où vous pourrez le restaurer pendant 30 jours.", action: 'Supprimer', danger: true })) remove.mutate(p._id, { onError: showError }); }} />}</td>
                 </tr>
               ))}
             </tbody>

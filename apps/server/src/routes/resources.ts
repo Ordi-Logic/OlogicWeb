@@ -6,6 +6,7 @@ import type { Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../normalize';
 import { getSettings } from '../render/context';
+import { toTrash } from '../trash';
 import { builtinTemplates } from '../templates';
 
 type Resource = Exclude<keyof Docs, 'pages'>;
@@ -15,7 +16,7 @@ interface Options<C extends Resource> {
   sort?: Record<string, 1 | -1>;
   /** Transformation avant écriture; `prev` est null à la création. */
   before?: (next: Docs[C], prev: Docs[C] | null, userName: string) => Promise<Docs[C]> | Docs[C];
-  beforeDelete?: (id: string) => Promise<void>;
+  beforeDelete?: (id: string, userName: string) => Promise<void>;
   view?: (doc: Docs[C]) => Docs[C];
   /** Valeurs par défaut calculées à la création. */
   fill?: (body: Record<string, unknown>) => Record<string, unknown>;
@@ -53,7 +54,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       return view(ready);
     });
     app.delete<{ Params: { id: string } }>(`${url}/:id`, write, async (req) => {
-      await o.beforeDelete?.(req.params.id);
+      await o.beforeDelete?.(req.params.id, req.user!.name);
       if (!(await col.deleteOne({ _id: req.params.id })).deletedCount) throw notFound();
       return { ok: true };
     });
@@ -92,8 +93,10 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     // Les blocs qui suivent le modèle disparaîtraient avec lui; ceux qui sont figés gardent leur copie.
     beforeDelete: async (id) => {
       const uses = (layout: Layout) => allBlocks(layout).some((b) => b.type === 'modele' && b.props.templateId === id && !b.props.frozen);
-      const [pages, posts, templates] = await Promise.all([store.pages.find().toArray(), store.posts.find().toArray(), store.templates.find().toArray()]);
+      const [pages, posts, templates, trash] = await Promise.all([store.pages.find().toArray(), store.posts.find().toArray(), store.templates.find().toArray(), store.trash.find().toArray()]);
       const where = [
+        // Un élément restauré doit retrouver ses blocs.
+        ...trash.filter((t) => (t.collection === 'pages' ? uses(t.doc.draft.layout) : uses(t.doc.layout))).map((t) => `« ${t.collection === 'pages' ? t.doc.draft.title : t.doc.title} » (corbeille)`),
         ...pages.filter((p) => uses(p.draft.layout) || (p.published && uses(p.published.layout))).map((p) => `page « ${p.draft.title} »`),
         ...posts.filter((p) => uses(p.layout)).map((p) => `article « ${p.title} »`),
         ...templates.filter((t) => uses(t.content.layout)).map((t) => `modèle de page « ${t.name} »`),
@@ -110,6 +113,10 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   resource('posts', {
     write: 'ecriture',
     sort: { createdAt: -1 },
+    beforeDelete: async (id, userName) => {
+      const post = await store.posts.findOne({ _id: id });
+      if (post) await toTrash(store, { collection: 'posts', doc: post }, userName);
+    },
     before: (next, prev, userName) => ({
       ...next,
       category: undefined,

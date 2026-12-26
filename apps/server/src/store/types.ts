@@ -15,6 +15,8 @@ export interface UserDoc { _id: string; name: string; email: string; role: Role;
 export interface TotpState { secret: string; lastStep: number; recovery: string[] }
 export interface SessionDoc { _id: string; userId: string; expiresAt: Date }
 export interface RevisionDoc { _id: string; pageId: string; content: Page['draft']; publishedAt: string; by: string }
+/** Page ou article supprimé, gardé le temps de pouvoir le restaurer. `_id` : « collection:identifiant ». */
+export type TrashDoc = { _id: string; deletedAt: string; by: string } & ({ collection: 'pages'; doc: Page } | { collection: 'posts'; doc: Post });
 export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }
 
 export type Doc = Record<string, unknown>;
@@ -83,6 +85,7 @@ export interface Store {
   entries: Collection<Entry>;
   dataSources: Collection<DataSource>;
   revisions: Collection<RevisionDoc>;
+  trash: Collection<TrashDoc>;
   users: Collection<UserDoc>;
   sessions: Collection<SessionDoc>;
   media: Bucket;
@@ -109,6 +112,7 @@ export function withCollections(core: Core): Store {
     entries: core.collection('entries'),
     dataSources: core.collection('dataSources'),
     revisions: core.collection('revisions'),
+    trash: core.collection('trash'),
     users: core.collection('users'),
     sessions: core.collection('sessions'),
   };

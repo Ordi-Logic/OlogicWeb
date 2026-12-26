@@ -12,6 +12,7 @@ const READ_ONLY: Record<string, string> = {
   users: 'Utilisez la page Utilisateurs pour modifier les comptes',
   revisions: 'Les révisions ne sont pas modifiables',
   submissions: 'Les réponses se gèrent dans Formulaires',
+  trash: 'Utilisez la page Corbeille',
   'media.files': 'Utilisez la page Médias',
   'media.chunks': 'Utilisez la page Médias',
   'backups.files': 'Utilisez la page Import et export',

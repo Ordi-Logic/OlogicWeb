@@ -17,3 +17,6 @@ export interface UpdateStatus {
   current: string;
   latest: { version: string; name: string; notes: string; url: string; publishedAt: string | null; newer: boolean | null } | null;
 }
+
+/** Élément de la corbeille, sans sa mise en page. */
+export interface TrashItem { _id: string; collection: 'pages' | 'posts'; title: string; slug: string; deletedAt: string; by: string }

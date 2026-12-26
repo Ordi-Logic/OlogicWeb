@@ -109,6 +109,12 @@ La case « Mettre à jour les blocs déjà insérés » décide du sort des bloc
 
 Le texte d'un article est une liste de blocs placés l'un sous l'autre. « Aperçu » enregistre le brouillon et l'affiche avant publication. Un article écrit avec une version antérieure s'ouvre comme un seul paragraphe.
 
+### Corbeille
+
+Une page ou un article supprimé va dans « Corbeille » pendant 30 jours, puis est effacé, versions comprises. « Restaurer » le remet en brouillon : rien n'est republié sans « Publier ». Si son adresse a été reprise, il reçoit un suffixe (`-2`). Un bloc modèle suivi par un élément de la corbeille ne peut pas être supprimé.
+
+Les autres suppressions (images, menus, formulaires, etc.), celles faites dans « Base de données » et l'import « Remplacer tout le contenu » sont définitifs. La copie complète inclut la corbeille, mais pas l'export JSON.
+
 ### Menus et catégories
 
 « Menus » présente la liste des menus ; chacun s'ouvre pour être configuré. Un élément pointe vers une page, une catégorie d'articles ou une adresse libre, et peut avoir des sous-éléments sur deux étages. Le sous-menu s'affiche en liste déroulante ou en panneau, ouvert sous son élément : chaque sous-élément qui a des liens y forme une colonne titrée. Dans un panneau, chaque lien peut avoir une description, et la description de l'élément principal sert de titre au panneau. Un élément « Catégorie » peut aussi placer ses sous-catégories en sous-menu (« Sous-catégories en sous-menu »), avec leurs descriptions. « Visible par » montre un élément à tout le monde, aux seules personnes connectées ou aux seuls visiteurs. Dans l'éditeur, le chevron d'un élément le réduit à une ligne ; « Tout réduire » donne le plan du menu entier. Au toucher et au clavier, les sous-menus s'ouvrent avec le chevron ; sur mobile, tout est déplié.

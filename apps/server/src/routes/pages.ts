@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { newId, slugify, zBinding, zContent, zId, zSlug, type Page } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
+import { numberedSlug, toTrash } from '../trash';
 import { HttpError, notFound } from '../errors';
 import { cleanContent } from '../normalize';
 import { getSettings, getTheme, getZones, siteContext } from '../render/context';
@@ -14,10 +15,7 @@ type ById = { Params: { id: string } };
 
 export async function freeSlug(store: Store, wanted: string, exceptId = ''): Promise<string> {
   const base = zSlug.safeParse(wanted).success ? wanted : `page-${slugify(wanted)}`.replace(/-+$/, '');
-  for (let n = 1; ; n++) {
-    const slug = n === 1 ? base : `${base}-${n}`;
-    if (!(await store.pages.findOne({ slug, _id: { $ne: exceptId } }, { projection: { _id: 1 } }))) return slug;
-  }
+  return numberedSlug(store.pages, base, exceptId);
 }
 
 export function registerPages(app: FastifyInstance, store: Store, data: DataService) {
@@ -100,8 +98,9 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const page = await find(req.params.id);
     if (page.kind !== 'page') throw new HttpError(409, "L'en-tête et le pied de page ne peuvent pas être supprimés");
     if ((await getSettings(store)).homePageId === page._id) throw new HttpError(409, "Cette page est la page d'accueil. Choisissez-en une autre dans les réglages avant de la supprimer.");
+    // Les versions restent : la corbeille les efface en même temps que la page.
+    await toTrash(store, { collection: 'pages', doc: page }, req.user!.name);
     await store.pages.deleteOne({ _id: page._id });
-    await store.revisions.deleteMany({ pageId: page._id });
     return { ok: true };
   });
 

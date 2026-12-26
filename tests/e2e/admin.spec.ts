@@ -66,3 +66,16 @@ test('image, menu, article et formulaire', async ({ admin, ready }) => {
   await expect(admin.getByText('Formulaire enregistré')).toBeVisible();
   expect(await (await admin.request.get(`${ready.url}/contact`)).text()).toContain('name="telephone"');
 });
+
+test('corbeille : supprimer puis restaurer un article', async ({ admin, ready }) => {
+  await admin.request.post(`${ready.url}/api/posts`, { data: { title: 'À jeter', slug: 'a-jeter', status: 'published' } });
+  await admin.goto(`${ready.url}/admin/articles`);
+  await admin.getByRole('button', { name: 'Supprimer À jeter' }).click();
+  await admin.getByRole('button', { name: 'Supprimer', exact: true }).click();
+  await expect(admin.getByRole('link', { name: 'À jeter' })).toBeHidden();
+  await admin.getByRole('link', { name: 'Corbeille' }).click();
+  await admin.getByRole('button', { name: 'Restaurer À jeter' }).click();
+  await expect(admin.getByText('La corbeille est vide.')).toBeVisible();
+  await admin.getByRole('link', { name: 'Articles', exact: true }).click();
+  await expect(admin.getByRole('link', { name: 'À jeter' })).toBeVisible();
+});
