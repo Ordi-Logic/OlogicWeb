@@ -117,12 +117,12 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       const post = await store.posts.findOne({ _id: id });
       if (post) await toTrash(store, { collection: 'posts', doc: post }, userName);
     },
-    before: (next, prev, userName) => ({
-      ...next,
-      category: undefined,
-      author: next.author || prev?.author || userName,
-      publishedAt: next.publishedAt ?? (next.status === 'published' ? new Date().toISOString() : null),
-    }),
+    before: (next, prev, userName) => {
+      const now = new Date().toISOString();
+      // Un article programmé est daté du jour de sa mise en ligne, sauf date saisie.
+      const since = next.startDate > now.slice(0, 10) ? `${next.startDate}T12:00:00.000Z` : now;
+      return { ...next, category: undefined, author: next.author || prev?.author || userName, publishedAt: next.publishedAt ?? (next.status === 'published' ? since : null) };
+    },
   });
 
   app.get('/api/templates/builtin', { config: { access: 'lecture' } }, () => builtinTemplates);

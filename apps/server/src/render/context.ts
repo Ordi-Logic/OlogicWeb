@@ -2,6 +2,7 @@ import { collectHeadings, dateVars, expandLayout, fillPost, type RenderContext }
 import { allBlocks, zMenu, zSettings, type Content, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
+import { onlinePosts } from './visibility';
 
 /** La relecture ajoute les réglages apparus depuis l'enregistrement. */
 export const getSettings = async (store: Store): Promise<Settings> => zSettings.parse((await store.settings.findOne({ _id: 'site' })) ?? {});
@@ -22,7 +23,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
     store.forms.find().toArray(),
-    store.posts.find({ status: 'published' }, { projection: { html: 0, layout: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
+    store.posts.find(onlinePosts(settings), { projection: { html: 0, layout: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
     store.categories.find().sort({ name: 1 }).toArray(),
     store.blockTemplates.find().sort({ name: 1 }).toArray(),
   ]);

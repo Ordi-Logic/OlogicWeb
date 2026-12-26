@@ -1,4 +1,12 @@
-import { allBlocks, type Content, type Layout, type Page } from '@ologic/shared';
+import { allBlocks, dayIn, type Content, type Layout, type Page, type Settings } from '@ologic/shared';
+import type { Filter } from '../store/types';
+
+/** Les articles que le public peut lire aujourd'hui : publiés et dans leur fenêtre de mise en ligne. */
+export function onlinePosts({ timeZone }: Pick<Settings, 'timeZone'>): Filter {
+  const today = dayIn(timeZone);
+  // `$not` et `null` couvrent aussi les articles enregistrés sans ces champs.
+  return { status: 'published', startDate: { $not: { $gt: today } }, $or: [{ endDate: { $in: [null, ''] } }, { endDate: { $gte: today } }] };
+}
 
 /** Retire ce qui est réservé aux membres, avant tout calcul : rien n'en doit parvenir à un visiteur anonyme. */
 export const publicLayout = (layout: Layout): Layout => ({
@@ -10,7 +18,7 @@ const hasForm = (layout: Layout, formId: string) => allBlocks(layout).some((b) =
 
 /**
  * Vrai si le formulaire n'est publié que dans du contenu réservé. Les mises en page reçues sont déjà dépliées;
- * `open` contient celles des articles publiés, qui ne sont jamais réservés.
+ * `open` contient celles des articles en ligne, qui ne sont jamais réservés.
  */
 export function isReservedForm(pages: Page[], open: Layout[], formId: string): boolean {
   if (open.some((l) => hasForm(publicLayout(l), formId))) return false;

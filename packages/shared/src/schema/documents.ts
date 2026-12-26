@@ -112,6 +112,8 @@ export function categoryTree<C extends { _id: string; parentId: string }>(list: 
 }
 
 /* ---------- Articles ---------- */
+const zDay = z.union([z.literal(''), z.iso.date('Date invalide')]).default('');
+
 export const zPost = z.object({
   _id: zId,
   title: zName,
@@ -127,9 +129,20 @@ export const zPost = z.object({
   status: z.enum(['draft', 'published']).default('draft'),
   publishedAt: z.string().nullable().default(null),
   author: z.string().max(200).default(''),
+  /** Fenêtre de mise en ligne d'un article publié, bornes incluses; vide : sans limite. */
+  startDate: zDay,
+  endDate: zDay,
   ...zStamps,
-});
+}).refine((p) => !p.startDate || !p.endDate || p.startDate <= p.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] });
 export type Post = z.infer<typeof zPost>;
+
+/** Jour `AAAA-MM-JJ` dans ce fuseau; vide : fuseau de la machine. */
+export const dayIn = (timeZone: string, now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: timeZone || undefined }).format(now);
+
+/** Où se situe `today` par rapport à la fenêtre de mise en ligne; les anciens articles n'en ont pas. */
+export const postPeriod = (post: { startDate?: string; endDate?: string }, today: string) =>
+  post.startDate && post.startDate > today ? 'avant' : post.endDate && post.endDate < today ? 'apres' : 'en-ligne';
 
 /* ---------- Menus ---------- */
 export const MENU_VISIBILITY = { all: 'Tout le monde', members: 'Personnes connectées', guests: 'Visiteurs non connectés' } as const;

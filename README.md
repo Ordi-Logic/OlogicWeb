@@ -109,6 +109,8 @@ La case « Mettre à jour les blocs déjà insérés » décide du sort des bloc
 
 Le texte d'un article est une liste de blocs placés l'un sous l'autre. « Aperçu » enregistre le brouillon et l'affiche avant publication. Un article écrit avec une version antérieure s'ouvre comme un seul paragraphe.
 
+Un article publié peut avoir une période de mise en ligne : « Mise en ligne à partir du » et « Jusqu'au (inclus) », chacun facultatif. Les jours sont ceux du fuseau du site. En dehors de cette période, l'article est « Programmé » ou « Expiré » dans l'administration : son adresse répond 404 et il disparaît des listes, des menus, des catégories, de la recherche et du plan du site, sans rien à relancer. Un article programmé est daté du jour de sa mise en ligne, sauf si une date de publication est saisie.
+
 ### Corbeille
 
 Une page ou un article supprimé va dans « Corbeille » pendant 30 jours, puis est effacé, versions comprises. « Restaurer » le remet en brouillon : rien n'est republié sans « Publier ». Si son adresse a été reprise, il reçoit un suffixe (`-2`). Un bloc modèle suivi par un élément de la corbeille ne peut pas être supprimé.

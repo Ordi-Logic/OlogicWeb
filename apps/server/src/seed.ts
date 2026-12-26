@@ -31,7 +31,7 @@ export async function seedSite(store: Store, siteName: string) {
     await add('menus', await Promise.all((base.menus ?? []).map(async (d) => ({ ...(await normalize('menus', d, lookup)), ...stamp }))));
     if (!(await store.posts.findOne({}))) {
       await store.categories.updateOne({ _id: 'cat-nouvelles' }, { $setOnInsert: { name: 'Nouvelles', slug: 'nouvelles', parentId: '', description: '', ...stamp } }, { upsert: true });
-      await store.posts.insertOne({ _id: newId(), title: 'Bienvenue sur votre nouveau site', slug: 'bienvenue', excerpt: "Ce premier article sert d'exemple. Modifiez-le ou supprimez-le dans l'administration.", cover: '/assets/demo/collines.svg', categories: ['cat-nouvelles'], html: "<p>Cet article a été créé à l'installation. Ouvrez <strong>Articles</strong> dans l'administration pour le modifier.</p>", layout: { sections: [] }, status: 'published', publishedAt: now, author: '', ...stamp });
+      await store.posts.insertOne({ _id: newId(), title: 'Bienvenue sur votre nouveau site', slug: 'bienvenue', excerpt: "Ce premier article sert d'exemple. Modifiez-le ou supprimez-le dans l'administration.", cover: '/assets/demo/collines.svg', categories: ['cat-nouvelles'], html: "<p>Cet article a été créé à l'installation. Ouvrez <strong>Articles</strong> dans l'administration pour le modifier.</p>", layout: { sections: [] }, status: 'published', publishedAt: now, author: '', startDate: '', endDate: '', ...stamp });
     }
   }
   await store.settings.updateOne({ _id: 'site' }, { $setOnInsert: { ...zSettings.parse({ siteName }), homePageId: 'page-accueil', activeThemeId: 'theme-entreprise', updatedAt: now } }, { upsert: true });

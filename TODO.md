@@ -1,3 +1,3 @@
 - [x] **Menu Sous-menu** : Possibilité d'avoir des sous-menus, présentation comme un menu d'application ou un panneau avec les différent choix classé par catégorie.
 - [x] **Configuration SMTP** : Ajouter la configuration d'un serveur SMTP ou fournisseur comme Mailgun, ... dans l'interface de configuration.
-- [x] **Blocs modèles** : Blocs réutilisables d'une page ou d'un article à l'autre, avec des champs à remplir à l'insertion, et articles composés de blocs.
+- [x] **Articles** : Période d'un article (début fin)

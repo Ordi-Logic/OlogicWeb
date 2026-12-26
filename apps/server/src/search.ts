@@ -2,7 +2,7 @@
 import sanitizeHtml from 'sanitize-html';
 import { expandLayout, fillPost, fillProps, fillVars, getBlock, type Vars } from '@ologic/blocks';
 import type { Block, BlockTemplate, Layout } from '@ologic/shared';
-import { publicContent, publicLayout } from './render/visibility';
+import { onlinePosts, publicContent, publicLayout } from './render/visibility';
 import type { Store } from './store';
 
 export const SEARCH_PAGE_SIZE = 10;
@@ -76,10 +76,10 @@ export function excerptOf(text: string, terms: string[]): string {
   return (start > 0 ? '… ' : '') + clean.slice(start, end) + (end < clean.length ? ' …' : '');
 }
 
-async function candidates(store: Store, { vars, connected, homePageId, templates, language }: SearchOptions): Promise<Candidate[]> {
+async function candidates(store: Store, { vars, connected, homePageId, templates, language, timeZone }: SearchOptions): Promise<Candidate[]> {
   const [pages, posts] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }).toArray(),
-    store.posts.find({ status: 'published' }).toArray(),
+    store.posts.find(onlinePosts({ timeZone })).toArray(),
   ]);
   const fromPages = pages
     .filter((p) => !p.published!.seo?.noindex && (connected || p.published!.visibility !== 'members'))
@@ -99,7 +99,7 @@ async function candidates(store: Store, { vars, connected, homePageId, templates
   return [...fromPages, ...fromPosts];
 }
 
-export interface SearchOptions { templates?: BlockTemplate[]; language: string; vars: Vars; connected: boolean; homePageId: string; page: number }
+export interface SearchOptions { templates?: BlockTemplate[]; timeZone: string; language: string; vars: Vars; connected: boolean; homePageId: string; page: number }
 
 /** Tous les mots doivent être présents; un mot dans le titre passe devant, puis le plus récent. */
 export async function search(store: Store, query: string, options: SearchOptions): Promise<SearchResults> {

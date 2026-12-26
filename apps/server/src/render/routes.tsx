@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
-import { newId, validateSubmission, type Page, type Post } from '@ologic/shared';
+import { dayIn, newId, postPeriod, validateSubmission, type Page, type Post } from '@ologic/shared';
 import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
 import type { Authenticate } from '../auth/routes';
@@ -14,7 +14,7 @@ import { escapeHtml } from '../sanitize';
 import { expandContent, getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
 import { MAX_QUERY, search } from '../search';
 import { CategoryView, Message, PostView, renderDocument, SearchView } from './document';
-import { isReservedForm, publicContent, publicLayout } from './visibility';
+import { isReservedForm, onlinePosts, publicContent, publicLayout } from './visibility';
 
 export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
@@ -97,7 +97,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const [settings, pages, posts, categories] = await Promise.all([
       getSettings(store),
       store.pages.find({ kind: 'page', published: { $ne: null }, 'published.seo.noindex': { $ne: true }, 'published.visibility': { $ne: 'members' } }, { projection: { slug: 1 } }).toArray(),
-      store.posts.find({ status: 'published' }, { projection: { slug: 1, categories: 1 } }).toArray(),
+      getSettings(store).then((s) => store.posts.find(onlinePosts(s), { projection: { slug: 1, categories: 1 } }).toArray()),
       store.categories.find().toArray(),
     ]);
     // Une catégorie sans article publié n'a rien à montrer aux moteurs de recherche.
@@ -122,14 +122,14 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       content: null,
       // Les blocs sont stylés comme ceux d'une page.
       extra: [{ layout, css: '' }],
-      notice: preview ? 'Aperçu du brouillon : cette version n’est pas visible du public.' : undefined,
+      notice: !preview ? undefined : post.status === 'published' && postPeriod(post, dayIn(s.settings.timeZone)) !== 'en-ligne' ? 'Aperçu : cet article n’est pas en ligne actuellement.' : 'Aperçu du brouillon : cette version n’est pas visible du public.',
       head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', noindex: preview, canonical: preview ? undefined : address },
       children: <PostView post={{ ...post, layout }} ctx={ctx} />,
     }));
   }
 
   app.get<{ Params: { slug: string } }>('/articles/:slug', async (req, reply) => {
-    const found = await store.posts.findOne({ slug: req.params.slug, status: 'published' });
+    const found = await store.posts.findOne({ ...onlinePosts(await getSettings(store)), slug: req.params.slug });
     return found ? sendPost(req, reply, found) : send404(req, reply);
   });
 
@@ -153,7 +153,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const s = await shell(req);
     const q = (req.query as Record<string, unknown>).q;
     const query = typeof q === 'string' ? q.trim().slice(0, MAX_QUERY) : '';
-    const found = await search(store, query, { templates: s.ctx.blockTemplates, language: s.ctx.language, vars: s.ctx.vars, connected: Boolean(s.viewer), homePageId: s.settings.homePageId, page: s.ctx.pageNumber });
+    const found = await search(store, query, { templates: s.ctx.blockTemplates, language: s.ctx.language, timeZone: s.settings.timeZone, vars: s.ctx.vars, connected: Boolean(s.viewer), homePageId: s.settings.homePageId, page: s.ctx.pageNumber });
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const linked = await withLayouts({ ...s.ctx, title: 'Recherche' }, data, { sections: [] }, others);
     const ctx = await withImages(linked, others, linked.posts);
@@ -161,7 +161,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   });
 
   async function reserved(formId: string): Promise<boolean> {
-    const [settings, templates, pages, posts] = await Promise.all([getSettings(store), store.blockTemplates.find().toArray(), store.pages.find({ published: { $ne: null } }).toArray(), store.posts.find({ status: 'published' }).toArray()]);
+    const settings = await getSettings(store);
+    const [templates, pages, posts] = await Promise.all([store.blockTemplates.find().toArray(), store.pages.find({ published: { $ne: null } }).toArray(), store.posts.find(onlinePosts(settings)).toArray()]);
     const ctx = { blockTemplates: templates, language: settings.language };
     return isReservedForm(pages.map((p) => ({ ...p, published: expandContent(p.published, ctx) })), posts.map((p) => expandLayout(p.layout, templates, settings.language)), formId);
   }
