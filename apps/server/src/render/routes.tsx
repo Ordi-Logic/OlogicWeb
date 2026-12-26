@@ -37,7 +37,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   }
 
   /** Ajoute les dimensions des images citées, pour proposer des variantes adaptées à l'écran. */
-  const withImages = async (ctx: RenderContext, ...shown: unknown[]): Promise<RenderContext> => ({ ...ctx, images: await images.sizesIn([ctx.data, ...shown]) });
+  const withImages = async (ctx: RenderContext, ...shown: unknown[]): Promise<RenderContext> => ({ ...ctx, images: await images.sizesIn([ctx.data, ctx.menus, ctx.posts.map((p) => p.cover), ...shown]) });
 
   async function sendPage(req: FastifyRequest, reply: FastifyReply, page: Page, preview = false) {
     const s = await shell(req, preview ? page : undefined);

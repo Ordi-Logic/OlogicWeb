@@ -132,3 +132,38 @@ describe('formulaire dans une fenêtre', () => {
     expect(out).not.toContain('<dialog');
   });
 });
+
+describe('menu : présentations des sous-menus', () => {
+  const leaf = (id: string, extra: object = {}) => ({ id, label: id, pageId: '', categoryId: '', href: `/${id}`, visibility: 'all' as const, description: '', image: '', subcategories: false, articles: 0, ...extra });
+  const item = (display: string) => ({ ...leaf(`menu-${display}`, { description: `Titre ${display}` }), display, children: [{ ...leaf('tuile', { image: '/assets/tuile.jpg' }), children: [leaf('fond')] }, { ...leaf('seule'), children: [] }] });
+  const menus = (...displays: string[]) => ({ menus: [{ _id: 'm', name: 'M', items: displays.map(item), createdAt: '', updatedAt: '' }] }) as unknown as Partial<RenderContext>;
+  const show = (props: Record<string, unknown>, displays: string[], extra: Partial<RenderContext> = {}) => html('menu', { menuId: 'm', ...props }, { ...menus(...displays), ...extra });
+
+  it('donne une classe à chaque présentation et marque le premier onglet', () => {
+    for (const [display, classes] of [['list', 'ol-detail'], ['panel', 'ol-panel'], ['mega', 'ol-panel ol-mega'], ['cards', 'ol-panel ol-tiles'], ['tabs', 'ol-tabs']])
+      expect(show({}, [display]), display).toContain(`class="has-children ${classes}"`);
+    expect(show({}, ['tabs'])).toContain('class="has-children ol-tab-first"');
+    expect(show({}, ['dropdown'])).not.toContain('ol-panel');
+  });
+
+  it('montre les images dans les cartes du menu seulement', () => {
+    expect(show({}, ['cards'])).toContain('src="/assets/tuile.jpg" alt="" loading="lazy"');
+    expect(show({}, ['panel'])).not.toContain('<img');
+    expect(html('footer', { menuId: 'm' }, menus('cards'))).not.toContain('<img');
+  });
+
+  it('n’ajoute aucune classe avec les réglages par défaut', () => {
+    expect(show({}, ['dropdown'])).toContain('class="ol-menu ol-menu-horizontal ol-menu-collapse"');
+    expect(show({ openOn: 'click', align: 'center', linkStyle: 'pill', dropBackground: 'primary', dropFrame: 'accent', collapse: false }, ['dropdown']))
+      .toContain('class="ol-menu ol-menu-horizontal ol-open-click ol-align-center ol-links-pill ol-drop-primary ol-frame-accent"');
+    expect(show({ orientation: 'vertical', submenu: 'flyout', align: 'center', collapse: false }, ['dropdown'])).toContain('class="ol-menu ol-menu-vertical ol-menu-flyout"');
+  });
+
+  it('ouvre dans l’accordéon la branche de la page courante', () => {
+    const props = { orientation: 'vertical', submenu: 'accordion' };
+    expect(show(props, ['dropdown'])).not.toContain('is-open');
+    const out = show(props, ['dropdown'], { path: '/fond' });
+    expect(out.match(/is-open/g)).toHaveLength(2);
+    expect(out.match(/aria-expanded="true"/g)).toHaveLength(2);
+  });
+});

@@ -46,15 +46,16 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .js .ol-sub-toggle{display:grid;place-items:center}
 .ol-sub-toggle::before{content:"";width:.4rem;height:.4rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.1rem) rotate(45deg)}
 .ol-sub-toggle[aria-expanded=true]::before{transform:translateY(.1rem) rotate(225deg)}
-.ol-menu-horizontal li ul{display:none;position:absolute;z-index:20;min-width:13rem;margin:0;padding:.5rem 1rem;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 8px 24px #0000001f;flex-direction:column;flex-wrap:nowrap;gap:0;text-align:start}
+:is(.ol-menu-horizontal,.ol-menu-flyout) li ul{display:none;position:absolute;z-index:20;min-width:13rem;margin:0;padding:.5rem 1rem;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 8px 24px #0000001f;flex-direction:column;flex-wrap:nowrap;gap:0;text-align:start}
 .ol-menu-horizontal>nav>ul>li>ul{top:100%;left:-1rem}
-.ol-menu-horizontal li li>ul{top:-.5rem;left:calc(100% + 1rem)}
+:is(.ol-menu-horizontal,.ol-menu-flyout) li li>ul,.ol-menu-flyout>nav>ul>li>ul{top:-.5rem;left:calc(100% + 1rem)}
 /* Le script pose la classe ol-flip sur un sous-menu qui sortirait de l'écran à droite. */
 .ol-menu-horizontal>nav>ul>li.ol-flip>ul{left:auto;right:-1rem}
-.ol-menu-horizontal li li.ol-flip>ul{left:auto;right:calc(100% + 1rem)}
-.ol-menu-horizontal li li .ol-sub-toggle::before{transform:rotate(-45deg)}
-.ol-menu-horizontal li:hover>ul,.ol-menu-horizontal li:focus-within>ul,.ol-menu-horizontal li.is-open>ul{display:flex}
-.ol-menu-horizontal li.is-closed>ul{display:none}
+:is(.ol-menu-horizontal,.ol-menu-flyout) li li.ol-flip>ul,.ol-menu-flyout>nav>ul>li.ol-flip>ul{left:auto;right:calc(100% + 1rem)}
+.ol-menu-horizontal li li .ol-sub-toggle::before,.ol-menu-flyout .ol-sub-toggle::before{transform:rotate(-45deg)}
+/* « Au clic » : le survol et le focus n'ouvrent plus, sauf sans JavaScript. */
+:is(.ol-menu-horizontal,.ol-menu-flyout):where(:not(.ol-open-click)) li:hover>ul,:is(.ol-menu-horizontal,.ol-menu-flyout):where(:not(.ol-open-click)) li:focus-within>ul,html:where(:not(.js)) :is(.ol-menu-horizontal,.ol-menu-flyout) li:hover>ul,html:where(:not(.js)) :is(.ol-menu-horizontal,.ol-menu-flyout) li:focus-within>ul,:is(.ol-menu-horizontal,.ol-menu-flyout) li.is-open>ul{display:flex}
+:is(.ol-menu-horizontal,.ol-menu-flyout) li.is-closed>ul{display:none}
 /* Panneau : sous son élément, une colonne de largeur fixe par sous-élément; au-delà de la largeur permise, les colonnes passent à la ligne. */
 .ol-menu-desc{display:none}
 .ol-menu-horizontal>nav>ul>li.ol-panel>ul{flex-direction:row;flex-wrap:wrap;align-items:stretch;width:max-content;max-width:min(50rem,100vw - 2rem);overflow:hidden;gap:1rem 0;padding:.9rem 0 1.1rem}
@@ -66,9 +67,19 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-menu-horizontal>nav>ul>li.ol-panel>ul>li.has-children>.ol-menu-item>:first-child{color:var(--muted);font-size:.8rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 .ol-menu-horizontal li.ol-panel li>.ol-menu-desc{display:block;margin:.15rem 0 0;font-size:.875rem;line-height:1.4;color:var(--muted)}
 .ol-menu-horizontal li.ol-panel li .ol-sub-toggle{display:none}
-.ol-menu-horizontal>nav>ul>li.ol-panel:hover>ul,.ol-menu-horizontal>nav>ul>li.ol-panel:focus-within>ul,.ol-menu-horizontal>nav>ul>li.ol-panel.is-open>ul{display:flex}
-.ol-menu-horizontal>nav>ul>li.ol-panel.is-closed>ul{display:none}
-.ol-menu-vertical ul{flex-direction:column}.ol-menu-vertical li ul{padding-inline-start:1rem}.ol-menu-vertical .ol-sub-toggle{display:none}
+.ol-menu-vertical ul{flex-direction:column}.ol-menu-vertical li ul{padding-inline-start:1rem}.ol-menu-vertical:not(.ol-menu-accordion,.ol-menu-flyout) .ol-sub-toggle{display:none}
+.js .ol-menu-accordion li:not(.is-open)>ul{display:none}
+.ol-menu nav img{display:none}
+/* Alignement des liens dans la barre. */
+:is(.ol-align-left,.ol-align-center,.ol-align-right,.ol-align-justify)>nav{flex:1}
+.ol-align-center>nav>ul{justify-content:center}.ol-align-right>nav>ul{justify-content:flex-end}.ol-align-justify>nav>ul{justify-content:space-between}
+/* Style des liens du premier niveau. */
+.ol-links-pill>nav>ul>li>:is(a,span),.ol-links-pill>nav>ul>li>.ol-menu-item>:first-child,.ol-links-boxed>nav>ul>li>:is(a,span),.ol-links-boxed>nav>ul>li>.ol-menu-item>:first-child{padding:.4rem .9rem;border:1px solid transparent;border-radius:999px}
+.ol-links-boxed>nav>ul>li>:is(a,span),.ol-links-boxed>nav>ul>li>.ol-menu-item>:first-child{border-color:currentColor;border-radius:var(--radius)}
+.ol-links-pill>nav>ul>li>:is(a,span):hover,.ol-links-pill>nav>ul>li>.ol-menu-item>:first-child:hover,.ol-links-pill>nav>ul>li>:is(a,span)[aria-current],.ol-links-pill>nav>ul>li>.ol-menu-item>:first-child[aria-current]{background:var(--primary);color:var(--on-primary);text-decoration:none}
+.ol-links-boxed>nav>ul>li>:is(a,span):hover,.ol-links-boxed>nav>ul>li>.ol-menu-item>:first-child:hover,.ol-links-boxed>nav>ul>li>:is(a,span)[aria-current],.ol-links-boxed>nav>ul>li>.ol-menu-item>:first-child[aria-current]{background:var(--surface);text-decoration:none}
+.ol-links-divided>nav>ul{column-gap:0}.ol-links-divided>nav>ul>li{padding-inline:1rem}.ol-links-divided>nav>ul>li+li{border-inline-start:1px solid var(--border)}
+.ol-links-divided.ol-menu-vertical>nav>ul>li{padding-inline:0}.ol-links-divided.ol-menu-vertical>nav>ul>li+li{border-inline-start:0;border-top:1px solid var(--border)}
 .ol-menu-toggle{display:none;font:inherit;padding:.4rem .9rem;background:transparent;color:inherit;border:1px solid currentColor;border-radius:var(--ol-button-radius,var(--radius));cursor:pointer}
 .ol-account{position:relative}.ol-menu:has(>.ol-account)>.ol-brand~nav{margin-inline-start:auto}
 .ol-account>summary{display:grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid currentColor;border-radius:50%;cursor:pointer;list-style:none}
@@ -185,11 +196,42 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .js .ol-menu-collapse .ol-menu-toggle{display:block}.js .ol-menu-collapse nav{display:none;flex-basis:100%}.js .ol-menu-collapse nav.is-open{display:block}
 .ol-menu-collapse{column-gap:1rem}
 .ol-menu-collapse nav ul{flex-direction:column}
-.ol-menu-horizontal li ul,.ol-menu-horizontal>nav>ul>li.ol-panel>ul,.ol-menu-horizontal>nav>ul>li.ol-panel.is-closed>ul{display:flex;flex-direction:column;flex-wrap:nowrap;position:static;width:auto;max-width:none;min-width:0;gap:0;border:0;box-shadow:none;padding:0 0 0 1rem;background:none;color:inherit}
+:is(.ol-menu-horizontal,.ol-menu-flyout) li ul,.ol-menu-horizontal>nav>ul>li.ol-panel>ul,.ol-menu-horizontal>nav>ul>li.ol-panel.is-closed>ul{display:flex;flex-direction:column;flex-wrap:nowrap;position:static;width:auto;max-width:none;min-width:0;gap:0;border:0;box-shadow:none;padding:0 0 0 1rem;background:none;color:inherit}
 .ol-menu-horizontal>nav>ul>li.ol-panel>ul>li{flex:0 0 auto;margin:0;padding:.35rem 0;border:0}
 .ol-menu-horizontal>nav>ul>li.ol-panel>ul>li.ol-panel-head{padding-inline:0}
 .ol-menu-collapse>.ol-account{order:1;margin-inline-start:auto}.ol-menu-collapse>nav{order:2}
-.ol-menu .ol-sub-toggle,.js .ol-menu .ol-sub-toggle{display:none}
+.ol-menu:not(.ol-menu-accordion) .ol-sub-toggle,.js .ol-menu:not(.ol-menu-accordion) .ol-sub-toggle{display:none}
+.ol-links-divided>nav>ul>li{padding-inline:0}.ol-links-divided>nav>ul>li+li{border-inline-start:0;border-top:1px solid var(--border)}
+}
+/* Présentations et habillage des sous-menus : sur mobile, tout retombe sur la liste dépliée. */
+@media (min-width:640px){
+.ol-drop-surface{--ol-drop:var(--surface)}.ol-drop-primary{--ol-drop:var(--primary)}
+:is(.ol-menu-horizontal,.ol-menu-flyout):is(.ol-drop-surface,.ol-drop-primary) li ul{background:var(--ol-drop)}
+:is(.ol-menu-horizontal,.ol-menu-flyout).ol-drop-primary>nav>ul>li>ul{--primary:var(--on-primary);--text:var(--on-primary);--muted:color-mix(in srgb,var(--on-primary) 82%,transparent);--border:color-mix(in srgb,var(--on-primary) 30%,transparent);--surface:color-mix(in srgb,var(--on-primary) 14%,transparent);--ol-menu-hover:var(--on-primary);color:var(--on-primary)}
+:is(.ol-menu-horizontal,.ol-menu-flyout).ol-frame-border li ul{box-shadow:none}
+:is(.ol-menu-horizontal,.ol-menu-flyout).ol-frame-shadow li ul{border-color:transparent}
+:is(.ol-menu-horizontal,.ol-menu-flyout).ol-frame-accent>nav>ul>li>ul{border-top:3px solid var(--accent)}
+.ol-menu-horizontal li.ol-detail ul{min-width:19rem}
+.ol-menu-horizontal li.ol-detail li>.ol-menu-desc{display:block;margin:-.25rem 0 .4rem;font-size:.875rem;line-height:1.4;color:var(--muted)}
+/* Méga menu : le panneau prend la largeur de la barre; la zone ajoutée sous le lien évite qu'il se ferme en descendant. */
+.ol-menu-horizontal>nav>ul>li.ol-mega{position:static}
+.ol-menu-horizontal>nav>ul>li.ol-panel.ol-mega>ul{left:0;right:0;width:auto;max-width:none}
+.ol-menu-horizontal>nav>ul>li.ol-panel.ol-mega>ul>li:not(.ol-panel-head){flex:1 1 12rem}
+.ol-menu-horizontal>nav>ul>li.ol-mega>.ol-menu-item{position:relative}
+.ol-menu-horizontal>nav>ul>li.ol-mega:is(:hover,.is-open)>.ol-menu-item::after{content:"";position:absolute;top:100%;left:0;right:0;height:1.5rem}
+.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul{max-width:min(47rem,100vw - 2rem);gap:1.25rem 1rem;padding:1rem}
+.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul>li:not(.ol-panel-head){flex:0 0 14rem;margin:0;padding:0;border:0}
+.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul>li.ol-panel-head{margin:0;padding:0 0 .6rem}
+.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul>li.has-children>.ol-menu-item>:first-child{color:var(--primary);font-size:1em;font-weight:700;letter-spacing:normal;text-transform:none}
+.ol-menu-horizontal li.ol-tiles img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;margin-bottom:.5rem;border-radius:var(--radius)}
+/* Onglets : les sous-éléments à gauche, les liens de celui qui est actif à droite. */
+.ol-menu-horizontal>nav>ul>li.ol-tabs>ul{width:min(44rem,100vw - 2rem);min-height:16rem;padding:.5rem 0}
+.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li{position:static;width:14rem;padding:0 1rem}
+.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li:is(:hover,:focus-within,.is-open),.ol-menu-horizontal>nav>ul>li.ol-tabs>ul:not(:has(>li:is(:hover,:focus-within,.is-open)))>li.ol-tab-first{background:var(--surface)}
+.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li.ol-panel-head{padding-block:.25rem .5rem;font-family:var(--font-heading);font-weight:var(--heading-weight)}
+.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li>ul{position:absolute;top:0;bottom:0;left:14rem;right:0;min-width:0;margin:0;padding:.5rem 1.25rem;overflow:auto;background:none;border:0;border-inline-start:1px solid var(--border);border-radius:0;box-shadow:none}
+.ol-menu-horizontal>nav>ul>li.ol-tabs>ul:not(:has(>li:is(:hover,:focus-within,.is-open)))>li.ol-tab-first>ul{display:flex}
+.ol-menu-horizontal li.ol-tabs li li>.ol-menu-desc{display:block;margin:-.25rem 0 .4rem;font-size:.875rem;line-height:1.4;color:var(--muted)}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 `;

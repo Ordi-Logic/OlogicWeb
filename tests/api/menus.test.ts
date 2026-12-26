@@ -162,3 +162,14 @@ describe('bloc Connexion', () => {
     expect(connected).not.toContain('name="password"');
   });
 });
+
+describe('présentations des sous-menus', () => {
+  it('enregistre la présentation et l’image, et complète un menu ancien', async () => {
+    const menu = (await t.admin('POST', '/api/menus', { name: 'Vitrine' })).body;
+    const items = [{ id: 'a', label: 'A', display: 'cards', children: [{ id: 'b', label: 'B', href: '/b', image: '/assets/b.jpg' }] }];
+    const saved = await t.admin('PUT', `/api/menus/${menu._id}`, { ...menu, items });
+    expect(saved.status).toBe(200);
+    expect(saved.body.items[0]).toMatchObject({ display: 'cards', image: '', children: [{ image: '/assets/b.jpg' }] });
+    expect((await t.admin('PUT', `/api/menus/${menu._id}`, { ...saved.body, items: [{ ...items[0], display: 'inconnue' }] })).status).toBe(400);
+  });
+});

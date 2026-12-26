@@ -146,6 +146,8 @@ export const postPeriod = (post: { startDate?: string; endDate?: string }, today
 
 /* ---------- Menus ---------- */
 export const MENU_VISIBILITY = { all: 'Tout le monde', members: 'Personnes connectées', guests: 'Visiteurs non connectés' } as const;
+export const MENU_DISPLAY = { dropdown: 'Liste déroulante', list: 'Liste détaillée', panel: 'Panneau en colonnes', mega: 'Méga menu', cards: 'Cartes avec images', tabs: 'Onglets latéraux' } as const;
+const MENU_DISPLAYS = Object.keys(MENU_DISPLAY) as (keyof typeof MENU_DISPLAY)[];
 const zMenuLeaf = z.object({
   id: zId,
   label: z.string().trim().min(1, 'Libellé requis').max(100),
@@ -157,6 +159,8 @@ const zMenuLeaf = z.object({
   visibility: z.enum(['all', 'members', 'guests']).default('all'),
   /** Texte affiché sous le lien dans un panneau; vide : celui de la catégorie ou de l'article. */
   description: z.string().trim().max(200).default(''),
+  /** Image de la tuile dans un sous-menu en cartes; vide : la couverture de l'article. */
+  image: zImage.default(''),
   /** Pour une catégorie : ses sous-catégories placées en sous-menu. */
   subcategories: z.boolean().default(false),
   /** Pour une catégorie : nombre d'articles récents placés en sous-menu; 0, simple lien. */
@@ -167,8 +171,8 @@ export type MenuLeaf = z.infer<typeof zMenuLeaf>;
 const zMenuGroup = zMenuLeaf.extend({ children: z.array(zMenuLeaf).max(30).default([]) });
 export type MenuGroup = z.infer<typeof zMenuGroup>;
 export const zMenuItem = zMenuLeaf.extend({
-  /** Présentation du sous-menu : liste déroulante (comme dans une application) ou panneau en colonnes. */
-  display: z.enum(['dropdown', 'panel']).default('dropdown'),
+  /** Présentation du sous-menu dans un menu horizontal. */
+  display: z.enum(MENU_DISPLAYS).default('dropdown'),
   children: z.array(zMenuGroup).max(30).default([]),
 });
 export type MenuItem = z.infer<typeof zMenuItem>;

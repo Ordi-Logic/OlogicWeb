@@ -11,17 +11,31 @@ document.addEventListener('click', (e) => {
 
 // Sous-menus : ouverture au toucher et au clavier; Échap ou un clic ailleurs les referme.
 const closeSubmenus = (keep) => {
-  for (const li of document.querySelectorAll('.ol-menu li.is-open')) {
+  // Un accordéon reste comme la personne l'a laissé.
+  for (const li of document.querySelectorAll('.ol-menu:not(.ol-menu-accordion) li.is-open')) {
     if (keep && li.contains(keep)) continue;
     li.classList.remove('is-open');
     li.querySelector('.ol-sub-toggle')?.setAttribute('aria-expanded', 'false');
   }
 };
-// Un sous-menu qui sortirait de l'écran à droite s'ouvre de l'autre côté; un panneau, plus large, est seulement décalé.
+// Un sous-menu qui sortirait de l'écran à droite s'ouvre de l'autre côté; un panneau ou des onglets, plus larges, sont seulement décalés.
+// Le méga menu suit la largeur de la barre et les volets d'onglets restent dans leur cadre.
 const placeSubmenu = (li) => {
   const list = li.querySelector(':scope > ul');
-  if (!list) return;
-  if (li.classList.contains('ol-panel')) {
+  if (!list || li.classList.contains('ol-mega') || li.parentElement.closest('li.ol-tabs')) return;
+  const tabs = li.classList.contains('ol-tabs');
+  if (tabs) {
+    // Les volets sont superposés : le cadre prend la hauteur du plus long.
+    const heights = [...list.querySelectorAll(':scope > li > ul')].map((pane) => {
+      const { display } = pane.style;
+      pane.style.display = 'flex';
+      const height = pane.scrollHeight;
+      pane.style.display = display;
+      return height;
+    });
+    list.style.minHeight = `${Math.max(256, ...heights)}px`;
+  }
+  if (tabs || li.classList.contains('ol-panel')) {
     list.style.marginLeft = '';
     const { left, right } = list.getBoundingClientRect();
     const over = right - document.documentElement.clientWidth + 8;
@@ -37,18 +51,22 @@ for (const type of ['pointerover', 'focusin'])
     if (li) placeSubmenu(li);
   });
 document.addEventListener('click', (e) => {
-  const toggle = e.target.closest?.('.ol-sub-toggle');
+  // « Au clic », un libellé sans adresse ouvre aussi son sous-menu.
+  const toggle = e.target.closest?.('.ol-sub-toggle') ?? e.target.closest?.('.ol-open-click .ol-menu-item > span')?.nextElementSibling;
   closeSubmenus(e.target);
   if (!toggle) return;
   const li = toggle.closest('li');
-  const open = li.classList.toggle('is-open');
+  // Choisir un onglet ne le referme pas.
+  const open = li.classList.toggle('is-open', li.parentElement.closest('li.ol-tabs') ? true : undefined);
   li.classList.toggle('is-closed', !open);
   toggle.setAttribute('aria-expanded', String(open));
   if (open) placeSubmenu(li);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  const li = document.activeElement?.closest('.ol-menu li.has-children');
+  // Dans un panneau ou des onglets, Échap referme tout le sous-menu.
+  const active = document.activeElement?.closest('.ol-menu:not(.ol-menu-accordion) li.has-children');
+  const li = active?.closest('li.ol-panel, li.ol-tabs') ?? active;
   closeSubmenus();
   if (!li) return;
   // `is-closed` l'emporte sur le survol et le focus, jusqu'à ce que l'un d'eux quitte l'élément.

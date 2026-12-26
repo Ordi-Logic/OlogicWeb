@@ -5,17 +5,17 @@ import { defineBlock, type RenderContext } from '../types';
 import { imageProps, pageHref, Placeholder } from '../util';
 import { AccountMenu } from './account';
 
-export interface MenuNode { key: string; label: string; href: string; description: string; panel?: boolean; children: MenuNode[] }
+export interface MenuNode { key: string; label: string; href: string; description: string; image: string; display?: MenuItem['display']; children: MenuNode[] }
 
 /** Traduit un menu en liens : adresses des pages et des catégories, sous-menus d'articles. */
 export function menuNodes(menu: Menu, ctx: RenderContext): MenuNode[] {
-  const post = (p: RenderContext['posts'][number], key: string): MenuNode => ({ key: `${key}-${p._id}`, label: p.title, href: `/articles/${p.slug}`, description: p.excerpt, children: [] });
+  const post = (p: RenderContext['posts'][number], key: string): MenuNode => ({ key: `${key}-${p._id}`, label: p.title, href: `/articles/${p.slug}`, description: p.excerpt, image: p.cover, children: [] });
 
   /** Articles récents d'une catégorie, puis un groupe par sous-catégorie. */
   const articles = (categoryId: string, limit: number, key: string): MenuNode[] => {
     const subs = ctx.categories.filter((c) => c.parentId === categoryId);
     const own = postsIn(ctx, categoryId).filter((p) => !subs.some((s) => p.categories.includes(s._id)));
-    const groups = subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: categoryHref(s), description: s.description, children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) }));
+    const groups = subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: categoryHref(s), description: s.description, image: '', children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) }));
     return [...own.slice(0, limit).map((p) => post(p, key)), ...groups.filter((g) => g.children.length)];
   };
 
@@ -25,7 +25,7 @@ export function menuNodes(menu: Menu, ctx: RenderContext): MenuNode[] {
     const own = postsIn(ctx, categoryId).filter((p) => !subs.some((s) => p.categories.includes(s._id)));
     return [
       ...own.slice(0, limit).map((p) => post(p, key)),
-      ...subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: categoryHref(s), description: s.description, children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) })),
+      ...subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: categoryHref(s), description: s.description, image: '', children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) })),
     ];
   };
 
@@ -36,42 +36,59 @@ export function menuNodes(menu: Menu, ctx: RenderContext): MenuNode[] {
     if ((item.pageId && !page) || (item.categoryId && !category)) return null;
     const href = page ? pageHref(page) : category ? categoryHref(category) : item.href;
     const added = !category ? [] : item.subcategories ? subcategories(category._id, item.articles, item.id) : item.articles ? articles(category._id, item.articles, item.id) : [];
-    return { key: item.id, label: item.label, href, description: item.description || category?.description || '', children: [...children, ...added] };
+    return { key: item.id, label: item.label, href, description: item.description || category?.description || '', image: item.image ?? '', children: [...children, ...added] };
   };
   const list = <T extends MenuLeaf>(items: T[], make: (item: T) => MenuNode | null) => items.map(make).filter((n) => n !== null);
 
   return list<MenuItem>(menu.items, (item) => {
     const children = list<MenuGroup>(item.children, (group) => node(group, list<MenuLeaf>(group.children, (leaf) => node(leaf, []))));
     const made = node(item, children);
-    return made && { ...made, panel: item.display === 'panel' };
+    return made && { ...made, display: item.display };
   });
 }
 
-/** `toggles` ajoute les boutons d'ouverture des sous-menus, au toucher et au clavier. */
-export function MenuLinks({ menuId, ctx, toggles, idPrefix = '' }: { menuId: string; ctx: RenderContext; toggles?: boolean; idPrefix?: string }) {
+/** Classes du sous-menu selon sa présentation; `mega` et `tiles` reprennent les colonnes du panneau. */
+const DISPLAY_CLASS: Record<MenuItem['display'], string> = { dropdown: '', list: 'ol-detail', panel: 'ol-panel', mega: 'ol-panel ol-mega', cards: 'ol-panel ol-tiles', tabs: 'ol-tabs' };
+/** Présentations qui affichent la description de l'élément principal en titre. */
+const TITLED = new Set<MenuItem['display']>(['panel', 'mega', 'cards', 'tabs']);
+
+/** `toggles` ajoute les boutons d'ouverture des sous-menus, au toucher et au clavier, et les images des cartes. */
+export function MenuLinks({ menuId, ctx, toggles, accordion, idPrefix = '' }: { menuId: string; ctx: RenderContext; toggles?: boolean; accordion?: boolean; idPrefix?: string }) {
   const menu = ctx.menus.find((m) => m._id === menuId);
   if (!menu) return null;
-  const link = (n: MenuNode) => (n.href ? <a href={n.href} aria-current={n.href === ctx.path ? 'page' : undefined}>{n.label}</a> : <span>{n.label}</span>);
+  const current = (n: MenuNode): boolean => n.href === ctx.path || n.children.some(current);
+  const link = (n: MenuNode, image?: boolean) => {
+    const content = image && n.image ? <><img {...imageProps(ctx, n.image, '14rem')} alt="" loading="lazy" />{n.label}</> : n.label;
+    return n.href ? <a href={n.href} aria-current={n.href === ctx.path ? 'page' : undefined}>{content}</a> : <span>{content}</span>;
+  };
   const about = (n: MenuNode) => n.description && <p className="ol-menu-desc">{n.description}</p>;
-  const list = (nodes: MenuNode[], id?: string, heading?: string) => (
-    <ul id={id}>
-      {heading && <li className="ol-panel-head">{heading}</li>}
-      {nodes.map((n) => {
-        if (!n.children.length) return <li key={n.key}>{link(n)}{about(n)}</li>;
-        const sub = `sm-${idPrefix}-${n.key}`;
-        return (
-          <li key={n.key} className={n.panel ? 'has-children ol-panel' : 'has-children'}>
-            <div className="ol-menu-item">
-              {link(n)}
-              {toggles && <button type="button" className="ol-sub-toggle" aria-expanded="false" aria-controls={sub} aria-label={`Sous-menu ${n.label}`} />}
-            </div>
-            {!n.panel && about(n)}
-            {list(n.children, sub, n.panel ? n.description : '')}
-          </li>
-        );
-      })}
-    </ul>
-  );
+  /** `parent` : présentation du sous-menu dont `nodes` est le premier étage. */
+  const list = (nodes: MenuNode[], id?: string, heading?: string, parent?: MenuItem['display']) => {
+    const firstTab = parent === 'tabs' ? nodes.find((n) => n.children.length) : undefined;
+    const image = toggles && parent === 'cards';
+    return (
+      <ul id={id}>
+        {heading && <li className="ol-panel-head">{heading}</li>}
+        {nodes.map((n) => {
+          if (!n.children.length) return <li key={n.key}>{link(n, image)}{about(n)}</li>;
+          const sub = `sm-${idPrefix}-${n.key}`;
+          const titled = n.display !== undefined && TITLED.has(n.display);
+          const open = accordion && current(n);
+          const classes = ['has-children', n.display && DISPLAY_CLASS[n.display], n === firstTab && 'ol-tab-first', open && 'is-open'].filter(Boolean).join(' ');
+          return (
+            <li key={n.key} className={classes}>
+              <div className="ol-menu-item">
+                {link(n, image)}
+                {toggles && <button type="button" className="ol-sub-toggle" aria-expanded={open ? 'true' : 'false'} aria-controls={sub} aria-label={`Sous-menu ${n.label}`} />}
+              </div>
+              {!titled && about(n)}
+              {list(n.children, sub, titled ? n.description : '', n.display)}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
   return list(menuNodes(menu, ctx));
 }
 
@@ -85,34 +102,61 @@ export const menu = defineBlock({
     orientation: z.enum(['horizontal', 'vertical']).default('horizontal'),
     logo: zImage.default(''),
     showSiteName: z.boolean().default(false),
+    submenu: z.enum(['open', 'accordion', 'flyout']).default('open'),
+    openOn: z.enum(['hover', 'click']).default('hover'),
+    align: z.enum(['auto', 'left', 'center', 'right', 'justify']).default('auto'),
+    linkStyle: z.enum(['underline', 'pill', 'boxed', 'divided']).default('underline'),
+    dropBackground: z.enum(['page', 'surface', 'primary']).default('page'),
+    dropFrame: z.enum(['both', 'border', 'shadow', 'accent']).default('both'),
     collapse: z.boolean().default(true),
     showAccount: z.boolean().default(false),
   }),
-  defaults: { menuId: '', orientation: 'horizontal', logo: '', showSiteName: false, collapse: true, showAccount: false },
+  defaults: { menuId: '', orientation: 'horizontal', submenu: 'open', openOn: 'hover', align: 'auto', linkStyle: 'underline', dropBackground: 'page', dropFrame: 'both', logo: '', showSiteName: false, collapse: true, showAccount: false },
   defaultSpan: 12,
   fields: [
     { key: 'menuId', label: 'Menu à afficher', kind: 'menu' },
     { key: 'orientation', label: 'Orientation', kind: 'select', options: [{ value: 'horizontal', label: 'Horizontale' }, { value: 'vertical', label: 'Verticale' }] },
+    { key: 'submenu', label: 'Sous-menus', kind: 'select', when: { key: 'orientation', is: 'vertical' }, options: [{ value: 'open', label: 'Toujours dépliés' }, { value: 'accordion', label: 'Accordéon' }, { value: 'flyout', label: 'Volet sur le côté' }] },
+    { key: 'openOn', label: 'Ouverture des sous-menus', kind: 'select', options: [{ value: 'hover', label: 'Au survol' }, { value: 'click', label: 'Au clic' }] },
+    { key: 'align', label: 'Alignement des liens', kind: 'select', when: { key: 'orientation', is: 'horizontal' }, options: [{ value: 'auto', label: 'Automatique' }, { value: 'left', label: 'À gauche' }, { value: 'center', label: 'Au centre' }, { value: 'right', label: 'À droite' }, { value: 'justify', label: 'Répartis sur la largeur' }] },
+    { key: 'linkStyle', label: 'Style des liens', kind: 'select', options: [{ value: 'underline', label: 'Souligné' }, { value: 'pill', label: 'Pastille' }, { value: 'boxed', label: 'Encadré' }, { value: 'divided', label: 'Séparateurs' }] },
+    { key: 'dropBackground', label: 'Fond des sous-menus', kind: 'select', options: [{ value: 'page', label: 'Fond du site' }, { value: 'surface', label: 'Surface' }, { value: 'primary', label: 'Couleur principale' }] },
+    { key: 'dropFrame', label: 'Cadre des sous-menus', kind: 'select', options: [{ value: 'both', label: 'Bordure et ombre' }, { value: 'border', label: 'Bordure seule' }, { value: 'shadow', label: 'Ombre seule' }, { value: 'accent', label: 'Ligne colorée en haut' }] },
     { key: 'logo', label: 'Logo', kind: 'image', help: 'Affiché à gauche de la barre; mène à l’accueil.' },
     { key: 'showSiteName', label: 'Afficher le nom du site', kind: 'toggle' },
     { key: 'collapse', label: 'Replier sur mobile', kind: 'toggle' },
     { key: 'showAccount', label: 'Icône de compte', kind: 'toggle', help: 'Connexion, inscription, profil et déconnexion.' },
   ],
-  render: ({ props, ctx, blockId }) => (
-    <div className={`ol-menu ol-menu-${props.orientation}${props.collapse ? ' ol-menu-collapse' : ''}`}>
-      {(props.logo || props.showSiteName) && (
-        <a className="ol-brand" href="/">
-          {/* À côté du nom, le logo est décoratif; seul, il nomme le lien. */}
-          {props.logo && <img {...imageProps(ctx, props.logo, '12rem')} alt={props.showSiteName ? '' : ctx.siteName} />}
-          {props.showSiteName && ctx.siteName}
-        </a>
-      )}
-      {props.collapse && <button type="button" className="ol-menu-toggle" aria-expanded="false" aria-controls={`nav-${blockId}`}>Menu</button>}
-      <nav id={`nav-${blockId}`} aria-label={ctx.menus.find((m) => m._id === props.menuId)?.name ?? 'Menu'}>
-        <MenuLinks menuId={props.menuId} ctx={ctx} toggles idPrefix={blockId} />
-        {!ctx.menus.some((m) => m._id === props.menuId) && <Placeholder ctx={ctx}>Choisissez un menu dans le panneau Contenu</Placeholder>}
-      </nav>
-      {props.showAccount && <AccountMenu ctx={ctx} />}
-    </div>
-  ),
+  render: ({ props, ctx, blockId }) => {
+    const vertical = props.orientation === 'vertical';
+    // Les réglages par défaut n'ajoutent aucune classe.
+    const classes = [
+      'ol-menu',
+      `ol-menu-${props.orientation}`,
+      props.collapse && 'ol-menu-collapse',
+      vertical && props.submenu !== 'open' && `ol-menu-${props.submenu}`,
+      props.openOn === 'click' && 'ol-open-click',
+      !vertical && props.align !== 'auto' && `ol-align-${props.align}`,
+      props.linkStyle !== 'underline' && `ol-links-${props.linkStyle}`,
+      props.dropBackground !== 'page' && `ol-drop-${props.dropBackground}`,
+      props.dropFrame !== 'both' && `ol-frame-${props.dropFrame}`,
+    ].filter(Boolean).join(' ');
+    return (
+      <div className={classes}>
+        {(props.logo || props.showSiteName) && (
+          <a className="ol-brand" href="/">
+            {/* À côté du nom, le logo est décoratif; seul, il nomme le lien. */}
+            {props.logo && <img {...imageProps(ctx, props.logo, '12rem')} alt={props.showSiteName ? '' : ctx.siteName} />}
+            {props.showSiteName && ctx.siteName}
+          </a>
+        )}
+        {props.collapse && <button type="button" className="ol-menu-toggle" aria-expanded="false" aria-controls={`nav-${blockId}`}>Menu</button>}
+        <nav id={`nav-${blockId}`} aria-label={ctx.menus.find((m) => m._id === props.menuId)?.name ?? 'Menu'}>
+          <MenuLinks menuId={props.menuId} ctx={ctx} toggles accordion={vertical && props.submenu === 'accordion'} idPrefix={blockId} />
+          {!ctx.menus.some((m) => m._id === props.menuId) && <Placeholder ctx={ctx}>Choisissez un menu dans le panneau Contenu</Placeholder>}
+        </nav>
+        {props.showAccount && <AccountMenu ctx={ctx} />}
+      </div>
+    );
+  },
 });

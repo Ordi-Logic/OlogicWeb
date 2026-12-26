@@ -1,22 +1,23 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CornerDownRight, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { categoryTree, MENU_VISIBILITY, newId, type Category, type Menu, type MenuGroup, type MenuItem, type MenuLeaf } from '@ologic/shared';
+import { categoryTree, MENU_DISPLAY, MENU_VISIBILITY, newId, type Category, type Menu, type MenuGroup, type MenuItem, type MenuLeaf } from '@ologic/shared';
 import { api, useAction, useApi, useCan, type PageSummary } from '../api';
 import { LinkInput } from '../components/LinkInput';
+import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, Empty, fmtDate, Loader, moveItem, NumberField, PageHead, SelectField, showError, TextField, toast, Toggle } from '../ui';
 
 /** Élément à n'importe quel niveau; seuls les deux premiers ont des sous-éléments. */
 type Node = MenuLeaf & { children?: Node[]; display?: MenuItem['display'] };
 interface Choices { pages: PageSummary[]; categories: Category[] }
 
-const leaf = (): MenuLeaf => ({ id: newId(), label: '', pageId: '', categoryId: '', href: '', visibility: 'all', description: '', subcategories: false, articles: 0 });
+const leaf = (): MenuLeaf => ({ id: newId(), label: '', pageId: '', categoryId: '', href: '', visibility: 'all', description: '', image: '', subcategories: false, articles: 0 });
 const LEVELS = 3;
 /** Identifiants des éléments, à tous les niveaux. */
 const allIds = (list: Node[]): string[] => list.flatMap((n) => [n.id, ...allIds(n.children ?? [])]);
 interface Folding { closed: ReadonlySet<string>; toggle: (id: string) => void }
 
-function ItemRow({ node, level, choices, folding, onChange, onMove, onRemove }: { node: Node; level: number; choices: Choices; folding: Folding; onChange: (n: Node) => void; onMove: (by: number) => void; onRemove: () => void }) {
+function ItemRow({ node, level, tile, choices, folding, onChange, onMove, onRemove }: { node: Node; level: number; /** Sous-élément d'un sous-menu en cartes. */ tile?: boolean; choices: Choices; folding: Folding; onChange: (n: Node) => void; onMove: (by: number) => void; onRemove: () => void }) {
   const { pages, categories } = choices;
   const page = pages.find((p) => p._id === node.pageId);
   const target = node.pageId ? `page:${node.pageId}` : node.categoryId ? `cat:${node.categoryId}` : '';
@@ -60,22 +61,23 @@ function ItemRow({ node, level, choices, folding, onChange, onMove, onRemove }: 
             {node.categoryId && level < LEVELS && <Toggle label="Sous-catégories en sous-menu" checked={Boolean(node.subcategories)} onChange={(subcategories) => onChange({ ...node, subcategories })} />}
             {node.categoryId && <NumberField label="Articles en sous-menu" help="0 : simple lien vers la catégorie." min={0} max={20} value={node.articles} onChange={(articles) => onChange({ ...node, articles })} />}
             {level === 1 && (children.length > 0 || (node.categoryId && (node.articles > 0 || node.subcategories))) && (
-              <SelectField label="Présentation du sous-menu" value={node.display ?? 'dropdown'} options={[{ value: 'dropdown', label: 'Liste déroulante' }, { value: 'panel', label: 'Panneau en colonnes' }]} onChange={(v) => onChange({ ...node, display: v as MenuItem['display'] })} />
+              <SelectField label="Présentation du sous-menu" help="Dans un menu horizontal." value={node.display ?? 'dropdown'} options={Object.entries(MENU_DISPLAY).map(([value, label]) => ({ value, label }))} onChange={(v) => onChange({ ...node, display: v as MenuItem['display'] })} />
             )}
             <TextField label="Description" value={node.description ?? ''} help={level === 1 ? 'Titre affiché en haut du panneau.' : node.categoryId ? 'Affichée dans un panneau; vide : celle de la catégorie.' : 'Affichée sous le lien dans un panneau.'} onChange={(description) => onChange({ ...node, description })} />
+            {tile && <ImageInput label="Image de la carte" value={node.image ?? ''} onChange={(image) => onChange({ ...node, image })} />}
           </div>
         </>
       ) : (
         <div className="menu-summary">
           {fold}
           <strong>{node.label || 'Sans libellé'}</strong>
-          <span>{[destination, node.visibility !== 'all' && MENU_VISIBILITY[node.visibility], node.display === 'panel' && 'Panneau'].filter(Boolean).join(' · ')}</span>
+          <span>{[destination, node.visibility !== 'all' && MENU_VISIBILITY[node.visibility], node.display && node.display !== 'dropdown' && MENU_DISPLAY[node.display]].filter(Boolean).join(' · ')}</span>
           {actions}
         </div>
       )}
       {children.length > 0 && (
         <div className="menu-children">
-          {children.map((c, n) => <ItemRow key={c.id} node={c} level={level + 1} choices={choices} folding={folding} onChange={(x) => setChildren(children.map((y) => (y.id === x.id ? x : y)))} onMove={(by) => setChildren(moveItem(children, n, by))} onRemove={() => setChildren(children.filter((y) => y.id !== c.id))} />)}
+          {children.map((c, n) => <ItemRow key={c.id} node={c} level={level + 1} tile={node.display === 'cards'} choices={choices} folding={folding} onChange={(x) => setChildren(children.map((y) => (y.id === x.id ? x : y)))} onMove={(by) => setChildren(moveItem(children, n, by))} onRemove={() => setChildren(children.filter((y) => y.id !== c.id))} />)}
         </div>
       )}
     </div>
