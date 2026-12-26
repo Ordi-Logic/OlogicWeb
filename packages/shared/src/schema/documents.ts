@@ -358,6 +358,24 @@ export type Settings = z.infer<typeof zSettings>;
 
 export const zPassword = z.string().min(10, 'Le mot de passe doit compter au moins 10 caractères').max(200);
 export const zEmail = z.string().trim().toLowerCase().pipe(z.email('Adresse courriel invalide')).pipe(z.string().max(200));
+
+/** Serveur d'envoi saisi dans l'administration. Enregistré à part des réglages : il n'est ni exporté ni consultable. */
+export const zSmtp = z
+  .object({
+    host: z.string().trim().min(1, 'Serveur SMTP requis').max(255).regex(/^[A-Za-z0-9.:_-]+$/, 'Nom de serveur invalide (ex. : smtp.exemple.com)'),
+    port: z.number().int().min(1, 'Port invalide').max(65535, 'Port invalide'),
+    /** `tls` : chiffré dès la connexion; `starttls` : chiffrement exigé après la connexion; `none` : en clair. */
+    security: z.enum(['starttls', 'tls', 'none']),
+    user: z.string().trim().max(200).default(''),
+    /** Vide à l'enregistrement : inchangé. */
+    password: z.string().max(500).default(''),
+    from: zEmail,
+    fromName: z.string().trim().max(100).default(''),
+  });
+export type SmtpConfig = z.infer<typeof zSmtp>;
+/** Ce que l'administration reçoit : jamais le mot de passe. */
+export interface MailSettings { source: 'interface' | 'env' | null; config: (Omit<SmtpConfig, 'password'> & { hasPassword: boolean }) | null }
+
 export type UserStatus = 'unconfirmed' | 'pending' | 'active';
 export interface PublicUser {
   _id: string;

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { newId, zEmail, zPassword } from '@ologic/shared';
 import { createLock, HttpError } from '../errors';
 import type { Env } from '../env';
-import { memberMail, type SendMail } from '../mail';
+import { memberMail, type Mailer } from '../mail';
 import { getSettings } from '../render/context';
 import type { Store, UserDoc } from '../store';
 import { hashPassword, verifyPassword } from './passwords';
@@ -32,22 +32,22 @@ const Field = ({ label, name, type = 'text', value, autoComplete, help, required
 const Note = ({ children, error }: { children: ReactNode; error?: boolean }) => <p className="ol-form-status" role={error ? 'alert' : 'status'} data-state={error ? 'error' : 'ok'}>{children}</p>;
 const Submit = ({ children }: { children: ReactNode }) => <button type="submit" className="ol-button ol-button-solid">{children}</button>;
 
-export function registerMembers(app: FastifyInstance, { store, env, sendMail, authenticate, view }: { store: Store; env: Env; sendMail: SendMail | null; authenticate: Authenticate; view: SendView }) {
+export function registerMembers(app: FastifyInstance, { store, env, mailer, authenticate, view }: { store: Store; env: Env; mailer: Mailer; authenticate: Authenticate; view: SendView }) {
   const lock = createLock();
   // Sans PUBLIC_URL, un en-tête Host falsifié détournerait les liens envoyés.
-  const canMail = Boolean(sendMail && env.publicUrl);
+  const canMail = () => Boolean(mailer.send && env.publicUrl);
   const canRegister = async () => (await getSettings(store)).registration;
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 16 * 1024 });
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const assertMail = () => {
-    if (!canMail) throw new HttpError(404, "L'envoi de courriels n'est pas configuré");
+    if (!canMail()) throw new HttpError(404, "L'envoi de courriels n'est pas configuré");
   };
 
   /** Sans attendre : la durée de la réponse ne doit pas révéler si l'adresse est connue. */
   const send = (req: FastifyRequest, to: string, subject: string, text: string) => {
     void getSettings(store)
-      .then(({ siteName }) => sendMail!(memberMail(siteName, to, subject, text)))
+      .then(({ siteName }) => mailer.send?.(memberMail(siteName, to, subject, text)))
       .catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
   };
   const newToken = () => {
@@ -132,7 +132,7 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
           {v.totp && <Field label="Code de vérification" name="code" autoComplete="one-time-code" />}
           <Submit>Se connecter</Submit>
         </form>
-        {canMail && <p><a href="/espace-membre/mot-de-passe">Mot de passe oublié</a></p>}
+        {canMail() && <p><a href="/espace-membre/mot-de-passe">Mot de passe oublié</a></p>}
         {(await canRegister()) && <p><a href="/espace-membre/inscription">Créer un compte</a></p>}
       </>
     ));
@@ -161,11 +161,11 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
     view(req, reply, 'Créer un compte', (
       <form className="ol-member" method="post" action="/espace-membre/inscription">
         {error && <Note error>{error}</Note>}
-        <p>{canMail ? 'Vous recevrez un courriel pour confirmer votre adresse et choisir un mot de passe. Un administrateur devra ensuite approuver votre compte.' : 'Un administrateur devra approuver votre compte avant votre première connexion.'}</p>
+        <p>{canMail() ? 'Vous recevrez un courriel pour confirmer votre adresse et choisir un mot de passe. Un administrateur devra ensuite approuver votre compte.' : 'Un administrateur devra approuver votre compte avant votre première connexion.'}</p>
         <div className="ol-hp" aria-hidden="true"><label>Ne pas remplir <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
         <Field label="Nom" name="name" autoComplete="name" />
         <Field label="Courriel" name="email" type="email" autoComplete="email" />
-        {!canMail && (
+        {!canMail() && (
           <>
             <Field label="Mot de passe" name="password" type="password" autoComplete="new-password" help="Au moins 10 caractères." />
             <Field label="Répéter le mot de passe" name="again" type="password" autoComplete="new-password" />
@@ -215,7 +215,7 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
       return registerForm(req, reply, parsed.error.issues[0].message);
     }
     const { name, email } = parsed.data;
-    if (!canMail) return registerDirect(req, reply, name, email);
+    if (!canMail()) return registerDirect(req, reply, name, email);
     await lock(async () => {
       await store.users.deleteMany({ status: 'unconfirmed', 'token.expiresAt': { $lt: new Date().toISOString() } });
       const known = await store.users.findOne({ email });
@@ -298,7 +298,7 @@ export function registerMembers(app: FastifyInstance, { store, env, sendMail, au
     });
     if (!before) return expired(req, reply);
     if (before.status !== 'unconfirmed') return view(req, reply, 'Mot de passe enregistré', <p><a href={LOGIN_PATH}>Se connecter</a></p>);
-    if (canMail)
+    if (canMail())
       for (const admin of await store.users.find({ role: 'admin' }).toArray())
         send(req, admin.email, 'Compte à approuver', `${before.name} (${before.email}) a confirmé son adresse et attend votre approbation :\n${env.publicUrl}/admin/utilisateurs\n`);
     return view(req, reply, 'Adresse confirmée', <p>Un administrateur doit maintenant approuver votre compte. Vous recevrez un courriel quand ce sera fait.</p>);

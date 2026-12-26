@@ -9,13 +9,13 @@ import type { Store } from '../store';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
 import type { Images } from '../images';
-import { submissionMail, type SendMail } from '../mail';
+import { submissionMail, type Mailer } from '../mail';
 import { escapeHtml } from '../sanitize';
 import { getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
 import { CategoryView, Message, PostView, renderDocument } from './document';
 import { isReservedForm, publicContent } from './visibility';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, sendMail: SendMail | null, images: Images, authenticate: Authenticate) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', reply.request.user ? 'private, no-cache' : 'no-cache').send(body);
 
@@ -81,7 +81,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const ctx = await withImages(await withLayouts({ ...s.ctx, title, url: '' }, data, { sections: [] }, others), others);
     return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
   };
-  registerMembers(app, { store, env, sendMail, authenticate, view });
+  registerMembers(app, { store, env, mailer, authenticate, view });
 
   app.get<{ Params: { id: string } }>('/api/pages/:id/preview', { config: { access: 'lecture' } }, async (req, reply) => {
     const page = await store.pages.findOne({ _id: req.params.id });
@@ -143,9 +143,10 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     if (!trapped) {
       await store.submissions.insertOne({ _id: newId(), formId: form._id, values: result.values, page, createdAt: new Date().toISOString() });
       // Sans attendre : la réponse est enregistrée, et le visiteur n'a pas à subir la lenteur ou la panne du serveur SMTP.
-      if (form.notifyEmail && sendMail) {
+      const { send } = mailer;
+      if (form.notifyEmail && send) {
         const { siteName } = await getSettings(store);
-        void sendMail(submissionMail(form, result.values, { to: form.notifyEmail, siteName, page, publicUrl: env.publicUrl }))
+        void send(submissionMail(form, result.values, { to: form.notifyEmail, siteName, page, publicUrl: env.publicUrl }))
           .catch((e: unknown) => req.log.warn(e, 'Avis de formulaire non envoyé'));
       }
     }

@@ -7,7 +7,7 @@ import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize, typeLookup } from '../normalize';
 
 const { EJSON } = BSON;
-const HIDDEN = new Set(['sessions']);
+const HIDDEN = new Set(['sessions', 'mail']);
 const READ_ONLY: Record<string, string> = {
   users: 'Utilisez la page Utilisateurs pour modifier les comptes',
   revisions: 'Les révisions ne sont pas modifiables',

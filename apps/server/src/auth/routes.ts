@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { newId, zEmail, zPassword, zRole } from '@ologic/shared';
 import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
-import { memberMail, type SendMail } from '../mail';
+import { memberMail, type Mailer } from '../mail';
 import { seedSite } from '../seed';
 import { getSettings } from '../render/context';
 import { closeSession, openSession, publicUser } from './plugin';
@@ -17,7 +17,7 @@ export type Authenticate = (email: string, password: string, code: string) => Pr
 const zUserName = z.string().trim().min(1, 'Nom requis').max(200);
 const limit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
-export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, sendMail: SendMail | null, publicUrl: string) {
+export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, mailer: Mailer, publicUrl: string) {
   const lock = createLock();
   let setupToken: string | null = null;
   if ((await store.users.countDocuments({}, { limit: 1 })) === 0) {
@@ -170,10 +170,11 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   app.post<{ Params: { id: string } }>('/api/users/:id/approve', admin, async (req) => {
     const user = await store.users.findOneAndUpdate({ _id: req.params.id, status: 'pending' }, { $set: { status: 'active' } }, { returnDocument: 'after' });
     if (!user) throw new HttpError(409, "Ce compte n'attend pas d'approbation");
-    if (sendMail) {
+    const { send } = mailer;
+    if (send) {
       const { siteName } = await getSettings(store);
       const link = publicUrl ? `\nConnexion : ${publicUrl}/espace-membre/connexion\n` : '';
-      void sendMail(memberMail(siteName, user.email, 'Compte approuvé', `Votre compte est approuvé : vous pouvez vous connecter.\n${link}`)).catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
+      void send(memberMail(siteName, user.email, 'Compte approuvé', `Votre compte est approuvé : vous pouvez vous connecter.\n${link}`)).catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
     }
     return publicUser(user);
   });

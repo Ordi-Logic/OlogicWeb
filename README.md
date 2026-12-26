@@ -138,11 +138,17 @@ Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse d
 
 Une page, une section ou un bloc peut être réservé aux personnes connectées (champ « Visible par » de l'éditeur, puis « Publier »). Le serveur retire ce contenu avant de répondre à un visiteur anonyme ; une page réservée le renvoie à la connexion. Les membres se connectent avec le bloc Connexion ou sur `/espace-membre/connexion`. Tout compte actif, d'administration compris, voit le contenu réservé.
 
-Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Chaque compte inscrit attend l'approbation d'un administrateur. Avec `SMTP_URL`, `MAIL_FROM` et `PUBLIC_URL`, le visiteur confirme d'abord son adresse par un lien valable 48 heures et y choisit son mot de passe. Sans eux, il choisit son mot de passe à l'inscription et **son adresse n'est pas vérifiée** : n'approuvez que les personnes que vous reconnaissez. « Mot de passe oublié » (réservé aux membres) demande l'envoi de courriels.
+Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Chaque compte inscrit attend l'approbation d'un administrateur. Avec l'[envoi de courriels](#envoi-de-courriels) et `PUBLIC_URL`, le visiteur confirme d'abord son adresse par un lien valable 48 heures et y choisit son mot de passe. Sans eux, il choisit son mot de passe à l'inscription et **son adresse n'est pas vérifiée** : n'approuvez que les personnes que vous reconnaissez. « Mot de passe oublié » (réservé aux membres) demande l'envoi de courriels.
 
 Sur `/espace-membre`, chacun change son nom ; les membres y changent aussi leur mot de passe.
 
 Limites : les images de la médiathèque restent accessibles à qui connaît leur adresse ; les articles ne peuvent pas être réservés ; un lien de menu saisi à la main vers une page réservée reste visible. L'adresse `espace-membre` est réservée : renommez avant la mise à jour une page qui la porterait.
+
+## Envoi de courriels
+
+Un administrateur configure le serveur dans « Réglages » : un serveur SMTP, ou un fournisseur (Mailgun, SendGrid, Brevo, Postmark, Gmail) par son service SMTP. Le changement s'applique sans redémarrage, et « Envoyer un essai » le vérifie. `SMTP_URL` et `MAIL_FROM` dans `.env` restent utilisables ; la configuration de l'administration les remplace tant qu'elle existe.
+
+Le mot de passe SMTP est enregistré **en clair** dans le stockage (et donc dans les copies complètes). L'administration ne le réaffiche pas, et il n'est ni dans les exports, ni dans les sauvegardes internes, ni dans « Base de données ». Les liens envoyés aux membres demandent toujours `PUBLIC_URL`.
 
 ## Comptes et connexion
 
@@ -177,4 +183,4 @@ Limites : ce n'est pas un instantané (un contenu modifié pendant la copie peut
 - L'export JSON et les sauvegardes internes ne contiennent ni les comptes ni les réponses aux formulaires. Les sauvegardes internes ne contiennent pas non plus les images. Pour une copie complète, utilisez la copie automatique ci-dessus.
 - Les jetons d'API sont enregistrés en clair dans le stockage. L'administration ne les réaffiche pas et les exports les omettent, mais protégez l'accès à la base ou au dossier.
 - Les sources d'API ne peuvent pas appeler le réseau local, sauf les serveurs nommés dans `API_ALLOW_PRIVATE_HOSTS`.
-- Les réponses aux formulaires se consultent dans l'administration. Pour être averti par courriel, indiquez `SMTP_URL` et `MAIL_FROM` dans `.env`, puis une adresse dans chaque formulaire. La réponse reste enregistrée si l'envoi échoue (l'échec est noté dans le journal). L'adresse figure dans les exports de formulaires.
+- Les réponses aux formulaires se consultent dans l'administration. Pour être averti par courriel, configurez l'[envoi de courriels](#envoi-de-courriels), puis indiquez une adresse dans chaque formulaire. La réponse reste enregistrée si l'envoi échoue (l'échec est noté dans le journal). L'adresse figure dans les exports de formulaires.

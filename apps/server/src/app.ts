@@ -15,7 +15,7 @@ import type { Store } from './store';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import { createImages } from './images';
-import { createMailer, registerMail, type SendMail } from './mail';
+import { createMailer, createMailService, registerMail, type SendMail } from './mail';
 import { registerPublic } from './render/routes';
 import { registerBrowser } from './routes/browser';
 import { registerMedia } from './routes/media';
@@ -58,8 +58,9 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
 
   await upgradeData(store);
   registerAuth(app, store, env);
+  const mailer = await createMailService(store, sendMail);
   const data = createDataService(store, env.allowedPrivateHosts);
-  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, sendMail, env.publicUrl);
+  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl);
   registerPages(app, store, data);
   registerResources(app, store, data);
   const images = createImages(store);
@@ -67,7 +68,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerBrowser(app, store);
   registerTransfer(app, store);
   registerUpdate(app, fetchRelease);
-  registerMail(app, sendMail, env.publicUrl);
+  registerMail(app, mailer, env.publicUrl);
   registerBackups(app, backups);
   app.all('/api/*', { config: { access: 'public' } }, async () => {
     throw new HttpError(404, "Cette adresse d'API n'existe pas");
@@ -80,6 +81,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, sendMail, images, authenticate);
+  registerPublic(app, store, data, env, mailer, images, authenticate);
   return app;
 }
