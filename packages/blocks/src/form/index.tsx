@@ -39,15 +39,27 @@ export const form = defineBlock({
   label: 'Formulaire',
   icon: 'ClipboardList',
   description: "Formulaire créé dans l'éditeur de formulaires",
-  schema: z.object({ formId: z.string().max(64).default('') }),
-  defaults: { formId: '' },
+  schema: z.object({
+    formId: z.string().max(64).default(''),
+    display: z.enum(['inline', 'button', 'link']).default('inline'),
+    triggerLabel: z.string().max(120).default(''),
+    buttonStyle: z.enum(['solid', 'outline']).default('solid'),
+    modalTitle: z.string().max(200).default(''),
+  }),
+  defaults: { formId: '', display: 'inline', triggerLabel: '', buttonStyle: 'solid', modalTitle: '' },
   defaultSpan: 6,
-  fields: [{ key: 'formId', label: 'Formulaire à afficher', kind: 'form' }],
+  fields: [
+    { key: 'formId', label: 'Formulaire à afficher', kind: 'form' },
+    { key: 'display', label: 'Affichage', kind: 'select', options: [{ value: 'inline', label: 'Dans la page' }, { value: 'button', label: 'Bouton ouvrant une fenêtre' }, { value: 'link', label: 'Lien ouvrant une fenêtre' }] },
+    { key: 'triggerLabel', label: 'Texte du bouton ou du lien', kind: 'text', help: 'Pour l’affichage en bouton ou en lien. Vide : le nom du formulaire.' },
+    { key: 'buttonStyle', label: 'Style du bouton', kind: 'select', when: { key: 'display', is: 'button' }, options: [{ value: 'solid', label: 'Plein' }, { value: 'outline', label: 'Contour' }] },
+    { key: 'modalTitle', label: 'Titre de la fenêtre', kind: 'text', help: 'Pour l’affichage en bouton ou en lien. Vide : le texte du bouton.' },
+  ],
   render: ({ props, ctx, blockId }) => {
     const def = ctx.forms.find((f) => f._id === props.formId);
     if (!def) return <Placeholder ctx={ctx}>Choisissez un formulaire dans le panneau Contenu</Placeholder>;
     const sent = ctx.formSent === def._id;
-    return (
+    const content = (
       <form className="ol-form" id={`form-${def._id}`} method="post" action={`/forms/${def._id}`}>
         <input type="hidden" name="_page" value={ctx.path} />
         <div className="ol-hp" aria-hidden="true"><label>Ne pas remplir <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
@@ -57,6 +69,21 @@ export const form = defineBlock({
         </p>
         <button type="submit" className="ol-button ol-button-solid">{def.submitLabel}</button>
       </form>
+    );
+    if (props.display === 'inline') return content;
+    const label = props.triggerLabel || def.name;
+    const title = props.modalTitle || label;
+    return (
+      <div className="ol-form-modal">
+        <button type="button" data-modal="" aria-haspopup="dialog" className={props.display === 'link' ? 'ol-modal-link' : `ol-button ol-button-${props.buttonStyle}`}>{label}</button>
+        {ctx.mode === 'public' && (
+          <dialog className="ol-modal" aria-label={title}>
+            <button type="button" data-modal-close="" className="ol-modal-close" aria-label="Fermer">×</button>
+            <h2>{title}</h2>
+            {content}
+          </dialog>
+        )}
+      </div>
     );
   },
 });

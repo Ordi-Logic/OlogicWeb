@@ -97,6 +97,10 @@ Le bloc Tableau affiche jusqu'à 1000 lignes d'une collection ou d'une API. La r
 
 Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. Le lecteur YouTube ou Vimeo n'est chargé qu'au clic du visiteur ; ces deux domaines sont les seuls autorisés en cadre par la politique de sécurité (`apps/server/src/app.ts`).
 
+### Formulaires
+
+Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un lien qui l'ouvre dans une fenêtre (réglage « Affichage »). Sans JavaScript, le formulaire reste affiché dans la page.
+
 ### Blocs modèles
 
 Un bloc modèle est un format réutilisable, fait de un ou plusieurs blocs, avec des champs à remplir : par exemple une activité dont seuls la date, l'heure et le lieu changent. Dans « Blocs modèles », créez-le, ajoutez ses champs (texte, texte long, date, heure ou liste de choix), composez-le dans l'éditeur visuel et écrivez `{{nom}}` là où la valeur doit paraître, puis « Enregistrer ». Le nom d'un champ prime sur la variable du site de même nom.

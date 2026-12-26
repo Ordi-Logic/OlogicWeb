@@ -110,3 +110,25 @@ describe('variables', () => {
     expect(out).toContain('href="/a?x={{tel}}"');
   });
 });
+
+describe('formulaire dans une fenêtre', () => {
+  const forms = [{ _id: 'f1', name: 'Contact', fields: [], submitLabel: 'Envoyer', successMessage: 'Merci' }] as unknown as RenderContext['forms'];
+
+  it('reste dans la page par défaut', () => {
+    const out = html('form', { formId: 'f1' }, { forms });
+    expect(out).toContain('class="ol-form"');
+    expect(out).not.toContain('<dialog');
+  });
+  it('s’ouvre par un bouton ou un lien', () => {
+    const button = html('form', { formId: 'f1', display: 'button', buttonStyle: 'outline', triggerLabel: 'Écrivez-nous' }, { forms });
+    expect(button).toContain('ol-button-outline">Écrivez-nous</button><dialog class="ol-modal" aria-label="Écrivez-nous"');
+    const link = html('form', { formId: 'f1', display: 'link', modalTitle: 'Nous joindre' }, { forms });
+    expect(link).toContain('class="ol-modal-link">Contact</button>');
+    expect(link).toContain('<h2>Nous joindre</h2><form class="ol-form"');
+  });
+  it('ne montre que le bouton dans l’éditeur', () => {
+    const out = html('form', { formId: 'f1', display: 'button' }, { forms, mode: 'edit' });
+    expect(out).toContain('data-modal');
+    expect(out).not.toContain('<dialog');
+  });
+});

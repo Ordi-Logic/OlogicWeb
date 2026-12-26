@@ -1,4 +1,4 @@
-// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement.
+// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement et fenêtres de formulaire.
 document.documentElement.classList.add('js');
 
 document.addEventListener('click', (e) => {
@@ -222,6 +222,32 @@ function setupCarousel(root) {
   refresh();
 }
 document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.ol-carousel').forEach(setupCarousel));
+
+// Fenêtres de formulaire : le navigateur gère le focus et la touche Échap.
+document.addEventListener('click', (e) => {
+  const trigger = e.target.closest?.('button[data-modal]');
+  if (trigger) trigger.nextElementSibling?.showModal();
+  e.target.closest?.('[data-modal-close]')?.closest('dialog').close();
+});
+// Un clic sur le voile ferme la fenêtre. L'appui doit y avoir commencé : une sélection qui déborde ne ferme rien.
+let pressed = null;
+const onBackdrop = (e) => {
+  if (!e.target.matches?.('dialog.ol-modal')) return false;
+  const { left, right, top, bottom } = e.target.getBoundingClientRect();
+  return e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom;
+};
+document.addEventListener('pointerdown', (e) => { pressed = onBackdrop(e) ? e.target : null; });
+document.addEventListener('click', (e) => {
+  if (pressed === e.target && onBackdrop(e)) e.target.close();
+  pressed = null;
+});
+// Retour après un envoi classique : la fenêtre s'ouvre sur le message.
+document.addEventListener('DOMContentLoaded', () => {
+  for (const status of document.querySelectorAll('.ol-modal .ol-form-status[data-state]')) {
+    const dialog = status.closest('dialog');
+    if (!document.querySelector('dialog.ol-modal[open]')) dialog.showModal();
+  }
+});
 
 document.addEventListener('submit', async (e) => {
   const form = e.target.closest?.('.ol-form');
