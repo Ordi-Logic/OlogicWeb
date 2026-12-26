@@ -22,7 +22,7 @@ import { modele } from './modele';
 import { map } from './map';
 import { downloads } from './downloads';
 
-/** Blocs disponibles, dans l'ordre de la palette. Pour en ajouter un : créer son dossier, puis l'inscrire ici. */
+/** Blocs disponibles. La palette de l'éditeur les trie par libellé. Pour en ajouter un : créer son dossier, puis l'inscrire ici. */
 export const BLOCKS: BlockDefinition[] = [title, hero, menu, paragraph, image, carousel, video, cards, accordion, downloads, map, separator, indexBlock, footer, share, login, search, form, articles, datalist, table, modele];
 
 const byType = new Map(BLOCKS.map((b) => [b.type, b]));

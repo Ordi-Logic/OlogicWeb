@@ -19,6 +19,9 @@ const draggable = (drag: Drag, name: string) => ({
   onDragEnd: () => useEditor.setState({ drag: null, drop: null }),
 });
 
+const byName = new Intl.Collator('fr', { sensitivity: 'base' }).compare;
+const PALETTE_BLOCKS = BLOCKS.filter((b) => b.type !== 'modele').sort((a, b) => byName(a.label, b.label));
+
 /** La section visée : celle de l'emplacement choisi, sinon celle de la sélection. */
 function targetSection() {
   const { target, selection, content } = useEditor.getState();
@@ -46,7 +49,7 @@ export function Palette() {
       <div className="panel-body">
         {tab === 'blocs' && (
           <div className="palette-list">
-            {BLOCKS.filter((b) => b.type !== 'modele').map((b) => {
+            {PALETTE_BLOCKS.map((b) => {
               const Icon = ICONS[b.icon] ?? Box;
               return <button key={b.type} type="button" className="palette-item" title={b.description} data-type={b.type} onClick={() => addBlock(b.type)} {...draggable({ kind: 'new', type: b.type, span: b.defaultSpan }, b.label)}><Icon size={18} />{b.label}</button>;
             })}
@@ -54,7 +57,7 @@ export function Palette() {
             {!template && (
               <>
                 <h3>Blocs modèles</h3>
-                {templates.map((t) => (
+                {[...templates].sort((a, b) => byName(a.name, b.name)).map((t) => (
                   <button key={t._id} type="button" className="palette-item" title={t.description} data-template={t._id}
                     onClick={() => useEditor.setState({ pending: { templateId: t._id, sectionId: targetSection(), placement: useEditor.getState().target?.placement } })}
                     {...draggable({ kind: 'new', type: 'modele', span: 12, templateId: t._id }, t.name)}><Box size={18} />{t.name}</button>
