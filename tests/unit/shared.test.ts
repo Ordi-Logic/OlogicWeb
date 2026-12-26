@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactRows, cssProblem, effectivePlacements, isSafeHref, layoutCss, overlaps, resolveCollisions, safeCss, slugify, zBlock, zCss, zForm, zLayout, validateSubmission, zSlug, type Placement } from '@ologic/shared';
+import { compactRows, cssProblem, effectivePlacements, isSafeHref, layoutCss, overlaps, resolveCollisions, safeCss, slugify, zBlock, zCss, zForm, zLayout, validateSubmission, zSlug, tokensCss, zTokens, type Placement, type Tokens } from '@ologic/shared';
 
 const p = (col: number, span: number, row: number, rowSpan = 1): Placement => ({ col, span, row, rowSpan });
 const block = (id: string, desktop: Placement, extra = {}) => zBlock.parse({ id, type: 'title', layout: { desktop }, ...extra });
@@ -69,5 +69,26 @@ describe('validation', () => {
     ] });
     expect(validateSubmission(form, { courriel: 'x', choix: 'B' }).errors).toMatchObject({ courriel: expect.any(String), choix: expect.any(String), ok: expect.any(String) });
     expect(validateSubmission(form, { courriel: 'a@b.ca', ok: 'on', intrus: 1 })).toMatchObject({ ok: true, values: { courriel: 'a@b.ca', choix: '', ok: true } });
+  });
+});
+
+describe('thème', () => {
+  it('n’émet que les réglages de composants choisis', () => {
+    const css = tokensCss(zTokens.parse({ parts: { 'field-radius': '999px', h1: '40px' } }));
+    expect(css).toContain('--ol-field-radius:999px;');
+    expect(css).toContain('--ol-h1:40px;');
+    expect(css).not.toContain('--ol-button');
+  });
+  it('accepte un thème enregistré avant les réglages de composants', () => {
+    const old: Partial<Tokens> = zTokens.parse({});
+    delete old.parts;
+    expect(tokensCss(old as Tokens)).not.toContain('--ol-');
+  });
+  it('donne un fond à un en-tête fixe', () => {
+    expect(tokensCss(zTokens.parse({ parts: { 'header-position': 'sticky' } }))).toContain('--ol-header-bg:var(--bg);');
+  });
+  it('refuse un réglage inconnu ou une valeur dangereuse', () => {
+    expect(zTokens.safeParse({ parts: { inconnu: '1px' } }).success).toBe(false);
+    expect(zTokens.safeParse({ parts: { 'field-bg': 'red;}body{display:none' } }).success).toBe(false);
   });
 });

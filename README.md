@@ -113,6 +113,10 @@ Le bloc Connexion affiche un formulaire (ou un lien) pour s'identifier, puis le 
 
 Écrivez `{{nom}}` dans le texte d'un bloc, ou choisissez la variable dans la barre d'outils de l'éditeur de texte. Fournies : `date`, `heure`, `jour`, `mois`, `annee`, `site`, `page` et `visiteur` (nom de la personne connectée, vide sinon). Vos propres variables et le fuseau horaire se règlent dans « Réglages ». Elles s'appliquent aussi au titre, au résumé et au texte des articles (`page` y désigne le titre de l'article). Les variables ne s'appliquent ni aux liens et images des blocs, ni aux données liées. L'heure est celle du chargement de la page.
 
+### Thèmes
+
+L'onglet « Réglages » d'un thème fixe les couleurs, les polices et les mesures. L'onglet « Composants » ajuste les champs de formulaire, les boutons, les cartes et blocs, les titres et liens, l'en-tête, le menu et le pied de page ; l'aperçu « Composants » les montre tous. Un réglage « Par défaut » suit les réglages généraux. Les réglages choisis deviennent des variables CSS `--ol-…` ; le CSS du site garde la priorité. La liste se trouve dans `packages/shared/src/parts.ts`.
+
 ### Ajouter un modèle de page ou un thème fourni
 
 Exportez-le depuis l'administration, déposez le fichier dans `templates/pages` ou `templates/themes`, puis ajoutez-le aux listes de `apps/server/src/templates.ts`.

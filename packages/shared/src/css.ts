@@ -1,6 +1,7 @@
 import { compactRows, effectivePlacements } from './grid';
 import type { Box, Device, Layout, ResponsiveStyle, Style } from './schema/layout';
 import { FONTS, type FontKey, type Tokens } from './schema/documents';
+import { PART_KEYS } from './parts';
 
 export const MEDIA: Record<Exclude<Device, 'desktop'>, string> = {
   tablet: '@media (max-width: 1023px)',
@@ -22,6 +23,8 @@ export function styleToCss(style?: Style): string {
   if (!style) return '';
   let out = box('margin', style.margin) + box('padding', style.padding);
   for (const [key, prop] of SIMPLE) if (style[key]) out += `${prop}:${style[key] as string};`;
+  // La couleur choisie pour un bloc l'emporte sur la couleur des titres du thème.
+  if (style.color) out += `--ol-heading-color:${style.color};`;
   if (style.borderWidth) out += `border-width:${style.borderWidth};border-style:solid;`;
   if (style.maxHeight) out += 'overflow:auto;';
   if (style.backgroundImage) out += `background-image:url("${style.backgroundImage}");background-size:cover;background-position:center;`;
@@ -108,10 +111,23 @@ export function fontFaces(keys: FontKey[]): string {
     .join('\n');
 }
 
+/** Variables des seuls réglages choisis. Les thèmes enregistrés auparavant n'ont pas de `parts`. */
+function partsCss(t: Tokens): string {
+  const parts = t.parts ?? {};
+  let out = PART_KEYS.map((key) => (parts[key] ? `--ol-${key}:${parts[key]};` : '')).join('');
+  if (parts['header-position'] === 'sticky') {
+    // Le plan n'est posé qu'ici : un thème qui positionne l'en-tête garde son empilement habituel.
+    out += '--ol-header-z:40;';
+    // Un en-tête fixe et transparent laisserait voir le contenu qui défile dessous.
+    if (!parts['header-bg']) out += '--ol-header-bg:var(--bg);';
+  }
+  return out;
+}
+
 export function tokensCss(t: Tokens): string {
   const c = t.colors;
   const size = (n: number) => `${Number((t.scale ** n).toFixed(3))}rem`;
   return `${fontFaces([t.fontHeading, t.fontBody])}
-:root{--bg:${c.background};--surface:${c.surface};--text:${c.text};--muted:${c.muted};--primary:${c.primary};--on-primary:${c.onPrimary};--accent:${c.accent};--border:${c.border};--font-heading:${FONTS[t.fontHeading].stack};--font-body:${FONTS[t.fontBody].stack};--heading-weight:${t.headingWeight};--base:${t.baseSize};--lh:${t.lineHeight};--radius:${t.radius};--space:${t.space};--container:${t.containerWidth};--h1:${size(5)};--h2:${size(3.5)};--h3:${size(2)};--h4:${size(1)};}
+:root{--bg:${c.background};--surface:${c.surface};--text:${c.text};--muted:${c.muted};--primary:${c.primary};--on-primary:${c.onPrimary};--accent:${c.accent};--border:${c.border};--font-heading:${FONTS[t.fontHeading].stack};--font-body:${FONTS[t.fontBody].stack};--heading-weight:${t.headingWeight};--base:${t.baseSize};--lh:${t.lineHeight};--radius:${t.radius};--space:${t.space};--container:${t.containerWidth};--h1:${size(5)};--h2:${size(3.5)};--h3:${size(2)};--h4:${size(1)};${partsCss(t)}}
 `;
 }

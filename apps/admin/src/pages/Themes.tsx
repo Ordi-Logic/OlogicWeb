@@ -6,8 +6,10 @@ import { FONTS, fontFaces, zTokens, type Content, type Device, type FontKey, typ
 import { api, useAction, useApi, useCan } from '../api';
 import { CodeEditor } from '../components/CodeEditor';
 import { ColorInput } from '../components/ColorInput';
+import { ThemeParts } from '../components/ThemeParts';
 import { SiteFrame } from '../editor/SiteFrame';
 import { CssInput } from '../editor/StylePanel';
+import { themeSample } from '../editor/themeSample';
 import { Button, confirmAction, download, Field, Loader, PageHead, SelectField, showError, TextArea, TextField, toast } from '../ui';
 
 function ThemeSample({ t }: { t: Tokens }) {
@@ -67,7 +69,8 @@ const FONT_OPTIONS = Object.entries(FONTS).map(([value, f]) => ({ value, label: 
 
 function ThemeForm({ theme }: { theme: Theme }) {
   const [d, setD] = useState(theme);
-  const [tab, setTab] = useState<'reglages' | 'css'>('reglages');
+  const [tab, setTab] = useState<'reglages' | 'composants' | 'css'>('reglages');
+  const [preview, setPreview] = useState<'accueil' | 'composants'>('accueil');
   const [device, setDevice] = useState<Device>('desktop');
   const context = useApi<{ ctx: RenderContext; header: Content | null; footer: Content | null }>('editor/context');
   const settings = useApi<Settings>('settings');
@@ -82,22 +85,26 @@ function ThemeForm({ theme }: { theme: Theme }) {
   }, [dirty]);
   const tokens = (patch: Partial<Tokens>) => setD({ ...d, tokens: { ...d.tokens, ...patch } });
   const size = (key: 'baseSize' | 'lineHeight' | 'radius' | 'space' | 'containerWidth' | 'headingWeight', label: string) => <CssInput label={label} value={d.tokens[key]} onChange={(v) => v && tokens({ [key]: v })} />;
-  const content = home.data?.published ?? home.data?.draft;
+  const homeContent = home.data?.published ?? home.data?.draft;
+  const shown = context.data && (preview === 'composants' ? themeSample(context.data.ctx) : homeContent && { content: homeContent, ctx: context.data.ctx });
   return (
     <div className="theme-editor">
       <PageHead title={d.name || 'Thème'}>
+        <SelectField label="Aperçu" value={preview} options={[{ value: 'accueil', label: 'Page d’accueil' }, { value: 'composants', label: 'Composants' }]} onChange={(v) => setPreview(v as typeof preview)} />
         <SelectField label="Écran" value={device} options={[{ value: 'desktop', label: 'Ordinateur' }, { value: 'tablet', label: 'Tablette' }, { value: 'mobile', label: 'Mobile' }]} onChange={(v) => setDevice(v as Device)} />
         {admin && <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => save.mutate(d, { onSuccess: () => toast('Thème enregistré'), onError: showError })}>Enregistrer</Button>}
       </PageHead>
       <div className="theme-main">
         <div className="panel">
-          <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={tab === 'reglages'} onClick={() => setTab('reglages')}>Réglages</button><button type="button" role="tab" aria-selected={tab === 'css'} onClick={() => setTab('css')}>CSS du site</button></div>
+          <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={tab === 'reglages'} onClick={() => setTab('reglages')}>Réglages</button><button type="button" role="tab" aria-selected={tab === 'composants'} onClick={() => { setTab('composants'); setPreview('composants'); }}>Composants</button><button type="button" role="tab" aria-selected={tab === 'css'} onClick={() => setTab('css')}>CSS du site</button></div>
           <fieldset className="plain panel-body" disabled={!admin}>
             {tab === 'css' ? (
               <>
-                <p className="hint">Variables utiles : <code>--primary</code>, <code>--accent</code>, <code>--surface</code>, <code>--space</code>, <code>--radius</code>. Classes : <code>.ol-section</code>, <code>.ol-b-title</code>, <code>.ol-card</code>, <code>.ol-button</code>.</p>
+                <p className="hint">Variables utiles : <code>--primary</code>, <code>--accent</code>, <code>--surface</code>, <code>--space</code>, <code>--radius</code>. Classes : <code>.ol-section</code>, <code>.ol-b-title</code>, <code>.ol-card</code>, <code>.ol-button</code>. Les réglages de l’onglet Composants deviennent des variables <code>--ol-…</code>, par exemple <code>--ol-field-radius</code>.</p>
                 <CodeEditor label="CSS du site" height="calc(100vh - 330px)" readOnly={!admin} value={d.css} onChange={(css) => setD((x) => ({ ...x, css }))} />
               </>
+            ) : tab === 'composants' ? (
+              <ThemeParts value={d.tokens.parts} onChange={(parts) => tokens({ parts })} />
             ) : (
               <>
                 <TextField label="Nom" value={d.name} onChange={(name) => setD({ ...d, name })} />
@@ -113,7 +120,7 @@ function ThemeForm({ theme }: { theme: Theme }) {
             )}
           </fieldset>
         </div>
-        <div className="stage">{context.data && content && <SiteFrame content={content} ctx={context.data.ctx} theme={d} header={context.data.header} footer={context.data.footer} device={device} />}</div>
+        <div className="stage">{context.data && shown && <SiteFrame content={shown.content} ctx={shown.ctx} theme={d} header={context.data.header} footer={context.data.footer} device={device} />}</div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { RESERVED_SLUGS, SLUG_RE, zCss, zHref, zId, zImage, zStamps, zVisibility } from './common';
 import { zLayout } from './layout';
+import { PART_KEYS } from '../parts';
 
 /** `membre` n'a accès qu'au contenu réservé du site : placé en premier, `hasRole` lui refuse l'administration. */
 export const ROLES = ['membre', 'lecture', 'ecriture', 'admin'] as const;
@@ -226,6 +227,8 @@ export const zTokens = z.object({
   radius: zCss.default('8px'),
   space: zCss.default('16px'),
   containerWidth: zCss.default('1160px'),
+  /** Réglages des composants, voir parts.ts. */
+  parts: z.partialRecord(z.enum(PART_KEYS), zCss).default({}),
 });
 export type Tokens = z.infer<typeof zTokens>;
 export const zTheme = z.object({
