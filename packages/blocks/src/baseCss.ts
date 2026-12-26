@@ -42,6 +42,10 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-menu>nav>ul>li>a,.ol-menu>nav>ul>li>span,.ol-menu>nav>ul>li>.ol-menu-item>:first-child{font-size:var(--ol-menu-size,1em);font-weight:var(--ol-menu-weight);text-transform:var(--ol-menu-transform)}
 .ol-menu nav a:hover,.ol-menu nav a[aria-current]{color:var(--ol-menu-hover)}
 .ol-menu-item{display:flex;align-items:center;justify-content:space-between;gap:.35rem}
+/* Un libellé sans adresse n'est pas du texte à sélectionner : main s'il ouvre un sous-menu, flèche sinon. */
+.ol-menu nav span{cursor:default}
+:is(.ol-menu-horizontal,.ol-menu-flyout,.ol-menu-accordion) .ol-menu-item>span{cursor:pointer}
+.ol-menu-horizontal li.ol-panel li .ol-menu-item>span{cursor:default}
 .ol-sub-toggle{display:none;flex:none;width:1.5rem;height:1.5rem;padding:0;background:none;color:inherit;border:0;cursor:pointer}
 .js .ol-sub-toggle{display:grid;place-items:center}
 .ol-sub-toggle::before{content:"";width:.4rem;height:.4rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.1rem) rotate(45deg)}

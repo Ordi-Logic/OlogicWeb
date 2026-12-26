@@ -38,6 +38,11 @@ test('présentations des sous-menus, accordéon, volet et ouverture au clic', as
   const link = (name: string) => nav.getByRole('link', { name, exact: true });
   const shot = (name: string) => visitor.screenshot({ path: `test-results/menu-${name}.png` });
   const away = () => visitor.mouse.move(600, 790);
+  /** Déplace le pointeur pas à pas jusqu'au lien : le sous-menu doit rester ouvert en chemin. */
+  const glide = async (name: string) => {
+    const box = (await link(name).boundingBox())!;
+    await visitor.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 20 });
+  };
 
   await visitor.goto(`${ready.url}/barre`);
   await link('Liste').hover();
@@ -51,10 +56,15 @@ test('présentations des sous-menus, accordéon, volet et ouverture au clic', as
   const mega = (await nav.locator('li.ol-mega > ul').boundingBox())!;
   expect(Math.abs(mega.width - bar.width)).toBeLessThan(2);
   await shot('mega');
-  await link('Méga détail deux').hover({ steps: 20 });
+  // D'abord droit vers le bas, à travers l'espace sous le lien, puis vers la colonne.
+  const top = (await link('Méga').boundingBox())!;
+  await visitor.mouse.move(top.x + top.width / 2, mega.y + 20, { steps: 20 });
+  await glide('Méga détail deux');
   await expect(link('Méga détail deux')).toBeVisible();
   await away();
 
+  // Un libellé sans adresse qui ouvre un sous-menu montre la main, comme un lien.
+  await expect(nav.getByText('Cartes', { exact: true })).toHaveCSS('cursor', 'pointer');
   await nav.getByText('Cartes', { exact: true }).hover();
   await expect(nav.locator('li.ol-tiles img').first()).toBeVisible();
   await expect(link('Cartes détail un')).toBeInViewport();
@@ -69,7 +79,11 @@ test('présentations des sous-menus, accordéon, volet et ouverture au clic', as
   await link('Onglets deux').hover();
   await expect(link('Onglets autre')).toBeVisible();
   await expect(link('Onglets détail un')).toBeHidden();
-  await link('Onglets autre').hover({ steps: 20 });
+  // À l'horizontale jusqu'au volet : en diagonale, on passerait par l'onglet voisin, qui prendrait la place.
+  const tab = (await link('Onglets deux').boundingBox())!;
+  const target = (await link('Onglets autre').boundingBox())!;
+  await visitor.mouse.move(target.x + target.width / 2, tab.y + tab.height / 2, { steps: 20 });
+  await glide('Onglets autre');
   await expect(link('Onglets autre')).toBeVisible();
   await away();
   await nav.getByRole('button', { name: 'Sous-menu Onglets', exact: true }).press('Enter');
@@ -102,6 +116,8 @@ test('présentations des sous-menus, accordéon, volet et ouverture au clic', as
   await visitor.mouse.click(600, 790);
   await expect(link('Liste un')).toBeVisible();
   await shot('accordeon');
+  await nav.getByText('Cartes', { exact: true }).click();
+  await expect(link('Cartes un')).toBeVisible();
 
   await visitor.goto(`${ready.url}/volet`);
   await link('Liste').hover();

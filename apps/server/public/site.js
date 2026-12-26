@@ -51,8 +51,8 @@ for (const type of ['pointerover', 'focusin'])
     if (li) placeSubmenu(li);
   });
 document.addEventListener('click', (e) => {
-  // « Au clic », un libellé sans adresse ouvre aussi son sous-menu.
-  const toggle = e.target.closest?.('.ol-sub-toggle') ?? e.target.closest?.('.ol-open-click .ol-menu-item > span')?.nextElementSibling;
+  // « Au clic » et en accordéon, un libellé sans adresse ouvre aussi son sous-menu.
+  const toggle = e.target.closest?.('.ol-sub-toggle') ?? e.target.closest?.(':is(.ol-open-click, .ol-menu-accordion) .ol-menu-item > span')?.nextElementSibling;
   closeSubmenus(e.target);
   if (!toggle) return;
   const li = toggle.closest('li');
