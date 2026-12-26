@@ -103,6 +103,8 @@ Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. 
 
 Les catégories ont deux niveaux au plus, et un article peut en avoir plusieurs. Chacune a sa page `/categories/adresse`, qui comprend les articles de ses sous-catégories. Dans un menu, un élément « Catégorie » est un simple lien, ou un sous-menu de ses articles récents (« Articles en sous-menu »), regroupés par sous-catégorie. Au démarrage, une catégorie saisie en texte par une version antérieure devient une vraie catégorie. L'adresse `categories` est réservée : renommez avant la mise à jour une page qui la porterait.
 
+Le bloc Menu peut afficher un logo (« Logo ») à gauche de la barre, avec ou sans le nom du site ; il mène à l'accueil.
+
 Le bloc Menu peut afficher une icône de compte (« Icône de compte ») : connexion et inscription pour un visiteur ; profil, déconnexion et, pour l'équipe, administration pour une personne connectée.
 
 Le bloc Connexion affiche un formulaire (ou un lien) pour s'identifier, puis le nom, « Mon compte » et « Se déconnecter ».

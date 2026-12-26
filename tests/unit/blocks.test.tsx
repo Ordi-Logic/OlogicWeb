@@ -27,6 +27,11 @@ describe('adresses de vidéo', () => {
 });
 
 describe('nouveaux blocs', () => {
+  it('place le logo avant le nom du site', () => {
+    expect(html('menu', { logo: '/assets/logo.svg', showSiteName: true })).toContain('<a class="ol-brand" href="/"><img src="/assets/logo.svg" alt=""/>Site</a>');
+    expect(html('menu', { logo: '/assets/logo.svg' })).toContain('alt="Site"/></a>');
+    expect(html('menu')).not.toContain('ol-brand');
+  });
   it('ne charge aucun lecteur avant le clic', () => {
     const out = html('video', { url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Visite' });
     expect(out).not.toContain('<iframe');

@@ -27,6 +27,7 @@ a{color:var(--primary);text-underline-offset:.18em}
 .ol-button:hover{filter:brightness(.92)}
 .ol-menu{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 2rem}
 .ol-brand{font-family:var(--font-heading);font-weight:var(--heading-weight);font-size:1.25rem;color:inherit;text-decoration:none}
+.ol-brand{display:flex;align-items:center;gap:.6rem}.ol-brand img{width:auto;height:2.5rem;max-width:12rem;object-fit:contain}
 .ol-menu ul,.ol-footer nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1.5rem}
 .ol-menu{position:relative}.ol-menu li{position:relative}.ol-menu nav a,.ol-menu nav span{display:block;padding:.4rem 0;color:inherit;text-decoration:none}
 .ol-menu nav a:hover,.ol-menu nav a[aria-current]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.4em}
@@ -161,6 +162,7 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 @media (max-width:639px){
 .ol-cards:not(.ol-gallery){grid-template-columns:minmax(0,1fr)}
 .js .ol-menu-collapse .ol-menu-toggle{display:block}.js .ol-menu-collapse nav{display:none;flex-basis:100%}.js .ol-menu-collapse nav.is-open{display:block}
+.ol-menu-collapse{column-gap:1rem}
 .ol-menu-collapse nav ul{flex-direction:column}
 .ol-menu-horizontal li ul,.ol-menu-horizontal>nav>ul>li.ol-panel>ul,.ol-menu-horizontal>nav>ul>li.ol-panel.is-closed>ul{display:flex;flex-direction:column;flex-wrap:nowrap;position:static;min-width:0;gap:0;border:0;box-shadow:none;padding:0 0 0 1rem;background:none;color:inherit}
 .ol-menu-horizontal>nav>ul>li.ol-panel>ul>li{flex:0 0 auto;padding:.35rem 0;border:0}

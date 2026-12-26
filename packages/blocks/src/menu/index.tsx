@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { Menu, MenuGroup, MenuItem, MenuLeaf } from '@ologic/shared';
+import { zImage, type Menu, type MenuGroup, type MenuItem, type MenuLeaf } from '@ologic/shared';
 import { categoryHref, postsIn } from '../categories';
 import { defineBlock, type RenderContext } from '../types';
-import { pageHref, Placeholder } from '../util';
+import { imageProps, pageHref, Placeholder } from '../util';
 import { AccountMenu } from './account';
 
 export interface MenuNode { key: string; label: string; href: string; description: string; panel?: boolean; children: MenuNode[] }
@@ -83,22 +83,30 @@ export const menu = defineBlock({
   schema: z.object({
     menuId: z.string().max(64).default(''),
     orientation: z.enum(['horizontal', 'vertical']).default('horizontal'),
+    logo: zImage.default(''),
     showSiteName: z.boolean().default(false),
     collapse: z.boolean().default(true),
     showAccount: z.boolean().default(false),
   }),
-  defaults: { menuId: '', orientation: 'horizontal', showSiteName: false, collapse: true, showAccount: false },
+  defaults: { menuId: '', orientation: 'horizontal', logo: '', showSiteName: false, collapse: true, showAccount: false },
   defaultSpan: 12,
   fields: [
     { key: 'menuId', label: 'Menu à afficher', kind: 'menu' },
     { key: 'orientation', label: 'Orientation', kind: 'select', options: [{ value: 'horizontal', label: 'Horizontale' }, { value: 'vertical', label: 'Verticale' }] },
+    { key: 'logo', label: 'Logo', kind: 'image', help: 'Affiché à gauche de la barre; mène à l’accueil.' },
     { key: 'showSiteName', label: 'Afficher le nom du site', kind: 'toggle' },
     { key: 'collapse', label: 'Replier sur mobile', kind: 'toggle' },
     { key: 'showAccount', label: 'Icône de compte', kind: 'toggle', help: 'Connexion, inscription, profil et déconnexion.' },
   ],
   render: ({ props, ctx, blockId }) => (
     <div className={`ol-menu ol-menu-${props.orientation}${props.collapse ? ' ol-menu-collapse' : ''}`}>
-      {props.showSiteName && <a className="ol-brand" href="/">{ctx.siteName}</a>}
+      {(props.logo || props.showSiteName) && (
+        <a className="ol-brand" href="/">
+          {/* À côté du nom, le logo est décoratif; seul, il nomme le lien. */}
+          {props.logo && <img {...imageProps(ctx, props.logo, '12rem')} alt={props.showSiteName ? '' : ctx.siteName} />}
+          {props.showSiteName && ctx.siteName}
+        </a>
+      )}
       {props.collapse && <button type="button" className="ol-menu-toggle" aria-expanded="false" aria-controls={`nav-${blockId}`}>Menu</button>}
       <nav id={`nav-${blockId}`} aria-label={ctx.menus.find((m) => m._id === props.menuId)?.name ?? 'Menu'}>
         <MenuLinks menuId={props.menuId} ctx={ctx} toggles idPrefix={blockId} />
