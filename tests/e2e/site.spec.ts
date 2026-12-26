@@ -114,7 +114,7 @@ test('carrousel manuel et automatique', async ({ admin, ready, problems, browser
     return res.json();
   };
   const page = await api('post', 'pages', { title: 'Photos' });
-  const images = ['ville', 'plante', 'vagues'].map((name) => ({ src: `/assets/demo/${name}.svg`, alt: name }));
+  const images = ['ville', 'plante', 'vagues', 'formes'].map((name) => ({ src: `/assets/demo/${name}.svg`, alt: name }));
   const block = (id: string, row: number, props: object) => ({ id, type: 'carousel', props: { images, ...props }, layout: { desktop: { col: 1, span: 12, row, rowSpan: 1 } } });
   const blocks = [block('m', 1, {}), block('a', 2, { mode: 'auto', delay: 2 })];
   const saved = await api('put', `pages/${page._id}`, { version: page.version, slug: page.slug, draft: { ...page.draft, layout: { sections: [{ id: 's1', blocks }] } } });
@@ -131,9 +131,12 @@ test('carrousel manuel et automatique', async ({ admin, ready, problems, browser
   await expect(manual.getByRole('img', { name: 'plante' })).toBeInViewport({ ratio: 0.9 });
   await manual.getByRole('button', { name: 'Image précédente' }).click();
   await manual.getByRole('button', { name: 'Image précédente' }).click();
-  await expect(current(manual)).toHaveAccessibleName('Image 3');
-  await manual.getByRole('button', { name: 'Image 1' }).click();
+  await expect(current(manual)).toHaveAccessibleName('Image 4');
+  await expect(manual.getByRole('img', { name: 'formes' })).toBeInViewport({ ratio: 0.9 });
+  // Le retour à la première image traverse toutes les autres sans s'arrêter en chemin.
+  await manual.getByRole('button', { name: 'Image suivante' }).click();
   await expect(manual.getByRole('img', { name: 'ville' })).toBeInViewport({ ratio: 0.9 });
+  await expect(current(manual)).toHaveAccessibleName('Image 1');
 
   await auto.scrollIntoViewIfNeeded();
   await visitor.mouse.move(0, 0);

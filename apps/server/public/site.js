@@ -195,7 +195,8 @@ function setupCarousel(root) {
   const go = (index) => {
     mark((index + slides.length) % slides.length);
     const left = slides[current].getBoundingClientRect().left - track.getBoundingClientRect().left;
-    track.scrollBy({ left, behavior: still.matches ? 'auto' : 'smooth' });
+    // Position absolue : un défilement relatif (scrollBy) s'arrêterait à la première image traversée (scroll-snap-stop).
+    track.scrollTo({ left: track.scrollLeft + left, behavior: still.matches ? 'auto' : 'smooth' });
     schedule();
   };
   const refresh = () => {
