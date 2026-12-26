@@ -100,7 +100,7 @@ function ThemeForm({ theme }: { theme: Theme }) {
           <fieldset className="plain panel-body" disabled={!admin}>
             {tab === 'css' ? (
               <>
-                <p className="hint">Variables utiles : <code>--primary</code>, <code>--accent</code>, <code>--surface</code>, <code>--space</code>, <code>--radius</code>. Classes : <code>.ol-section</code>, <code>.ol-b-title</code>, <code>.ol-card</code>, <code>.ol-button</code>. Les réglages de l’onglet Composants deviennent des variables <code>--ol-…</code>, par exemple <code>--ol-field-radius</code>.</p>
+                <p className="hint">Variables utiles : <code>--primary</code>, <code>--accent</code>, <code>--surface</code>, <code>--space</code>, <code>--radius</code>. Classes : <code>.ol-section</code>, <code>.ol-b-title</code>, <code>.ol-card</code>, <code>.ol-button</code>. Les réglages de l’onglet Composants deviennent des variables <code>--ol-…</code>, par exemple <code>--ol-field-radius</code>, et l’emportent sur ce CSS.</p>
                 <CodeEditor label="CSS du site" height="calc(100vh - 330px)" readOnly={!admin} value={d.css} onChange={(css) => setD((x) => ({ ...x, css }))} />
               </>
             ) : tab === 'composants' ? (

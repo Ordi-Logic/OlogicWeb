@@ -1,5 +1,5 @@
 import { memo, type HTMLAttributes, type ReactNode } from 'react';
-import { layoutCss, readingOrder, safeCss, slugify, tokensCss, zTokens, type Block, type Content, type Layout, type Section, type Theme } from '@ologic/shared';
+import { layoutCss, readingOrder, safeCss, slugify, themeCss, zTokens, type Block, type Content, type Layout, type Section, type Theme } from '@ologic/shared';
 import { BASE_CSS } from './baseCss';
 import { getBlock } from './registry';
 import type { Heading, RenderContext } from './types';
@@ -70,5 +70,5 @@ export function collectHeadings(layout: Layout, data: RenderContext['data'] = {}
 
 /** CSS complet d'une page : thème, blocs, puis CSS libres. Identique dans l'éditeur et sur le site. */
 export function pageCss(theme: Pick<Theme, 'tokens' | 'css'> | null, contents: Pick<Content, 'layout' | 'css'>[], keepRows = false): string {
-  return [tokensCss(theme?.tokens ?? zTokens.parse({})), BASE_CSS, safeCss(theme?.css ?? ''), ...contents.map((c) => layoutCss(c.layout, keepRows)), ...contents.map((c) => safeCss(c.css))].join('\n');
+  return [themeCss(theme?.tokens ?? zTokens.parse({}), BASE_CSS, theme?.css ?? ''), ...contents.map((c) => layoutCss(c.layout, keepRows)), ...contents.map((c) => safeCss(c.css))].join('\n');
 }

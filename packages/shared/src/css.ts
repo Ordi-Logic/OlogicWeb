@@ -2,6 +2,7 @@ import { compactRows, effectivePlacements } from './grid';
 import type { Box, Device, Layout, ResponsiveStyle, Style } from './schema/layout';
 import { FONTS, type FontKey, type Tokens } from './schema/documents';
 import { PART_KEYS } from './parts';
+import { PART_RULES } from './partRules';
 
 export const MEDIA: Record<Exclude<Device, 'desktop'>, string> = {
   tablet: '@media (max-width: 1023px)',
@@ -124,6 +125,19 @@ function partsCss(t: Tokens): string {
     if (!parts['header-bg']) out += '--ol-header-bg:var(--bg);';
   }
   return out;
+}
+
+/**
+ * CSS d'un thème : réglages généraux, styles communs (`base`) puis CSS du site. Les réglages de
+ * composants choisis ont la priorité sur ces trois parties; seul `!important` leur résiste.
+ * Les styles des blocs et des pages, placés hors couche, restent au-dessus de l'ensemble.
+ */
+export function themeCss(t: Tokens, base: string, css: string): string {
+  const site = [tokensCss(t), base, safeCss(css)].join('\n');
+  const rules = PART_KEYS.filter((key) => t.parts?.[key]).flatMap((key) => PART_RULES[key]);
+  // Sans réglage choisi, le CSS reste tel quel, sans couches.
+  if (!rules.length) return site;
+  return `@layer ol-site{\n${site}}\n@layer ol-parts{\n:root{${partsCss(t)}}\n${rules.map(([selector, declarations]) => `${selector}{${declarations}}`).join('\n')}\n}`;
 }
 
 export function tokensCss(t: Tokens): string {

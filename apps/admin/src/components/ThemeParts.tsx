@@ -12,7 +12,7 @@ export function ThemeParts({ value = {}, onChange }: { value?: Tokens['parts']; 
   };
   return (
     <>
-      <p className="hint">« Par défaut » suit les réglages généraux du thème. Le CSS du site garde la priorité : s’il redéfinit un composant, le réglage correspondant n’a pas d’effet.</p>
+      <p className="hint">« Par défaut » suit les réglages généraux du thème. Un réglage choisi ici l’emporte sur le CSS du site, sauf sur une règle marquée <code>!important</code>.</p>
       {THEME_PARTS.map((group, i) => (
         <details key={group.id} className="part-group" open={i === 0}>
           <summary>{group.label}</summary>

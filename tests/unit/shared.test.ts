@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactRows, cssProblem, effectivePlacements, isSafeHref, layoutCss, overlaps, resolveCollisions, safeCss, slugify, zBlock, zCss, zForm, zLayout, validateSubmission, zSlug, tokensCss, zTokens, type Placement, type Tokens } from '@ologic/shared';
+import { compactRows, cssProblem, effectivePlacements, isSafeHref, layoutCss, overlaps, resolveCollisions, safeCss, slugify, zBlock, zCss, zForm, zLayout, validateSubmission, zSlug, themeCss, tokensCss, zTokens, type Placement, type Tokens } from '@ologic/shared';
 
 const p = (col: number, span: number, row: number, rowSpan = 1): Placement => ({ col, span, row, rowSpan });
 const block = (id: string, desktop: Placement, extra = {}) => zBlock.parse({ id, type: 'title', layout: { desktop }, ...extra });
@@ -83,6 +83,12 @@ describe('thème', () => {
     const old: Partial<Tokens> = zTokens.parse({});
     delete old.parts;
     expect(tokensCss(old as Tokens)).not.toContain('--ol-');
+  });
+  it('place les réglages choisis au-dessus du CSS du site', () => {
+    const css = themeCss(zTokens.parse({ parts: { 'card-radius': '0' } }), '', '.ol-card{border-radius:8px}');
+    expect(css.indexOf('@layer ol-parts')).toBeGreaterThan(css.indexOf('border-radius:8px'));
+    expect(css).toContain('.ol-card{border-radius:var(--ol-card-radius)}');
+    expect(themeCss(zTokens.parse({}), '', '.ol-card{}')).not.toContain('@layer');
   });
   it('donne un fond à un en-tête fixe', () => {
     expect(tokensCss(zTokens.parse({ parts: { 'header-position': 'sticky' } }))).toContain('--ol-header-bg:var(--bg);');

@@ -135,7 +135,7 @@ L'adresse `recherche` est réservée : renommez avant la mise à jour une page q
 
 ### Thèmes
 
-L'onglet « Réglages » d'un thème fixe les couleurs, les polices et les mesures. L'onglet « Composants » ajuste les champs de formulaire, les boutons, les cartes et blocs, les titres et liens, l'en-tête, le menu et le pied de page ; l'aperçu « Composants » les montre tous. Un réglage « Par défaut » suit les réglages généraux. Les réglages choisis deviennent des variables CSS `--ol-…` ; le CSS du site garde la priorité. La liste se trouve dans `packages/shared/src/parts.ts`.
+L'onglet « Réglages » d'un thème fixe les couleurs, les polices et les mesures. L'onglet « Composants » ajuste les champs de formulaire, les boutons, les cartes et blocs, les titres et liens, l'en-tête, le menu et le pied de page ; l'aperçu « Composants » les montre tous. Un réglage « Par défaut » suit les réglages généraux. Les réglages choisis deviennent des variables CSS `--ol-…` ; un réglage choisi l’emporte sur le CSS du site (sauf sur une règle `!important`). La liste se trouve dans `packages/shared/src/parts.ts`.
 
 ### Ajouter un modèle de page ou un thème fourni
 
