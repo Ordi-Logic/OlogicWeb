@@ -64,7 +64,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     if (!d.open) d.showModal();
   }, []);
   return (
-    <dialog ref={ref} className={wide ? 'modal modal-wide' : 'modal'} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={wide ? 'modal modal-wide' : 'modal'} aria-label={title} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}>
       <div className="modal-box">
         <header><h2>{title}</h2><Button variant="ghost" icon={<X size={18} />} aria-label="Fermer" onClick={onClose} /></header>
         <div className="modal-body">{children}</div>

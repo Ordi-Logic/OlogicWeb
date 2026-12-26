@@ -89,3 +89,43 @@ test('un bloc modèle créé, inséré dans une page et un article, puis modifi�
   await visitor.close();
   expect(problems).toEqual([]);
 });
+
+test('un champ image remplace l’image du modèle à l’insertion', async ({ admin: page, ready, problems }) => {
+  await page.getByRole('link', { name: 'Blocs modèles' }).click();
+  await page.getByRole('button', { name: 'Nouveau bloc modèle' }).click();
+  await page.getByLabel('Nom').fill('Affiche');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+
+  await page.locator('[data-type="image"]').click();
+  await page.getByRole('button', { name: 'Ajouter une image' }).click();
+  await page.getByLabel('Fichier').fill('/assets/demo/collines.svg');
+  await page.getByRole('button', { name: 'Réglages du modèle' }).click();
+  await page.getByRole('button', { name: 'Ajouter un champ' }).click();
+  await page.getByLabel('Libellé').fill('Photo');
+  await page.getByLabel('Type').selectOption('image');
+  // La seule image du modèle est choisie d'office.
+  await expect(page.getByLabel('Image du modèle à remplacer').locator('option:checked')).toHaveText('1. Images : collines.svg');
+  await save(page);
+
+  await page.goto(`${ready.url}/admin/pages`);
+  await page.getByRole('button', { name: 'Nouvelle page' }).click();
+  await page.getByLabel('Titre').fill('Affiches');
+  await page.getByRole('radio', { name: /Page vierge/ }).click();
+  await page.getByRole('button', { name: 'Créer la page' }).click();
+  await page.getByRole('button', { name: 'Affiche', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Affiche' });
+  const picker = page.getByRole('dialog', { name: 'Choisir une image' });
+  // Échap ferme la liste des médias, pas la fenêtre d'insertion.
+  await dialog.getByRole('button', { name: 'Choisir une image' }).click();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Choisir une image' }).click();
+  await picker.getByRole('button', { name: 'ville (exemple)' }).click();
+  await dialog.getByRole('button', { name: 'Insérer' }).click();
+  await expect(canvas(page).locator('img[src*="ville.svg"]')).toBeVisible();
+  // Retirer le choix redonne l'image du modèle.
+  await page.getByRole('button', { name: "Retirer l'image" }).click();
+  await expect(canvas(page).locator('img[src*="collines.svg"]')).toBeVisible();
+  expect(problems).toEqual([]);
+});

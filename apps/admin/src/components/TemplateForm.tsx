@@ -2,9 +2,11 @@ import { RefreshCw } from 'lucide-react';
 import { templateOf, templateProps } from '@ologic/blocks';
 import type { BlockTemplate, TemplateField } from '@ologic/shared';
 import { useApi } from '../api';
+import { ImageInput } from './MediaPicker';
 import { Button, SelectField, TextArea, TextField } from '../ui';
 
 export function TemplateInput({ field, label = field.label, value, onChange }: { field: TemplateField; label?: string; value: string; onChange: (v: string) => void }) {
+  if (field.type === 'image') return <ImageInput label={label} help={field.target ? "Sans choix, l'image du modèle est gardée." : "Ce champ n'est attaché à aucune image du modèle."} value={value} onChange={onChange} />;
   if (field.type === 'textarea') return <TextArea label={label} value={value} onChange={onChange} />;
   if (field.type === 'select') return <SelectField label={label} value={value} options={[{ value: '', label: 'Aucun' }, ...field.options.filter(Boolean).map((o) => ({ value: o, label: o }))]} onChange={onChange} />;
   return <TextField label={label} type={field.type} value={value} onChange={onChange} />;

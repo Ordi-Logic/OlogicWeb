@@ -95,10 +95,10 @@ export function MediaPicker({ onPick, onClose }: { onPick: (url: string) => void
   );
 }
 
-export function ImageInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function ImageInput({ label, help, value, onChange }: { label: string; help?: string; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <Field label={label}>
+    <Field label={label} help={help}>
       {(id) => (
         <div className="image-input">
           {value && <img src={value} alt="" />}

@@ -103,11 +103,13 @@ Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un 
 
 ### Blocs modèles
 
-Un bloc modèle est un format réutilisable, fait de un ou plusieurs blocs, avec des champs à remplir : par exemple une activité dont seuls la date, l'heure et le lieu changent. Dans « Blocs modèles », créez-le, ajoutez ses champs (texte, texte long, date, heure ou liste de choix), composez-le dans l'éditeur visuel et écrivez `{{nom}}` là où la valeur doit paraître, puis « Enregistrer ». Le nom d'un champ prime sur la variable du site de même nom.
+Un bloc modèle est un format réutilisable, fait de un ou plusieurs blocs, avec des champs à remplir : par exemple une activité dont seuls la date, l'heure et le lieu changent. Dans « Blocs modèles », créez-le, ajoutez ses champs (texte, texte long, date, heure, liste de choix ou image), composez-le dans l'éditeur visuel et écrivez `{{nom}}` là où la valeur doit paraître, puis « Enregistrer ». Le nom d'un champ prime sur la variable du site de même nom.
+
+Un champ image ne s'écrit pas dans les textes : choisissez, dans ses réglages, l'image du modèle qu'il remplace (bloc Images, carrousel, carte, image de fond d'un bandeau…). À l'insertion, choisissez une image de la médiathèque ; sans choix, l'image du modèle est gardée. Le texte alternatif reste celui du modèle : pour le changer aussi, ajoutez un champ texte et écrivez `{{nom}}` dans le texte alternatif.
 
 Dans une page, choisissez le bloc modèle dans la palette : son formulaire s'ouvre à l'insertion, et les valeurs restent modifiables ensuite. Dans un article, ajoutez-le à la liste des blocs.
 
-La case « Mettre à jour les blocs déjà insérés » décide du sort des blocs : cochée, ils suivent le modèle ; décochée, chacun garde le format du moment de son insertion, et « Reprendre le format actuel » le met à jour à la demande. Changer la case ne touche pas les blocs déjà insérés. Un modèle suivi par des blocs ne peut pas être supprimé. Un bloc modèle ne peut pas en contenir un autre, et les champs ne remplacent pas les liens ni les images.
+La case « Mettre à jour les blocs déjà insérés » décide du sort des blocs : cochée, ils suivent le modèle ; décochée, chacun garde le format du moment de son insertion, et « Reprendre le format actuel » le met à jour à la demande. Changer la case ne touche pas les blocs déjà insérés. Un modèle suivi par des blocs ne peut pas être supprimé. Un bloc modèle ne peut pas en contenir un autre, et les champs ne remplacent pas les liens ni les fonds réglés dans l'onglet Style.
 
 ### Articles
 

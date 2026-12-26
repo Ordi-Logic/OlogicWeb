@@ -59,7 +59,7 @@ export const zTemplate = z.object({
 export type Template = z.infer<typeof zTemplate>;
 
 /* ---------- Blocs modèles ---------- */
-export const TEMPLATE_FIELD_TYPES = ['text', 'textarea', 'date', 'time', 'select'] as const;
+export const TEMPLATE_FIELD_TYPES = ['text', 'textarea', 'date', 'time', 'select', 'image'] as const;
 export const zTemplateField = z.object({
   /** Utilisé dans les textes sous la forme `{{key}}`; prime sur la variable du site de même nom. */
   key: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/, 'Nom de champ invalide : minuscules, chiffres et _'),
@@ -67,6 +67,8 @@ export const zTemplateField = z.object({
   type: z.enum(TEMPLATE_FIELD_TYPES),
   default: z.string().max(5000).default(''),
   options: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+  /** Champ image : l'image du modèle qu'il remplace, sous la forme `bloc/chemin` (`abc/images.0.src`). */
+  target: z.string().max(200).default(''),
 });
 export type TemplateField = z.infer<typeof zTemplateField>;
 

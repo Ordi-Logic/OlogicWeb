@@ -1,4 +1,4 @@
-import type { Block, BlockTemplate, Layout, TemplateContent, TemplateField } from '@ologic/shared';
+import { allBlocks, zImage, type Block, type BlockTemplate, type Layout, type TemplateContent, type TemplateField } from '@ologic/shared';
 import { getBlock } from './registry';
 import { fillProps, type Vars } from './vars';
 
@@ -12,6 +12,43 @@ export const templateProps = (t: BlockTemplate, values: Record<string, string>):
 /** Le modèle qu'affiche une instance : sa copie, sinon le modèle actuel. */
 export const templateOf = (props: Record<string, unknown>, templates: BlockTemplate[] = []): TemplateContent | undefined =>
   (props.frozen as TemplateContent | null | undefined) ?? templates.find((t) => t._id === props.templateId);
+
+export interface ImageSlot { target: string; label: string; src: string }
+
+type Item = Record<string, unknown>;
+
+/** Les emplacements d'image d'un bloc : chemin dans ses propriétés et image actuelle. */
+function blockSlots(block: Block): { path: string; src: string }[] {
+  const def = getBlock(block.type);
+  if (!def) return [];
+  const props: Item = { ...(def.defaults as object), ...block.props };
+  return def.fields.flatMap((f) => {
+    if (f.kind === 'image') return [{ path: f.key, src: String(props[f.key] ?? '') }];
+    const list = (props[f.key] ?? []) as Item[];
+    // Une galerie encore vide offre son premier emplacement.
+    if (f.kind === 'images') return (list.length ? list : [{}]).map((item, i) => ({ path: `${f.key}.${i}.src`, src: String(item.src ?? '') }));
+    if (f.kind !== 'items') return [];
+    return f.fields.filter((s) => s.kind === 'image').flatMap((s) => list.map((item, i) => ({ path: `${f.key}.${i}.${s.key}`, src: String(item[s.key] ?? '') })));
+  });
+}
+
+/** Les images d'un modèle auxquelles un champ peut s'attacher. */
+export function imageSlots(layout: Layout): ImageSlot[] {
+  const slots = allBlocks(layout).flatMap((b) => blockSlots(b).map((s) => ({ target: `${b.id}/${s.path}`, src: s.src, type: b.type })));
+  return slots.map(({ target, src, type }, i) => ({ target, src, label: `${i + 1}. ${getBlock(type)!.label} : ${src ? decodeURIComponent(src.split('/').pop()!.split('?')[0]) : 'vide'}` }));
+}
+
+/** Remplace, dans les propriétés d'un bloc, l'image désignée par `path`. */
+function setImage(props: Item, path: string, src: string): Item {
+  const [key, index, sub] = path.split('.');
+  if (index === undefined) return { ...props, [key]: src };
+  const list = [...((props[key] ?? []) as Item[])];
+  const n = Number(index);
+  // Une image retirée du modèle depuis l'attache n'est pas recréée; seule une galerie vide est remplie.
+  if (!list[n] && (n !== 0 || sub !== 'src')) return props;
+  list[n] = { ...(list[n] ?? { alt: '', caption: '', href: '' }), [sub]: src };
+  return { ...props, [key]: list };
+}
 
 /** Valeur telle qu'affichée. Les dates et les heures sont lues en UTC pour ne jamais changer de jour. */
 function formatValue(field: TemplateField, value: string, language: string): string {
@@ -31,6 +68,13 @@ function expandBlock(block: Block, templates: BlockTemplate[], language: string)
   if (!source) return block;
   const values = (block.props.values ?? {}) as Record<string, string>;
   const vars: Vars = Object.fromEntries(source.fields.map((f) => [f.key, formatValue(f, values[f.key] ?? f.default, language)]));
+  // Les images choisies, rangées par bloc. Sans choix, l'image du modèle reste.
+  const images = source.fields.flatMap((f) => {
+    const src = values[f.key] || f.default;
+    const [blockId, path] = f.target.split('/');
+    // La valeur vient du navigateur : seule une adresse d'image acceptée est placée dans la page.
+    return f.type === 'image' && path && src && zImage.safeParse(src).success ? [{ blockId, path, src }] : [];
+  });
   // L'identifiant de l'instance distingue les règles CSS et les ancres de deux insertions du même modèle.
   const scoped = (id: string) => `${block.id}-${id}`;
   return {
@@ -43,7 +87,9 @@ function expandBlock(block: Block, templates: BlockTemplate[], language: string)
         id: scoped(s.id),
         blocks: s.blocks.filter((b) => b.type !== 'modele').map((b) => {
           const def = getBlock(b.type);
-          return { ...b, id: scoped(b.id), props: def ? fillProps(def, { ...(def.defaults as object), ...b.props }, vars) : b.props };
+          if (!def) return { ...b, id: scoped(b.id) };
+          const own = images.filter((i) => i.blockId === b.id).reduce((props, i) => setImage(props, i.path, i.src), { ...(def.defaults as object), ...b.props } as Item);
+          return { ...b, id: scoped(b.id), props: fillProps(def, own, vars) };
         }),
       })),
     },

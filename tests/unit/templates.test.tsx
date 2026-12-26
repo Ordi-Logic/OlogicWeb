@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { collectHeadings, expandLayout, LayoutView, templateProps, type RenderContext } from '@ologic/blocks';
+import { collectHeadings, expandLayout, imageSlots, LayoutView, templateProps, type RenderContext } from '@ologic/blocks';
 import { allBlocks, layoutCss, zBlockTemplate, zLayout, type BlockTemplate } from '@ologic/shared';
 
 const at = (row: number) => ({ desktop: { col: 1, span: 12, row, rowSpan: 1 } });
@@ -60,6 +60,19 @@ describe('blocs modèles', () => {
   it('ne change pas une mise en page sans bloc modèle', () => {
     const layout = zLayout.parse({ sections: [{ id: 's', blocks: [] }] });
     expect(expandLayout(layout, [template])).toBe(layout);
+  });
+  it('remplace l’image attachée à un champ, et garde celle du modèle sans choix', () => {
+    const model = zBlockTemplate.parse({
+      ...template,
+      fields: [{ key: 'photo', label: 'Photo', type: 'image', target: 'i/images.0.src' }],
+      layout: { sections: [{ id: 's', blocks: [{ id: 'i', type: 'image', props: { images: [{ src: '/media/a/modele.jpg', alt: 'Salle' }] }, layout: at(1) }] }] },
+    });
+    const out = (photo: string) => html(templateProps(model, { photo }), [model]);
+    expect(out('/media/b/choisie.jpg')).toContain('src="/media/b/choisie.jpg');
+    expect(out('/media/b/choisie.jpg')).toContain('alt="Salle"');
+    expect(out('')).toContain('/media/a/modele.jpg');
+    expect(out('javascript:alert(1)')).toContain('/media/a/modele.jpg');
+    expect(imageSlots(model.layout)).toEqual([{ target: 'i/images.0.src', src: '/media/a/modele.jpg', label: '1. Images : modele.jpg' }]);
   });
   it('refuse un modèle dans un modèle', () => {
     expect(() => zBlockTemplate.parse({ ...template, layout: page({ id: 'x', props: {} }) })).toThrow();
