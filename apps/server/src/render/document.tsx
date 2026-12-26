@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { categoryHref, formatDate, getBlock, imageProps, LayoutView, pageCss, type CategoryRef, type RenderContext } from '@ologic/blocks';
 import type { Content, Post, Settings, Theme } from '@ologic/shared';
+import { MAX_QUERY, type SearchResults } from '../search';
 
 interface DocumentArgs {
   settings: Settings;
@@ -82,6 +83,33 @@ export function CategoryView({ category, ctx }: { category: CategoryRef; ctx: Re
       </header>
       {list.render({ props: { ...(list.defaults as object), category: category._id, limit: 12, paginate: true }, ctx, blockId: 'categorie', rows: undefined })}
     </div>
+  );
+}
+
+export function SearchView({ query, found: { results, total, page, pages } }: { query: string; found: SearchResults }) {
+  const link = (n: number) => `?${new URLSearchParams({ q: query, page: String(n) })}`;
+  return (
+    <article className="ol-post">
+      <header><h1>Recherche</h1></header>
+      <form className="ol-search" method="get" action="/recherche" role="search">
+        <label className="ol-hp" htmlFor="q">Rechercher sur le site</label>
+        <input id="q" type="search" name="q" defaultValue={query} maxLength={MAX_QUERY} required />
+        <button type="submit" className="ol-button ol-button-solid">Rechercher</button>
+      </form>
+      {query && <p role="status">{total === 0 ? `Aucun résultat pour « ${query} ».` : `${total} résultat${total > 1 ? 's' : ''} pour « ${query} »`}</p>}
+      {results.length > 0 && (
+        <ul className="ol-results">
+          {results.map((r) => <li key={r.href}><h2><a href={r.href}>{r.title}</a></h2>{r.excerpt && <p>{r.excerpt}</p>}</li>)}
+        </ul>
+      )}
+      {pages > 1 && (
+        <nav className="ol-pagination" aria-label="Pages de résultats">
+          {page > 1 && <a href={link(page - 1)} rel="prev">Précédents</a>}
+          <span>{page} / {pages}</span>
+          {page < pages && <a href={link(page + 1)} rel="next">Suivants</a>}
+        </nav>
+      )}
+    </article>
   );
 }
 

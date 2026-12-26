@@ -12,7 +12,8 @@ import type { Images } from '../images';
 import { submissionMail, type Mailer } from '../mail';
 import { escapeHtml } from '../sanitize';
 import { getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
-import { CategoryView, Message, PostView, renderDocument } from './document';
+import { MAX_QUERY, search } from '../search';
+import { CategoryView, Message, PostView, renderDocument, SearchView } from './document';
 import { isReservedForm, publicContent } from './visibility';
 
 export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate) {
@@ -123,6 +124,17 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const linked = await withLayouts({ ...s.ctx, title: found.name }, data, { sections: [] }, others);
     const ctx = await withImages(linked, others, linked.posts);
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: found.name, description: found.description, canonical: `${base(req)}/categories/${found.slug}` }, children: <CategoryView category={found} ctx={ctx} /> }));
+  });
+
+  app.get('/recherche', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const s = await shell(req);
+    const q = (req.query as Record<string, unknown>).q;
+    const query = typeof q === 'string' ? q.trim().slice(0, MAX_QUERY) : '';
+    const found = await search(store, query, { vars: s.ctx.vars, connected: Boolean(s.viewer), homePageId: s.settings.homePageId, page: s.ctx.pageNumber });
+    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const linked = await withLayouts({ ...s.ctx, title: 'Recherche' }, data, { sections: [] }, others);
+    const ctx = await withImages(linked, others, linked.posts);
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: 'Recherche', noindex: true }, children: <SearchView query={query} found={found} /> }));
   });
 
   app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/forms/:id', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } }, bodyLimit: 256 * 1024 }, async (req, reply) => {

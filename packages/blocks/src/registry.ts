@@ -17,9 +17,10 @@ import { table } from './table';
 import { carousel } from './carousel';
 import { share } from './share';
 import { login } from './login';
+import { search } from './search';
 
 /** Blocs disponibles, dans l'ordre de la palette. Pour en ajouter un : créer son dossier, puis l'inscrire ici. */
-export const BLOCKS: BlockDefinition[] = [title, hero, menu, paragraph, image, carousel, video, cards, accordion, separator, indexBlock, footer, share, login, form, articles, datalist, table];
+export const BLOCKS: BlockDefinition[] = [title, hero, menu, paragraph, image, carousel, video, cards, accordion, separator, indexBlock, footer, share, login, search, form, articles, datalist, table];
 
 const byType = new Map(BLOCKS.map((b) => [b.type, b]));
 export const getBlock = (type: string) => byType.get(type);

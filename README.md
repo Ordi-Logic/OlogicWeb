@@ -109,6 +109,14 @@ Le bloc Menu peut afficher une icône de compte (« Icône de compte ») : conne
 
 Le bloc Connexion affiche un formulaire (ou un lien) pour s'identifier, puis le nom, « Mon compte » et « Se déconnecter ».
 
+### Recherche
+
+La page `/recherche` cherche dans les pages et les articles publiés ; le bloc Recherche, à placer par exemple dans l'en-tête, y mène. Elle fonctionne sans JavaScript. Tous les mots saisis doivent être présents, sans égard aux accents ni à la casse, et un mot trouvé dans le titre fait remonter le résultat. Un visiteur anonyme ne trouve que ce qu'il peut voir : ni page, ni section, ni bloc réservé, ni brouillon.
+
+Ne sont pas cherchés : l'en-tête, le pied de page, les pages exclues des moteurs de recherche, les textes des blocs Menu, Connexion et Partage, et les données liées (collections et API). Il n'y a pas d'index : chaque demande parcourt le contenu, ce qui convient à un site petit ou moyen. La page est limitée à 30 demandes par minute et par visiteur (voir `TRUST_PROXY` derrière un reverse proxy).
+
+L'adresse `recherche` est réservée : renommez avant la mise à jour une page qui la porterait.
+
 ### Variables dans les textes
 
 Écrivez `{{nom}}` dans le texte d'un bloc, ou choisissez la variable dans la barre d'outils de l'éditeur de texte. Fournies : `date`, `heure`, `jour`, `mois`, `annee`, `site`, `page` et `visiteur` (nom de la personne connectée, vide sinon). Vos propres variables et le fuseau horaire se règlent dans « Réglages ». Elles s'appliquent aussi au titre, au résumé et au texte des articles (`page` y désigne le titre de l'article). Les variables ne s'appliquent ni aux liens et images des blocs, ni aux données liées. L'heure est celle du chargement de la page.
