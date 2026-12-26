@@ -35,6 +35,8 @@ export function createImages(store: Store) {
     let size = sizes.get(id);
     if (size === undefined) {
       const { width, height } = file.metadata ?? {};
+      // Un document n'a pas de dimensions : inutile de le lire.
+      if (!String(file.metadata?.contentType ?? 'image/').startsWith('image/')) return null;
       // Les images reçues avant l'enregistrement des dimensions sont mesurées à la première utilisation.
       size = typeof width === 'number' && typeof height === 'number' ? [width, height] : await readBytes(store.media, id).then(imageSize, () => null);
       sizes.set(id, size);
@@ -69,16 +71,18 @@ export function createImages(store: Store) {
       if (!job) pending.set(id, (job = create(file, width).finally(() => pending.delete(id))));
       return (await job) ? id : null;
     },
-    /** Dimensions des images de la médiathèque citées dans `content`. */
-    async sizesIn(content: unknown): Promise<Record<string, ImageSize>> {
+    /** Dimensions des images et taille des documents de la médiathèque cités dans `content`. */
+    async sizesIn(content: unknown): Promise<{ images: Record<string, ImageSize>; files: Record<string, number> }> {
       const ids = [...new Set([...JSON.stringify(content).matchAll(/\/media\/([A-Za-z0-9-]+)\//g)].map((m) => m[1]))];
-      if (!ids.length) return {};
-      const out: Record<string, ImageSize> = {};
+      const images: Record<string, ImageSize> = {};
+      const files: Record<string, number> = {};
+      if (!ids.length) return { images, files };
       for (const file of await store.media.find({ _id: { $in: ids } }).toArray()) {
+        if (!String(file.metadata?.contentType ?? 'image/').startsWith('image/')) files[String(file._id)] = file.length;
         const size = await sizeOf(file);
-        if (size) out[String(file._id)] = size;
+        if (size) images[String(file._id)] = size;
       }
-      return out;
+      return { images, files };
     },
     async remove(mediaId: string) {
       for (const width of IMAGE_WIDTHS)

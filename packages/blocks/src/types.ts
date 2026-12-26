@@ -12,7 +12,7 @@ export type BlockFieldKind =
 export interface ItemField {
   key: string;
   label: string;
-  kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link';
+  kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link' | 'file';
 }
 export type BlockField = BlockFieldKind & {
   key: string;
@@ -63,6 +63,8 @@ export interface RenderContext {
   formError: string;
   /** Dimensions des images de la médiathèque, par identifiant. Absentes dans l'éditeur. */
   images?: Record<string, [width: number, height: number]>;
+  /** Taille en octets des documents de la médiathèque, par identifiant. Absente dans l'éditeur. */
+  files?: Record<string, number>;
 }
 
 export interface RenderArgs<P> { props: P; ctx: RenderContext; blockId: string; rows: Record<string, string>[] | undefined }

@@ -16,12 +16,32 @@ export function sniffImage(b: Buffer): { type: string; ext: string } | null {
   return null;
 }
 
+// Les formats bureautiques sont des archives ZIP : seule l'extension les distingue.
+const ARCHIVES: Record<string, string> = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  zip: 'application/zip',
+};
+
+/** Image ou document accepté. Les documents sont toujours servis en téléchargement. */
+export function sniffFile(b: Buffer, filename: string): { type: string; ext: string } | null {
+  const image = sniffImage(b);
+  if (image) return image;
+  if (b.toString('latin1', 0, 5) === '%PDF-') return { type: 'application/pdf', ext: 'pdf' };
+  const ext = /\.([a-z]+)$/i.exec(filename)?.[1].toLowerCase() ?? '';
+  return b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) && Object.hasOwn(ARCHIVES, ext) ? { type: ARCHIVES[ext], ext } : null;
+}
+
 export async function saveMedia(store: Store, id: string, filename: string, content: Buffer): Promise<void> {
-  if (content.length > MAX_MEDIA) throw new HttpError(413, 'Image trop volumineuse (maximum 15 Mo)');
-  const kind = sniffImage(content);
-  if (!kind) throw new HttpError(400, `« ${filename} » n'est pas une image acceptée (JPEG, PNG, GIF, WebP ou AVIF)`);
-  const name = `${filename.replace(/\.[^.]*$/, '').normalize('NFC').replace(/[^\p{L}\p{N} _-]+/gu, '-').slice(0, 120) || 'image'}.${kind.ext}`;
-  const size = await imageSize(content);
+  if (content.length > MAX_MEDIA) throw new HttpError(413, 'Fichier trop volumineux (maximum 15 Mo)');
+  const kind = sniffFile(content, filename);
+  if (!kind) throw new HttpError(400, `« ${filename} » n'est pas un fichier accepté (image JPEG, PNG, GIF, WebP ou AVIF ; document PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP ou ZIP)`);
+  const name = `${filename.replace(/\.[^.]*$/, '').normalize('NFC').replace(/[^\p{L}\p{N} _-]+/gu, '-').slice(0, 120) || 'fichier'}.${kind.ext}`;
+  const size = kind.type.startsWith('image/') ? await imageSize(content) : null;
   await new Promise<void>((resolve, reject) => {
     const up = store.media.openUploadStreamWithId(id, name, { metadata: { contentType: kind.type, ...(size ? { width: size[0], height: size[1] } : {}) } });
     up.on('finish', () => resolve()).on('error', reject);
@@ -47,7 +67,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     const saved: MediaItem[] = [];
     for await (const part of req.files({ limits: { fileSize: MAX_MEDIA, files: 20 } })) {
       const id = newId();
-      await saveMedia(store, id, part.filename || 'image', await part.toBuffer());
+      await saveMedia(store, id, part.filename || 'fichier', await part.toBuffer());
       const [file] = await store.media.find({ _id: id }).toArray();
       saved.push(mediaItem(file));
     }
@@ -56,7 +76,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
   });
 
   app.delete<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'ecriture' } }, async (req) => {
-    if (!(await store.media.find({ _id: req.params.id }).hasNext())) throw notFound('Image');
+    if (!(await store.media.find({ _id: req.params.id }).hasNext())) throw notFound('Fichier');
     await store.media.delete(req.params.id);
     await images.remove(req.params.id);
     return { ok: true };
@@ -68,11 +88,13 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     // Seules quelques largeurs sont permises : un visiteur ne doit pas pouvoir faire calculer des images à volonté.
     if (w !== undefined && !width) throw new HttpError(400, `Largeurs possibles : ${IMAGE_WIDTHS.join(', ')}`);
     const [file] = await store.media.find({ _id: req.params.id }).toArray();
-    if (!file) throw notFound('Image');
+    if (!file) throw notFound('Fichier');
     const etag = `"${req.params.id}${width ? `-${width}` : ''}"`;
     if (req.headers['if-none-match'] === etag) return reply.code(304).send();
     const variant = width ? await images.variant(file, width) : null;
     const [sent] = variant ? await store.variants.find({ _id: variant }).toArray() : [file];
+    if (!String(file.metadata?.contentType).startsWith('image/'))
+      reply.header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`);
     return reply
       .type(String(sent.metadata?.contentType ?? 'application/octet-stream'))
       .header('content-length', sent.length)

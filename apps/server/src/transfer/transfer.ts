@@ -6,7 +6,7 @@ import { keepSecrets, maskSource, normalize } from '../normalize';
 import { getSettings } from '../render/context';
 import { freeSlug } from '../routes/pages';
 import { upgradeData } from '../upgrade';
-import { readFile, saveMedia, sniffImage } from '../routes/media';
+import { readFile, saveMedia, sniffFile } from '../routes/media';
 
 type AnyDoc = { _id: string } & Record<string, unknown>;
 const KEEP_BACKUPS = 20;
@@ -74,7 +74,7 @@ export async function planImport(store: Store, input: unknown): Promise<Plan> {
   if (file.data.settings) zSettings.parse(file.data.settings);
   for (const m of file.data.media ?? []) {
     zId.parse(m._id);
-    if (!sniffImage(Buffer.from(m.data.slice(0, 64), 'base64'))) throw new HttpError(400, `« ${m.filename} » n'est pas une image acceptée`);
+    if (!sniffFile(Buffer.from(m.data.slice(0, 64), 'base64'), m.filename)) throw new HttpError(400, `« ${m.filename} » n'est pas un fichier accepté`);
   }
 
   const importedTypes = new Map<string, ContentType>();

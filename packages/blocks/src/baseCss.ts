@@ -167,6 +167,12 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-cards-outline .ol-card{background:transparent;border:var(--ol-card-border-width,1px) solid var(--ol-card-border-color,var(--border))}
 .ol-cards-center{text-align:center}
 .ol-card-text{white-space:pre-line}
+.ol-map>*{margin:0 0 .75em}.ol-map>:last-child{margin-bottom:0}.ol-map address{font-style:normal;white-space:pre-line}.ol-map-hours{white-space:pre-line}
+.ol-map-frame{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border)}
+.ol-map-frame>*{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ol-map-show{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;color:var(--text);text-decoration:none}.ol-map-show small{color:var(--muted)}
+.ol-map-button{padding:.8em 1.3em;border-radius:999px;border:1px solid currentColor;font-weight:600}
+.ol-downloads{list-style:none;margin:0;padding:0}.ol-downloads li{padding:.75em 0;border-block-end:1px solid var(--border)}.ol-downloads li:last-child{border:0}.ol-downloads a{font-weight:600}.ol-downloads p{margin:.25em 0 0}
 .ol-video{margin:0}.ol-video figcaption{margin-top:.5em;font-size:.875em;color:var(--muted)}
 .ol-video-frame{position:relative;width:100%;margin:0 auto;overflow:hidden;border-radius:var(--radius);background:#111}
 .ol-video-frame>*{position:absolute;inset:0;width:100%;height:100%;border:0}

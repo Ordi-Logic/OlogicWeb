@@ -4,7 +4,7 @@ import { categoryTree, type Category, type Form, type Menu } from '@ologic/share
 import { useApi } from '../api';
 import { ColorInput } from '../components/ColorInput';
 import { LinkInput } from '../components/LinkInput';
-import { ImageInput } from '../components/MediaPicker';
+import { FileInput, ImageInput } from '../components/MediaPicker';
 import { RichText } from '../components/RichText';
 import { Button, Field, moveItem, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
 
@@ -42,6 +42,7 @@ function ItemInput({ f, value, onChange }: { f: ItemField; value: string; onChan
     case 'richtext': return <Field label={f.label}>{() => <RichText variables label={f.label} value={value} onChange={onChange} />}</Field>;
     case 'image': return <ImageInput label={f.label} value={value} onChange={onChange} />;
     case 'link': return <LinkInput label={f.label} value={value} onChange={onChange} />;
+    case 'file': return <FileInput label={f.label} value={value} onChange={onChange} />;
   }
 }
 

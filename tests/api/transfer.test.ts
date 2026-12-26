@@ -8,6 +8,7 @@ let b: TestApp;
 beforeAll(async () => {
   [a, b] = await Promise.all([startApp(), startApp()]);
   await saveMedia(a.store, 'img1', 'photo.png', PNG);
+  await saveMedia(a.store, 'doc1', 'notice.pdf', Buffer.from('%PDF-1.4\n%%EOF\n'));
   const type = (await a.admin('POST', '/api/contentTypes', { name: 'Équipe', fields: [{ key: 'nom', label: 'Nom', type: 'text' }] })).body;
   await a.admin('POST', '/api/entries', { typeId: type._id, values: { nom: 'Zoé' } });
   await a.admin('POST', '/api/dataSources', { name: 'API', url: 'https://api.example.com/x', headers: [{ name: 'Authorization', value: 'JETON' }] });

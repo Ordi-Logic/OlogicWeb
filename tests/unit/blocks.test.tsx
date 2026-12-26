@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { collectHeadings, fillVars, getBlock, LayoutView, type RenderContext } from '@ologic/blocks';
 import { zLayout } from '@ologic/shared';
 import { parseVideo } from '../../packages/blocks/src/video/parse';
+import { parsePosition } from '../../packages/blocks/src/map/parse';
 
 const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, headings: [], vars: {}, data: {}, path: '/', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
 const html = (type: string, props: Record<string, unknown> = {}, extra: Partial<RenderContext> = {}, rows?: Record<string, string>[]) => {
@@ -165,5 +166,43 @@ describe('menu : présentations des sous-menus', () => {
     const out = show(props, ['dropdown'], { path: '/fond' });
     expect(out.match(/is-open/g)).toHaveLength(2);
     expect(out.match(/aria-expanded="true"/g)).toHaveLength(2);
+  });
+});
+
+describe('carte et coordonnées', () => {
+  it('lit une position écrite ou une adresse OpenStreetMap', () => {
+    const expected = { lat: 45.5017, lon: -73.5673 };
+    for (const value of ['45.5017, -73.5673', ' 45.5017;-73.5673 ', 'https://www.openstreetmap.org/#map=17/45.5017/-73.5673', 'https://openstreetmap.org/?mlat=45.5017&mlon=-73.5673#map=12/10/10'])
+      expect(parsePosition(value), value).toEqual(expected);
+    for (const value of ['', '45.5', '91, 0', '0, 181', '45,5, -73,5', 'Montréal', 'https://exemple.ca/#map=17/45/-73', 'javascript:alert(1)'])
+      expect(parsePosition(value), value).toBeNull();
+  });
+  it('ne charge la carte qu’au clic', () => {
+    const out = html('map', { position: '45.5, -73.5', address: '1, rue Principale', phone: '514 555-0100', email: 'info@exemple.ca' });
+    expect(out).not.toContain('<iframe');
+    expect(out).toContain('data-embed="https://www.openstreetmap.org/export/embed.html?bbox=');
+    expect(out).toContain('href="tel:5145550100"');
+    expect(out).toContain('href="mailto:info@exemple.ca"');
+    expect(out).toContain('Itinéraire');
+  });
+  it('affiche les coordonnées sans position, et rien sans contenu', () => {
+    const out = html('map', { address: '1, rue Principale' });
+    expect(out).toContain('<address>');
+    expect(out).not.toContain('data-embed');
+    expect(html('map')).toBe('');
+    expect(html('map', {}, { mode: 'edit' })).toContain('ol-placeholder');
+  });
+});
+
+describe('documents à télécharger', () => {
+  it('indique le nom, le type et la taille', () => {
+    const out = html('downloads', { items: [{ file: '/media/a1/Tarifs%202026.pdf', title: '', description: 'Prix' }] }, { files: { a1: 20480 } });
+    expect(out).toContain('<a href="/media/a1/Tarifs%202026.pdf" download="">Tarifs 2026.pdf</a>');
+    expect(out).toContain('(PDF, 20 Ko)');
+  });
+  it('se remplit depuis une source et n’affiche rien sans fichier', () => {
+    expect(html('downloads', {}, {}, [{ file: 'https://exemple.ca/a.zip', title: 'Archive' }])).toContain('Archive');
+    expect(html('downloads')).toBe('');
+    expect(html('downloads', {}, { mode: 'edit' })).toContain('ol-placeholder');
   });
 });

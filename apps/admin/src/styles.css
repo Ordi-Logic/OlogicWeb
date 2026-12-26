@@ -154,6 +154,7 @@ td a { font-weight: 550; }
 button.media-tile { cursor: pointer; }
 button.media-tile:hover { border-color: var(--grid); }
 .media-tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--field); }
+.media-tile > svg { width: 100%; height: auto; aspect-ratio: 4 / 3; padding: 18%; display: block; background: var(--field); }
 .media-tile span, .media-tile figcaption { display: block; padding: 8px 10px; overflow-wrap: anywhere; }
 .media-tile figcaption small { display: block; }
 .image-input img { max-width: 100%; max-height: 110px; border-radius: 4px; display: block; margin-bottom: 6px; }

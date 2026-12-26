@@ -1,4 +1,4 @@
-import { ImagePlus, Trash2, Upload } from 'lucide-react';
+import { FilePlus, FileText, ImagePlus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MediaItem } from '@ologic/shared';
@@ -8,12 +8,20 @@ import { Button, Empty, Field, Loader, Modal, showError } from '../ui';
 const DEMO = ['collines', 'atelier', 'ville', 'formes', 'vagues', 'plante'].map((n) => ({ _id: n, url: `/assets/demo/${n}.svg`, filename: `${n} (exemple)` }));
 
 const TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
+// Les documents sont reconnus à leur extension : le type annoncé varie d'un système à l'autre.
+const EXTENSIONS = ['.pdf', '.docx', '.xlsx', '.pptx', '.odt', '.ods', '.odp', '.zip'];
+export type MediaKind = 'image' | 'file' | 'all';
+const accepts = (kind: MediaKind, f: File) =>
+  (kind !== 'file' && TYPES.includes(f.type)) || (kind !== 'image' && EXTENSIONS.some((e) => f.name.toLowerCase().endsWith(e)));
+const ACCEPT: Record<MediaKind, string> = { image: TYPES.join(','), file: EXTENSIONS.join(','), all: [...TYPES, ...EXTENSIONS].join(',') };
+const NOUNS: Record<MediaKind, string> = { image: 'images', file: 'documents', all: 'fichiers' };
+export const isImage = (m: MediaItem) => m.contentType.startsWith('image/');
 const MAX_SIZE = 15 * 1024 * 1024;
 /** Nombre de fichiers que le serveur accepte par envoi. */
 const BATCH = 20;
 
 /** Envoi commun au bouton et au glisser-déposer. */
-function useUpload(onDone?: (items: MediaItem[]) => void) {
+function useUpload(kind: MediaKind, onDone?: (items: MediaItem[]) => void) {
   const client = useQueryClient();
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
@@ -29,7 +37,7 @@ function useUpload(onDone?: (items: MediaItem[]) => void) {
     onSettled: () => client.invalidateQueries({ queryKey: ['media'] }),
   });
   const send = (files: File[]) => {
-    const ok = files.filter((f) => TYPES.includes(f.type) && f.size <= MAX_SIZE);
+    const ok = files.filter((f) => accepts(kind, f) && f.size <= MAX_SIZE);
     const refused = files.filter((f) => !ok.includes(f));
     if (refused.length) showError(`Fichiers ignorés (format ou taille non acceptés) : ${refused.map((f) => f.name).join(', ')}`);
     if (ok.length) upload.mutate(ok, { onSuccess: onDone, onError: showError });
@@ -37,12 +45,12 @@ function useUpload(onDone?: (items: MediaItem[]) => void) {
   return { send, busy: upload.isPending };
 }
 
-export function UploadButton({ onDone }: { onDone?: (items: MediaItem[]) => void }) {
+export function UploadButton({ kind = 'image', onDone }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const { send, busy } = useUpload(onDone);
+  const { send, busy } = useUpload(kind, onDone);
   return (
     <>
-      <input ref={input} type="file" accept={TYPES.join(',')} multiple hidden
+      <input ref={input} type="file" accept={ACCEPT[kind]} multiple hidden
         onChange={(e) => { // Copie nécessaire : vider le champ vide aussi sa FileList.
           const files = [...(e.target.files ?? [])];
           send(files); e.target.value = ''; }} />
@@ -53,10 +61,10 @@ export function UploadButton({ onDone }: { onDone?: (items: MediaItem[]) => void
 
 const hasFiles = (e: { dataTransfer: DataTransfer | null }) => e.dataTransfer?.types.includes('Files') ?? false;
 
-/** Zone où déposer des images depuis l'ordinateur. */
-export function DropZone({ onDone, children }: { onDone?: (items: MediaItem[]) => void; children: ReactNode }) {
+/** Zone où déposer des fichiers depuis l'ordinateur. */
+export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void; children: ReactNode }) {
   const canUpload = useCan('ecriture');
-  const { send, busy } = useUpload(onDone);
+  const { send, busy } = useUpload(kind, onDone);
   const [over, setOver] = useState(false);
   // Un fichier lâché à côté de la zone serait sinon ouvert par le navigateur, qui quitterait l'administration.
   useEffect(() => {
@@ -72,7 +80,7 @@ export function DropZone({ onDone, children }: { onDone?: (items: MediaItem[]) =
       // Passer d'un enfant à l'autre déclenche aussi dragleave : seul un départ de la zone compte.
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); send([...e.dataTransfer.files]); }}>
-      <p className="drop-hint" role="status">{busy ? 'Envoi en cours…' : over ? 'Relâchez pour ajouter les images' : 'Glissez des images ici, ou utilisez « Téléverser ».'}</p>
+      <p className="drop-hint" role="status">{busy ? 'Envoi en cours…' : over ? `Relâchez pour ajouter les ${NOUNS[kind]}` : `Glissez des ${NOUNS[kind]} ici, ou utilisez « Téléverser ».`}</p>
       {children}
     </div>
   );
@@ -87,7 +95,7 @@ export function MediaPicker({ onPick, onClose }: { onPick: (url: string) => void
   return (
     <Modal title="Choisir une image" wide onClose={onClose} footer={canUpload && <UploadButton onDone={(items) => onPick(items[0].url)} />}>
       <DropZone onDone={(items) => onPick(items[0].url)}>
-        <Loader query={media}>{() => (media.data!.length ? <div className="media-grid">{media.data!.map(tile)}</div> : <Empty>Aucune image téléversée pour l'instant.</Empty>)}</Loader>
+        <Loader query={media}>{() => (media.data!.some(isImage) ? <div className="media-grid">{media.data!.filter(isImage).map(tile)}</div> : <Empty>Aucune image téléversée pour l'instant.</Empty>)}</Loader>
       </DropZone>
       <h3>Images d'exemple</h3>
       <div className="media-grid">{DEMO.map(tile)}</div>
@@ -108,6 +116,41 @@ export function ImageInput({ label, help, value, onChange }: { label: string; he
             {value && <Button icon={<Trash2 size={16} />} aria-label="Retirer l'image" title="Retirer l'image" onClick={() => onChange('')} />}
           </div>
           {open && <MediaPicker onClose={() => setOpen(false)} onPick={(url) => { onChange(url); setOpen(false); }} />}
+        </div>
+      )}
+    </Field>
+  );
+}
+
+function FilePicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
+  const media = useApi<MediaItem[]>('media');
+  const canUpload = useCan('ecriture');
+  const documents = media.data?.filter((m) => !isImage(m)) ?? [];
+  return (
+    <Modal title="Choisir un document" wide onClose={onClose} footer={canUpload && <UploadButton kind="file" onDone={(items) => onPick(items[0].url)} />}>
+      <DropZone kind="file" onDone={(items) => onPick(items[0].url)}>
+        <Loader query={media}>{() => (documents.length ? (
+          <div className="media-grid">
+            {documents.map((m) => <button key={m._id} type="button" className="media-tile" onClick={() => onPick(m.url)}><FileText size={40} aria-hidden /><span>{m.filename}</span></button>)}
+          </div>
+        ) : <Empty>Aucun document téléversé pour l'instant.</Empty>)}</Loader>
+      </DropZone>
+    </Modal>
+  );
+}
+
+export function FileInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Field label={label}>
+      {(id) => (
+        <div className="image-input">
+          <div className="row">
+            <input id={id} value={value} placeholder="/media/… ou https://…" onChange={(e) => onChange(e.target.value)} />
+            <Button icon={<FilePlus size={16} />} aria-label="Choisir un document" title="Choisir un document" onClick={() => setOpen(true)} />
+            {value && <Button icon={<Trash2 size={16} />} aria-label="Retirer le document" title="Retirer le document" onClick={() => onChange('')} />}
+          </div>
+          {open && <FilePicker onClose={() => setOpen(false)} onPick={(url) => { onChange(url); setOpen(false); }} />}
         </div>
       )}
     </Field>

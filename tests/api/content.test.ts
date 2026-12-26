@@ -166,6 +166,6 @@ describe('blocs à éléments', () => {
     expect(res.status).toBe(200);
     expect(res.body.draft.layout.sections[0].blocks[0].props.items[0].answer).toBe('<p>Oui</p>');
     const home = await t.anon('GET', '/');
-    expect(home.headers['content-security-policy']).toContain("frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com;");
+    expect(home.headers['content-security-policy']).toContain("frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.openstreetmap.org;");
   });
 });

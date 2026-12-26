@@ -52,3 +52,32 @@ describe('variantes d’images', () => {
     expect(await variants()).toEqual([]);
   });
 });
+
+describe('documents', () => {
+  const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
+  const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]);
+
+  it('accepte PDF et bureautique, refuse le reste', async () => {
+    await saveMedia(t.store, 'pdf', 'Tarifs d’été.pdf', PDF);
+    await saveMedia(t.store, 'docx', 'lettre.docx', ZIP);
+    await expect(saveMedia(t.store, 'x1', 'faux.pdf', Buffer.from('<script>'))).rejects.toThrow('fichier accepté');
+    await expect(saveMedia(t.store, 'x2', 'script.jar', ZIP)).rejects.toThrow('fichier accepté');
+  });
+
+  it('les sert en téléchargement, pas les images', async () => {
+    const res = await get('/media/pdf/x.pdf?w=480');
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect(res.headers['content-disposition']).toBe(`attachment; filename*=UTF-8''${encodeURIComponent('Tarifs d-été.pdf')}`);
+    expect(res.rawPayload).toEqual(PDF);
+    expect((await get('/media/docx/lettre.docx')).headers['content-type']).toContain('wordprocessingml');
+    expect((await get('/media/petite/petite.png')).headers['content-disposition']).toBeUndefined();
+  });
+
+  it('affiche leur taille sur le site', async () => {
+    const block = { id: 'doc', type: 'downloads', props: { items: [{ file: '/media/pdf/x.pdf', title: 'Tarifs' }] }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 4 } } };
+    const page = (await t.admin('POST', '/api/pages', { title: 'Documents' })).body;
+    const saved = await t.admin('PUT', `/api/pages/${page._id}`, { version: page.version, slug: 'documents', draft: { ...page.draft, layout: { sections: [{ id: 's', blocks: [block] }] } } });
+    await t.admin('POST', `/api/pages/${page._id}/publish`, { version: saved.body.version });
+    expect((await get('/documents')).body).toContain(`(PDF, ${PDF.length} o)`);
+  });
+});
