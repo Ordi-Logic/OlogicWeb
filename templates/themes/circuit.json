@@ -1,0 +1,34 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "themes",
+  "exportedAt": "2026-12-26T00:00:00.000Z",
+  "data": {
+    "themes": [
+      {
+        "_id": "theme-circuit",
+        "name": "Circuit",
+        "description": "Marine profond, lueurs cyan et ambre, pistes de circuit",
+        "tokens": {
+          "colors": {
+            "background": "#111f2c",
+            "surface": "#1a2e40",
+            "text": "#eef6fb",
+            "muted": "#a3bccd",
+            "primary": "#5fe3ec",
+            "onPrimary": "#0c1a26",
+            "accent": "#f6b26b",
+            "border": "#2c4a61"
+          },
+          "fontHeading": "space-grotesk",
+          "fontBody": "inter",
+          "headingWeight": "600",
+          "baseSize": "17px",
+          "scale": 1.28,
+          "radius": "14px"
+        },
+        "css": "/* Circuit : pistes, noeuds et dégradé cyan, bleu et ambre. */\n:root {\n  color-scheme: dark;\n  --circuit-blue: #4aa8f0;\n  --circuit-line: linear-gradient(90deg, transparent, var(--primary) 20%, var(--circuit-blue) 55%, var(--accent) 80%, transparent);\n}\nbody {\n  background: radial-gradient(ellipse 90% 38rem at 50% 0, color-mix(in srgb, var(--circuit-blue) 18%, var(--bg)), var(--bg)) no-repeat, var(--bg);\n}\n/* Pistes dans les marges des grands écrans, derrière le contenu. */\nbody {\n  position: relative;\n}\n@media (min-width: 1400px) {\n  body::before {\n    content: \"\";\n    position: absolute;\n    top: 8rem;\n    left: 0;\n    right: 0;\n    height: 24rem;\n    z-index: -1;\n    background: linear-gradient(90deg, var(--primary), var(--circuit-blue) 50%, var(--accent));\n    -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 320' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M0 40H70L120 90H174M0 76H50L100 126H220M0 112H34L80 158H144M0 220H60L110 270H164M0 256H40L84 300H200'/%3E%3Ccircle cx='180' cy='90' r='6'/%3E%3Ccircle cx='226' cy='126' r='6'/%3E%3Ccircle cx='150' cy='158' r='6'/%3E%3Ccircle cx='170' cy='270' r='6'/%3E%3Ccircle cx='206' cy='300' r='6'/%3E%3C/svg%3E\") left top / calc((100% - var(--container)) / 2) auto no-repeat, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 320' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M240 40H170L120 90H66M240 76H190L140 126H20M240 112H206L160 158H96M240 220H180L130 270H76M240 256H200L156 300H40'/%3E%3Ccircle cx='60' cy='90' r='6'/%3E%3Ccircle cx='14' cy='126' r='6'/%3E%3Ccircle cx='90' cy='158' r='6'/%3E%3Ccircle cx='70' cy='270' r='6'/%3E%3Ccircle cx='34' cy='300' r='6'/%3E%3C/svg%3E\") right top / calc((100% - var(--container)) / 2) auto no-repeat;\n    mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 320' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M0 40H70L120 90H174M0 76H50L100 126H220M0 112H34L80 158H144M0 220H60L110 270H164M0 256H40L84 300H200'/%3E%3Ccircle cx='180' cy='90' r='6'/%3E%3Ccircle cx='226' cy='126' r='6'/%3E%3Ccircle cx='150' cy='158' r='6'/%3E%3Ccircle cx='170' cy='270' r='6'/%3E%3Ccircle cx='206' cy='300' r='6'/%3E%3C/svg%3E\") left top / calc((100% - var(--container)) / 2) auto no-repeat, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 320' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M240 40H170L120 90H66M240 76H190L140 126H20M240 112H206L160 158H96M240 220H180L130 270H76M240 256H200L156 300H40'/%3E%3Ccircle cx='60' cy='90' r='6'/%3E%3Ccircle cx='14' cy='126' r='6'/%3E%3Ccircle cx='90' cy='158' r='6'/%3E%3Ccircle cx='70' cy='270' r='6'/%3E%3Ccircle cx='34' cy='300' r='6'/%3E%3C/svg%3E\") right top / calc((100% - var(--container)) / 2) auto no-repeat;\n    opacity: 0.35;\n    pointer-events: none;\n  }\n}\nh1, h2 {\n  letter-spacing: -0.02em;\n}\n.ol-site-header, .ol-site-footer {\n  position: relative;\n}\n.ol-site-header::after, .ol-site-footer::before {\n  content: \"\";\n  position: absolute;\n  left: 0;\n  right: 0;\n  height: 1px;\n  background: var(--circuit-line);\n  pointer-events: none;\n}\n.ol-site-header::after { bottom: 0; }\n.ol-site-footer::before { top: 0; z-index: 1; }\n\n.ol-button {\n  border-radius: 999px;\n}\n.ol-button-solid {\n  border-color: transparent;\n  background: linear-gradient(100deg, var(--primary), var(--circuit-blue)) border-box;\n}\n.ol-button-solid:hover {\n  filter: brightness(1.12);\n  box-shadow: 0 0 24px color-mix(in srgb, var(--primary) 45%, transparent);\n}\n.ol-button-outline:hover {\n  background: color-mix(in srgb, var(--primary) 14%, transparent);\n  filter: none;\n}\n.ol-hero-image .ol-button-outline { color: #fff; }\n\n/* Bannière : panneau bordé, pistes à droite */\n.ol-hero:not(.ol-hero-image) {\n  border: 1px solid var(--border);\n  background: linear-gradient(140deg, var(--surface), color-mix(in srgb, var(--surface) 55%, var(--bg)));\n}\n.ol-hero:not(.ol-hero-image)::before {\n  content: \"\";\n  position: absolute;\n  inset: 0 0 0 auto;\n  width: min(20rem, 34%);\n  background: linear-gradient(170deg, var(--primary), var(--circuit-blue) 55%, var(--accent));\n  -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 320' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M240 40H170L120 90H66M240 76H190L140 126H20M240 112H206L160 158H96M240 220H180L130 270H76M240 256H200L156 300H40'/%3E%3Ccircle cx='60' cy='90' r='6'/%3E%3Ccircle cx='14' cy='126' r='6'/%3E%3Ccircle cx='90' cy='158' r='6'/%3E%3Ccircle cx='70' cy='270' r='6'/%3E%3Ccircle cx='34' cy='300' r='6'/%3E%3C/svg%3E\") right center / contain no-repeat;\n  mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 320' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M240 40H170L120 90H66M240 76H190L140 126H20M240 112H206L160 158H96M240 220H180L130 270H76M240 256H200L156 300H40'/%3E%3Ccircle cx='60' cy='90' r='6'/%3E%3Ccircle cx='14' cy='126' r='6'/%3E%3Ccircle cx='90' cy='158' r='6'/%3E%3Ccircle cx='70' cy='270' r='6'/%3E%3Ccircle cx='34' cy='300' r='6'/%3E%3C/svg%3E\") right center / contain no-repeat;\n  opacity: 0.75;\n  pointer-events: none;\n}\n.ol-hero-center:not(.ol-hero-image)::before {\n  opacity: 0.35;\n}\n.ol-hero.ol-hero-full:not(.ol-hero-image) {\n  border-width: 0 0 1px;\n}\n\n.ol-card {\n  border: 1px solid var(--border);\n}\n.ol-card:has(a):hover {\n  border-color: var(--primary);\n  box-shadow: 0 0 28px color-mix(in srgb, var(--primary) 22%, transparent);\n}\n.ol-separator hr {\n  height: 1px;\n  background: var(--circuit-line);\n}\n.ol-field input, .ol-field textarea, .ol-field select {\n  accent-color: var(--primary);\n}\nth {\n  color: var(--primary);\n}\n\n@media (max-width: 639px) {\n  .ol-hero:not(.ol-hero-image)::before { display: none; }\n}\n"
+      }
+    ]
+  }
+}

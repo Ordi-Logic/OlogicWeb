@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, PASSWORD, test } from './fixtures';
 
 test('captures visuelles', async ({ admin, ready }) => {
   test.skip(!process.env.SHOTS, 'Sur demande : SHOTS=dossier');
@@ -11,7 +11,7 @@ test('captures visuelles', async ({ admin, ready }) => {
   await admin.getByRole('tab', { name: 'Style' }).click();
   await admin.waitForTimeout(400);
   await shot('editeur-mobile');
-  for (const theme of ['entreprise', 'blog', 'portfolio', 'boutique', 'association', 'techno']) {
+  for (const theme of ['entreprise', 'blog', 'portfolio', 'boutique', 'association', 'techno', 'circuit']) {
     await admin.request.put(`${ready.url}/api/settings`, { data: { activeThemeId: `theme-${theme}` } });
     await admin.goto(ready.url);
     await admin.waitForLoadState('networkidle');
@@ -23,6 +23,24 @@ test('captures visuelles', async ({ admin, ready }) => {
     await admin.waitForLoadState('networkidle');
     await shot(`modele-${t}`, true);
   }
+  await admin.request.put(`${ready.url}/api/settings`, { data: { activeThemeId: 'theme-circuit' } });
+  await admin.context().clearCookies();
+  await admin.goto(`${ready.url}/admin/`);
+  await admin.getByRole('button', { name: 'Se connecter' }).waitFor();
+  await shot('connexion');
+  await admin.setViewportSize({ width: 390, height: 800 });
+  await shot('mobile-connexion');
+  for (const p of ['', 'services', 'contact']) {
+    await admin.goto(`${ready.url}/${p}`);
+    await shot(`mobile-circuit-${p || 'accueil'}`, true);
+  }
+  await admin.setViewportSize({ width: 1500, height: 900 });
+  for (const p of ['services', 'blog', 'contact']) {
+    await admin.goto(`${ready.url}/${p}`);
+    await admin.waitForLoadState('networkidle');
+    await shot(`circuit-${p}`, true);
+  }
+  await admin.request.post(`${ready.url}/api/auth/login`, { data: { email: 'admin@test.ca', password: PASSWORD } });
   await admin.setViewportSize({ width: 390, height: 800 });
   for (const p of ['', 'services', 'blog', 'contact', 'admin/pages']) {
     await admin.goto(`${ready.url}/${p}`);

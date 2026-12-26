@@ -17,6 +17,7 @@ import themePortfolio from '../../../templates/themes/portfolio.json';
 import themeBoutique from '../../../templates/themes/boutique.json';
 import themeAssociation from '../../../templates/themes/association.json';
 import themeTechno from '../../../templates/themes/techno.json';
+import themeCircuit from '../../../templates/themes/circuit.json';
 
 const noType = async () => null;
 
@@ -26,7 +27,7 @@ export const builtinTemplates: Promise<Template[]> = Promise.all(
   [vierge, accueil, entreprise, services, apropos, portfolio, blog, contact].map((f) => normalize('templates', zExport.parse(f).data.templates![0], noType)),
 );
 export const builtinThemes: Promise<Theme[]> = Promise.all(
-  [themeEntreprise, themeBlog, themePortfolio, themeBoutique, themeAssociation, themeTechno].map((f) => normalize('themes', zExport.parse(f).data.themes![0], noType)),
+  [themeEntreprise, themeBlog, themePortfolio, themeBoutique, themeAssociation, themeTechno, themeCircuit].map((f) => normalize('themes', zExport.parse(f).data.themes![0], noType)),
 );
 
 export async function findTemplate(store: Store, id: string): Promise<Template> {

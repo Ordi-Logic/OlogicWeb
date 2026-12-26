@@ -254,15 +254,40 @@ button.media-tile:hover { border-color: var(--grid); }
 .docs code { font-weight: 700; }
 .docs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 
-/* Connexion */
-.gate { position: relative; display: grid; place-items: center; min-height: 100vh; padding: 24px; background: var(--ink); overflow: hidden; }
-.gate form { position: relative; z-index: 1; width: min(400px, 100%); padding: 32px; border-radius: 6px; background: var(--paper); }
+/* Connexion : couleurs du logo (marine, cyan, bleu, ambre). Les variables redéfinies ici habillent les champs communs. */
+.gate {
+  --ink: #eef6fb;
+  --ink-2: #a3bccd;
+  --paper: #101f2d;
+  --field: #1b3042;
+  --control: #58798f;
+  --danger: #ff9d94;
+  --grid: #5fe3ec;
+  --cyan: #5fe3ec;
+  --blue: #4aa8f0;
+  --amber: #f6b26b;
+  color-scheme: dark;
+  color: var(--ink);
+  position: relative; display: grid; place-items: center; min-height: 100vh; padding: 24px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 65% at 50% 45%, #233d51, transparent), #111d29;
+}
+.gate form { position: relative; z-index: 1; width: min(400px, 100%); padding: 32px; border: 1px solid transparent; border-radius: 18px;
+  background: linear-gradient(#172a3a, #172a3a) padding-box, linear-gradient(145deg, var(--cyan), var(--blue) 45%, #2c4a61 65%, var(--amber)) border-box;
+  box-shadow: 0 0 48px #4aa8f033, 0 24px 48px #0006; }
 .gate form > p { margin: 8px 0 0; color: var(--ink-2); }
 .gate form > .error { color: var(--danger); margin-bottom: 12px; }
 .gate h1 + .field, .gate p + .field { margin-top: 20px; }
-.gate .btn { width: 100%; margin-top: 8px; }
-.gate-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; padding: 0 24px; }
-.gate-grid i { background: #0090bd1f; }
+.gate input:not([type='checkbox']) { border-radius: 10px; }
+.gate input:focus-visible { border-color: var(--cyan); }
+.gate .btn { width: 100%; min-height: 40px; margin-top: 8px; border: 0; border-radius: 999px; background: linear-gradient(100deg, var(--cyan), var(--blue)); color: #0c1a26; font-weight: 650; }
+.gate .btn:hover:not(:disabled) { background: linear-gradient(100deg, #9af3f8, #7cc4ff); box-shadow: 0 0 20px #5fe3ec66; }
+.gate-traces { position: absolute; top: 50%; width: calc(50% - 232px); max-width: 620px; height: 360px; transform: translateY(-50%); fill: none; stroke: #3a6078; stroke-width: 2; pointer-events: none; }
+.gate-traces-left { left: 0; }
+.gate-traces-right { right: 0; transform: translateY(-50%) scaleX(-1); }
+.gate-traces [class^='node-'] { stroke: none; }
+.gate-traces .node-cyan { fill: var(--cyan); filter: drop-shadow(0 0 6px var(--cyan)); }
+.gate-traces .node-blue { fill: var(--blue); filter: drop-shadow(0 0 6px var(--blue)); }
+.gate-traces .node-amber { fill: var(--amber); filter: drop-shadow(0 0 6px var(--amber)); }
 
 @media (max-width: 1100px) {
   .editor-main { grid-template-columns: var(--palette-width, 180px) 6px minmax(0, 1fr) 6px var(--inspector-width, 290px); }
@@ -283,6 +308,7 @@ button.media-tile:hover { border-color: var(--grid); }
   .editor-bar { flex-wrap: wrap; }
   .editor-main { grid-template-columns: minmax(0, 1fr); }
   .resizer { display: none; }
+  .gate-traces { display: none; }
   .stage { height: 70vh; }
 }
 @media (prefers-reduced-motion: no-preference) {

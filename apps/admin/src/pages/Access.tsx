@@ -4,6 +4,21 @@ import { Navigate } from 'react-router';
 import { api, ApiError, useApi } from '../api';
 import { Button, TextField } from '../ui';
 
+/** Pistes de circuit qui entrent par un côté de l'écran; le côté droit est le miroir du gauche. */
+function Traces({ side }: { side: 'left' | 'right' }) {
+  return (
+    <svg className={`gate-traces gate-traces-${side}`} viewBox="0 0 400 360" aria-hidden="true">
+      <path d="M0 62H150L210 122H400M0 98H128L188 158H400M0 134H176L222 180H400M0 250H170L240 180M0 286H190L268 208H400M0 322H214L286 250H330" />
+      <path d="M0 26H112L152 66" />
+      <circle cx="159" cy="73" r="9" />
+      <circle cx="339" cy="250" r="9" />
+      <circle className="node-cyan" cx="400" cy="122" r="7" />
+      <circle className="node-blue" cx="400" cy="208" r="7" />
+      <circle className="node-amber" cx="400" cy="158" r="7" />
+    </svg>
+  );
+}
+
 function Gate({ title, intro, children, onSubmit, error, busy, action }: { title: string; intro?: string; children: ReactNode; onSubmit: () => void; error: Error | null; busy: boolean; action: string }) {
   return (
     <main className="gate">
@@ -14,7 +29,8 @@ function Gate({ title, intro, children, onSubmit, error, busy, action }: { title
         {error && <p className="error" role="alert">{error.message}</p>}
         <Button type="submit" variant="primary" busy={busy}>{action}</Button>
       </form>
-      <div className="gate-grid" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} />)}</div>
+      <Traces side="left" />
+      <Traces side="right" />
     </main>
   );
 }
