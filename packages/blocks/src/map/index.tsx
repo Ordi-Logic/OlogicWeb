@@ -1,3 +1,5 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { Placeholder } from '../util';
@@ -36,25 +38,26 @@ export const map = defineBlock({
     { key: 'hours', label: 'Horaires', kind: 'text' },
   ],
   render: ({ props, ctx }) => {
+    const t = createT(ctx.lang);
     const position = parsePosition(props.position);
     const links = position && mapLinks(position, props.zoom);
     if (!links && !props.address && !props.phone && !props.email && !props.hours)
-      return <Placeholder ctx={ctx}>{props.position ? 'Position non reconnue' : "Indiquez l'adresse et la position dans le panneau Contenu"}</Placeholder>;
+      return <Placeholder ctx={ctx} text={props.position ? msg('Position non reconnue') : msg("Indiquez l'adresse et la position dans le panneau Contenu")} />;
     const title = `Carte : ${props.address.replace(/\s+/g, ' ').trim() || props.position}`;
     return (
       <div className="ol-map">
         {links ? (
           <div className="ol-map-frame">
             <a className="ol-map-show" href={links.page} data-embed={links.embed} data-title={title}>
-              <span className="ol-map-button">Afficher la carte</span>
-              <small>Fournie par OpenStreetMap</small>
+              <span className="ol-map-button">{t('Afficher la carte')}</span>
+              <small>{t('Fournie par OpenStreetMap')}</small>
             </a>
           </div>
         ) : (
-          props.position && <Placeholder ctx={ctx}>Position non reconnue</Placeholder>
+          props.position && <Placeholder ctx={ctx} text={msg('Position non reconnue')} />
         )}
         {props.address && <address>{props.address}</address>}
-        {links && props.directions && <p><a href={links.directions}>Itinéraire</a></p>}
+        {links && props.directions && <p><a href={links.directions}>{t('Itinéraire')}</a></p>}
         {(props.phone || props.email) && (
           <p>
             {props.phone && <a href={`tel:${props.phone.replace(/[^\d+]/g, '')}`}>{props.phone}</a>}

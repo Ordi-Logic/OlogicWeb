@@ -9,6 +9,7 @@ import { Button, Modal } from '../ui';
 import { BUILTIN_VARS, isSafeHref, type Settings } from '@ologic/shared';
 import { useApi } from '../api';
 import { useEditor as useDocument } from '../editor/store';
+import { tr } from '../i18n';
 
 export function RichText({ value, onChange, label, images, variables, readOnly }: { value: string; onChange: (html: string) => void; label: string; images?: boolean; variables?: boolean; readOnly?: boolean }) {
   const settings = useApi<Settings>('settings', Boolean(variables));
@@ -46,24 +47,24 @@ export function RichText({ value, onChange, label, images, variables, readOnly }
   return (
     <div className="rich">
       {!readOnly && (
-        <div className="rich-tools" role="toolbar" aria-label="Mise en forme">
-          {tool('Gras', <Bold size={15} />, () => chain().toggleBold().run(), on.bold)}
-          {tool('Italique', <Italic size={15} />, () => chain().toggleItalic().run(), on.italic)}
-          {tool('Souligné', <Underline size={15} />, () => chain().toggleUnderline().run(), on.underline)}
-          {tool('Titre 2', <Heading2 size={15} />, () => chain().toggleHeading({ level: 2 }).run(), on.h2)}
-          {tool('Titre 3', <Heading3 size={15} />, () => chain().toggleHeading({ level: 3 }).run(), on.h3)}
-          {tool('Liste', <List size={15} />, () => chain().toggleBulletList().run(), on.ul)}
-          {tool('Liste numérotée', <ListOrdered size={15} />, () => chain().toggleOrderedList().run(), on.ol)}
-          {tool('Citation', <Quote size={15} />, () => chain().toggleBlockquote().run(), on.quote)}
-          {tool('Lien', <Link2 size={15} />, () => setLink(String(editor.getAttributes('link').href ?? '')), on.link)}
-          {images && tool('Image', <ImagePlus size={15} />, () => setPicking(true))}
-          {tool('Annuler', <Undo2 size={15} />, () => chain().undo().run())}
-          {tool('Rétablir', <Redo2 size={15} />, () => chain().redo().run())}
+        <div className="rich-tools" role="toolbar" aria-label={tr('Mise en forme')}>
+          {tool(tr('Gras'), <Bold size={15} />, () => chain().toggleBold().run(), on.bold)}
+          {tool(tr('Italique'), <Italic size={15} />, () => chain().toggleItalic().run(), on.italic)}
+          {tool(tr('Souligné'), <Underline size={15} />, () => chain().toggleUnderline().run(), on.underline)}
+          {tool(tr('Titre 2'), <Heading2 size={15} />, () => chain().toggleHeading({ level: 2 }).run(), on.h2)}
+          {tool(tr('Titre 3'), <Heading3 size={15} />, () => chain().toggleHeading({ level: 3 }).run(), on.h3)}
+          {tool(tr('Liste'), <List size={15} />, () => chain().toggleBulletList().run(), on.ul)}
+          {tool(tr('Liste numérotée'), <ListOrdered size={15} />, () => chain().toggleOrderedList().run(), on.ol)}
+          {tool(tr('Citation'), <Quote size={15} />, () => chain().toggleBlockquote().run(), on.quote)}
+          {tool(tr('Lien'), <Link2 size={15} />, () => setLink(String(editor.getAttributes('link').href ?? '')), on.link)}
+          {images && tool(tr('Image'), <ImagePlus size={15} />, () => setPicking(true))}
+          {tool(tr('Annuler'), <Undo2 size={15} />, () => chain().undo().run())}
+          {tool(tr('Rétablir'), <Redo2 size={15} />, () => chain().redo().run())}
           {variables && (
-            <select className="rich-vars" aria-label="Insérer une variable" value="" onChange={(e) => chain().insertContent(`{{${e.target.value}}}`).run()}>
-              <option value="" disabled>{'{{ }} Variable'}</option>
-              {fields?.length ? <optgroup label="Champs du modèle">{fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</optgroup> : null}
-              {Object.entries(BUILTIN_VARS).filter(([name]) => !fields?.some((f) => f.key === name)).map(([name, text]) => <option key={name} value={name}>{text}</option>)}
+            <select className="rich-vars" aria-label={tr('Insérer une variable')} value="" onChange={(e) => chain().insertContent(`{{${e.target.value}}}`).run()}>
+              <option value="" disabled>{tr('{{ }} Variable')}</option>
+              {fields?.length ? <optgroup label={tr('Champs du modèle')}>{fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</optgroup> : null}
+              {Object.entries(BUILTIN_VARS).filter(([name]) => !fields?.some((f) => f.key === name)).map(([name, text]) => <option key={name} value={name}>{tr(text)}</option>)}
               {settings.data?.variables?.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
             </select>
           )}
@@ -72,8 +73,8 @@ export function RichText({ value, onChange, label, images, variables, readOnly }
       <EditorContent editor={editor} />
       {picking && <MediaPicker onClose={() => setPicking(false)} onPick={(src) => { chain().setImage({ src }).run(); setPicking(false); }} />}
       {link !== null && (
-        <Modal title="Lien" onClose={() => setLink(null)} footer={<><Button onClick={() => setLink(null)}>Annuler</Button><Button variant="primary" disabled={!isSafeHref(link)} onClick={applyLink}>{link ? 'Appliquer' : 'Retirer le lien'}</Button></>}>
-          <LinkInput label="Adresse du lien" value={link} onChange={setLink} />
+        <Modal title={tr('Lien')} onClose={() => setLink(null)} footer={<><Button onClick={() => setLink(null)}>{tr('Annuler')}</Button><Button variant="primary" disabled={!isSafeHref(link)} onClick={applyLink}>{link ? tr('Appliquer') : tr('Retirer le lien')}</Button></>}>
+          <LinkInput label={tr('Adresse du lien')} value={link} onChange={setLink} />
         </Modal>
       )}
     </div>

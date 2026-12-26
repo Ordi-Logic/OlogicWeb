@@ -17,7 +17,7 @@ export const githubRelease: FetchRelease = async () => {
   });
   if (res.status === 404) return null;
   if (res.status === 403 || res.status === 429) throw new HttpError(502, 'GitHub limite le nombre de demandes. Réessayez plus tard.');
-  if (!res.ok) throw new HttpError(502, `GitHub a répondu ${res.status}`);
+  if (!res.ok) throw new HttpError(502, 'GitHub a répondu {status}', undefined, { status: res.status });
   return (await res.json()) as Awaited<ReturnType<FetchRelease>>;
 };
 

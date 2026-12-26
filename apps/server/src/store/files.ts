@@ -17,7 +17,7 @@ import { BUCKETS, CACHE_BUCKET, withCollections, type Bucket, type Collection, t
 const { EJSON, ObjectId } = BSON;
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,100}$/;
 /** Équivalents des index uniques de MongoDB. */
-const UNIQUE: Record<string, string> = { users: 'email', pages: 'slug', posts: 'slug', categories: 'slug' };
+const UNIQUE: Record<string, string[]> = { users: ['email'], pages: ['slug', 'lang'], posts: ['slug', 'lang'], categories: ['slug'] };
 /** Collections listées même vides, comme dans MongoDB où leurs index les créent. */
 const INDEXED = ['users', 'pages', 'posts', 'categories', 'entries', 'submissions', 'revisions'];
 const PURGE_MS = 3600_000;
@@ -140,7 +140,9 @@ function collection(root: string, name: string, loaded: Entry[]): Collection<Doc
   async function save(doc: Doc, isNew: boolean): Promise<Doc> {
     const key = idKey(doc._id);
     if (isNew && items.has(key)) throw duplicate('_id');
-    if (unique && doc[unique] !== undefined && all().some((d) => idKey(d._id) !== key && isDeepStrictEqual(d[unique], doc[unique]))) throw duplicate(unique);
+    // Comme un index unique de MongoDB : un champ absent vaut `null`.
+    const same = (d: Doc) => unique!.every((field) => isDeepStrictEqual(d[field] ?? null, doc[field] ?? null));
+    if (unique && doc[unique[0]] !== undefined && all().some((d) => idKey(d._id) !== key && same(d))) throw duplicate(unique.join(', '));
     if (!made) {
       await makeDir(dir);
       made = true;

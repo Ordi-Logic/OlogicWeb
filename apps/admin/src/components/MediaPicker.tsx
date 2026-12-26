@@ -4,8 +4,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MediaItem } from '@ologic/shared';
 import { api, useApi, useCan } from '../api';
 import { Button, Empty, Field, Loader, Modal, showError } from '../ui';
+import { tr } from '../i18n';
 
-const DEMO = ['collines', 'atelier', 'ville', 'formes', 'vagues', 'plante'].map((n) => ({ _id: n, url: `/assets/demo/${n}.svg`, filename: `${n} (exemple)` }));
+const DEMO = ['collines', 'atelier', 'ville', 'formes', 'vagues', 'plante'].map((n) => ({ _id: n, url: `/assets/demo/${n}.svg`, filename: tr('{n} (exemple)', { n }) }));
 
 const TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
 // Les documents sont reconnus à leur extension : le type annoncé varie d'un système à l'autre.
@@ -14,7 +15,7 @@ export type MediaKind = 'image' | 'file' | 'all';
 const accepts = (kind: MediaKind, f: File) =>
   (kind !== 'file' && TYPES.includes(f.type)) || (kind !== 'image' && EXTENSIONS.some((e) => f.name.toLowerCase().endsWith(e)));
 const ACCEPT: Record<MediaKind, string> = { image: TYPES.join(','), file: EXTENSIONS.join(','), all: [...TYPES, ...EXTENSIONS].join(',') };
-const NOUNS: Record<MediaKind, string> = { image: 'images', file: 'documents', all: 'fichiers' };
+const NOUNS: Record<MediaKind, string> = { image: tr('images'), file: tr('documents'), all: tr('fichiers') };
 export const isImage = (m: MediaItem) => m.contentType.startsWith('image/');
 const MAX_SIZE = 15 * 1024 * 1024;
 /** Nombre de fichiers que le serveur accepte par envoi. */
@@ -39,7 +40,7 @@ function useUpload(kind: MediaKind, onDone?: (items: MediaItem[]) => void) {
   const send = (files: File[]) => {
     const ok = files.filter((f) => accepts(kind, f) && f.size <= MAX_SIZE);
     const refused = files.filter((f) => !ok.includes(f));
-    if (refused.length) showError(`Fichiers ignorés (format ou taille non acceptés) : ${refused.map((f) => f.name).join(', ')}`);
+    if (refused.length) showError(tr('Fichiers ignorés (format ou taille non acceptés) : {n}', { n: refused.map((f) => f.name).join(', ') }));
     if (ok.length) upload.mutate(ok, { onSuccess: onDone, onError: showError });
   };
   return { send, busy: upload.isPending };
@@ -54,7 +55,7 @@ export function UploadButton({ kind = 'image', onDone }: { kind?: MediaKind; onD
         onChange={(e) => { // Copie nécessaire : vider le champ vide aussi sa FileList.
           const files = [...(e.target.files ?? [])];
           send(files); e.target.value = ''; }} />
-      <Button variant="primary" icon={<Upload size={16} />} busy={busy} onClick={() => input.current?.click()}>Téléverser</Button>
+      <Button variant="primary" icon={<Upload size={16} />} busy={busy} onClick={() => input.current?.click()}>{tr('Téléverser')}</Button>
     </>
   );
 }
@@ -80,7 +81,7 @@ export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKin
       // Passer d'un enfant à l'autre déclenche aussi dragleave : seul un départ de la zone compte.
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); send([...e.dataTransfer.files]); }}>
-      <p className="drop-hint" role="status">{busy ? 'Envoi en cours…' : over ? `Relâchez pour ajouter les ${NOUNS[kind]}` : `Glissez des ${NOUNS[kind]} ici, ou utilisez « Téléverser ».`}</p>
+      <p className="drop-hint" role="status">{busy ? tr('Envoi en cours…') : over ? tr('Relâchez pour ajouter les {n}', { n: NOUNS[kind] }) : tr('Glissez des {n} ici, ou utilisez « Téléverser ».', { n: NOUNS[kind] })}</p>
       {children}
     </div>
   );
@@ -93,11 +94,11 @@ export function MediaPicker({ onPick, onClose }: { onPick: (url: string) => void
     <button key={m._id} type="button" className="media-tile" onClick={() => onPick(m.url)}><img src={m.url} alt="" loading="lazy" /><span>{m.filename}</span></button>
   );
   return (
-    <Modal title="Choisir une image" wide onClose={onClose} footer={canUpload && <UploadButton onDone={(items) => onPick(items[0].url)} />}>
+    <Modal title={tr('Choisir une image')} wide onClose={onClose} footer={canUpload && <UploadButton onDone={(items) => onPick(items[0].url)} />}>
       <DropZone onDone={(items) => onPick(items[0].url)}>
-        <Loader query={media}>{() => (media.data!.some(isImage) ? <div className="media-grid">{media.data!.filter(isImage).map(tile)}</div> : <Empty>Aucune image téléversée pour l'instant.</Empty>)}</Loader>
+        <Loader query={media}>{() => (media.data!.some(isImage) ? <div className="media-grid">{media.data!.filter(isImage).map(tile)}</div> : <Empty>{tr('Aucune image téléversée pour l\'instant.')}</Empty>)}</Loader>
       </DropZone>
-      <h3>Images d'exemple</h3>
+      <h3>{tr('Images d\'exemple')}</h3>
       <div className="media-grid">{DEMO.map(tile)}</div>
     </Modal>
   );
@@ -112,8 +113,8 @@ export function ImageInput({ label, help, value, onChange }: { label: string; he
           {value && <img src={value} alt="" />}
           <div className="row">
             <input id={id} value={value} placeholder="/media/… ou https://…" onChange={(e) => onChange(e.target.value)} />
-            <Button icon={<ImagePlus size={16} />} aria-label="Choisir une image" title="Choisir une image" onClick={() => setOpen(true)} />
-            {value && <Button icon={<Trash2 size={16} />} aria-label="Retirer l'image" title="Retirer l'image" onClick={() => onChange('')} />}
+            <Button icon={<ImagePlus size={16} />} aria-label={tr('Choisir une image')} title={tr('Choisir une image')} onClick={() => setOpen(true)} />
+            {value && <Button icon={<Trash2 size={16} />} aria-label={tr('Retirer l\'image')} title={tr('Retirer l\'image')} onClick={() => onChange('')} />}
           </div>
           {open && <MediaPicker onClose={() => setOpen(false)} onPick={(url) => { onChange(url); setOpen(false); }} />}
         </div>
@@ -127,13 +128,13 @@ function FilePicker({ onPick, onClose }: { onPick: (url: string) => void; onClos
   const canUpload = useCan('ecriture');
   const documents = media.data?.filter((m) => !isImage(m)) ?? [];
   return (
-    <Modal title="Choisir un document" wide onClose={onClose} footer={canUpload && <UploadButton kind="file" onDone={(items) => onPick(items[0].url)} />}>
+    <Modal title={tr('Choisir un document')} wide onClose={onClose} footer={canUpload && <UploadButton kind="file" onDone={(items) => onPick(items[0].url)} />}>
       <DropZone kind="file" onDone={(items) => onPick(items[0].url)}>
         <Loader query={media}>{() => (documents.length ? (
           <div className="media-grid">
             {documents.map((m) => <button key={m._id} type="button" className="media-tile" onClick={() => onPick(m.url)}><FileText size={40} aria-hidden /><span>{m.filename}</span></button>)}
           </div>
-        ) : <Empty>Aucun document téléversé pour l'instant.</Empty>)}</Loader>
+        ) : <Empty>{tr('Aucun document téléversé pour l\'instant.')}</Empty>)}</Loader>
       </DropZone>
     </Modal>
   );
@@ -147,8 +148,8 @@ export function FileInput({ label, value, onChange }: { label: string; value: st
         <div className="image-input">
           <div className="row">
             <input id={id} value={value} placeholder="/media/… ou https://…" onChange={(e) => onChange(e.target.value)} />
-            <Button icon={<FilePlus size={16} />} aria-label="Choisir un document" title="Choisir un document" onClick={() => setOpen(true)} />
-            {value && <Button icon={<Trash2 size={16} />} aria-label="Retirer le document" title="Retirer le document" onClick={() => onChange('')} />}
+            <Button icon={<FilePlus size={16} />} aria-label={tr('Choisir un document')} title={tr('Choisir un document')} onClick={() => setOpen(true)} />
+            {value && <Button icon={<Trash2 size={16} />} aria-label={tr('Retirer le document')} title={tr('Retirer le document')} onClick={() => onChange('')} />}
           </div>
           {open && <FilePicker onClose={() => setOpen(false)} onPick={(url) => { onChange(url); setOpen(false); }} />}
         </div>

@@ -2,7 +2,8 @@ import { Copy, Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { RenderContext } from '@ologic/blocks';
-import { FONTS, fontFaces, zTokens, type Content, type Device, type FontKey, type Page, type Settings, type Theme, type Tokens } from '@ologic/shared';
+import { fontFaces, zTokens, type Content, type Device, type FontKey, type Page, type Settings, type Theme, type Tokens } from '@ologic/shared';
+import { FONTS } from '../catalog';
 import { api, useAction, useApi, useCan } from '../api';
 import { CodeEditor } from '../components/CodeEditor';
 import { ColorInput } from '../components/ColorInput';
@@ -11,14 +12,15 @@ import { SiteFrame } from '../editor/SiteFrame';
 import { CssInput } from '../editor/StylePanel';
 import { themeSample } from '../editor/themeSample';
 import { Button, confirmAction, download, Field, Loader, PageHead, SelectField, showError, TextArea, TextField, toast } from '../ui';
+import { tr, trx } from '../i18n';
 
 function ThemeSample({ t }: { t: Tokens }) {
   const c = t.colors;
   return (
     <div className="theme-sample" style={{ background: c.background, color: c.text, borderColor: c.border, fontFamily: FONTS[t.fontBody].stack }}>
-      <span style={{ fontFamily: FONTS[t.fontHeading].stack, fontWeight: Number(t.headingWeight) || 700, fontSize: 26, lineHeight: 1.1 }}>Titre de page</span>
-      <span style={{ color: c.muted }}>Un aperçu du texte courant.</span>
-      <span className="row"><b style={{ background: c.primary, color: c.onPrimary, borderRadius: t.radius }}>Bouton</b>{[c.surface, c.primary, c.accent].map((x, i) => <i key={i} style={{ background: x, borderColor: c.border }} />)}</span>
+      <span style={{ fontFamily: FONTS[t.fontHeading].stack, fontWeight: Number(t.headingWeight) || 700, fontSize: 26, lineHeight: 1.1 }}>{tr('Titre de page')}</span>
+      <span style={{ color: c.muted }}>{tr('Un aperçu du texte courant.')}</span>
+      <span className="row"><b style={{ background: c.primary, color: c.onPrimary, borderRadius: t.radius }}>{tr('Bouton')}</b>{[c.surface, c.primary, c.accent].map((x, i) => <i key={i} style={{ background: x, borderColor: c.border }} />)}</span>
     </div>
   );
 }
@@ -29,11 +31,11 @@ export function Themes() {
   const admin = useCan('admin');
   const navigate = useNavigate();
   const activate = useAction((activeThemeId: string) => api.put('/api/settings', { activeThemeId }), 'settings', 'editor');
-  const copy = useAction((t: Partial<Theme>) => api.post<Theme>('/api/themes', { name: `${t.name} (copie)`, description: t.description, tokens: t.tokens, css: t.css }), 'themes');
+  const copy = useAction((t: Partial<Theme>) => api.post<Theme>('/api/themes', { name: tr('{name} (copie)', { name: t.name ?? '' }), description: t.description, tokens: t.tokens, css: t.css }), 'themes');
   const remove = useAction((id: string) => api.del(`/api/themes/${id}`), 'themes');
   return (
     <>
-      <PageHead title="Thèmes" intro="Un thème réunit les couleurs, les polices, les espacements et le CSS de tout le site.">{admin && <Button variant="primary" icon={<Plus size={16} />} onClick={() => copy.mutate({ name: 'Nouveau thème', description: '', tokens: zTokens.parse({}), css: '' }, { onSuccess: (t) => navigate(`/themes/${t._id}`), onError: showError })}>Nouveau thème</Button>}</PageHead>
+      <PageHead title={tr('Thèmes')} intro={tr('Un thème réunit les couleurs, les polices, les espacements et le CSS de tout le site.')}>{admin && <Button variant="primary" icon={<Plus size={16} />} onClick={() => copy.mutate({ name: tr('Nouveau thème'), description: '', tokens: zTokens.parse({}), css: '' }, { onSuccess: (t) => navigate(`/themes/${t._id}`), onError: showError })}>{tr('Nouveau thème')}</Button>}</PageHead>
       <style>{fontFaces(Object.keys(FONTS) as FontKey[])}</style>
       <Loader query={themes}>
         {() => (
@@ -43,15 +45,15 @@ export function Themes() {
               return (
                 <article key={t._id} className="theme-card" data-active={active || undefined}>
                   <ThemeSample t={t.tokens} />
-                  <h2>{t.name}{active && <span className="tag tag-ok">Actif</span>}</h2>
-                  <p>{t.description}</p>
+                  <h2>{trx(t.name)}{active && <span className="tag tag-ok">{tr('Actif')}</span>}</h2>
+                  <p>{trx(t.description)}</p>
                   {admin && (
                     <div className="row">
-                      {!active && <Button variant="primary" onClick={() => activate.mutate(t._id, { onSuccess: () => toast(`Thème « ${t.name} » activé`), onError: showError })}>Activer</Button>}
-                      <Link className="btn" to={`/themes/${t._id}`}><Pencil size={15} />Modifier</Link>
-                      <Button variant="ghost" icon={<Copy size={15} />} title="Dupliquer" aria-label={`Dupliquer ${t.name}`} onClick={() => copy.mutate(t, { onError: showError })} />
-                      <Button variant="ghost" icon={<Download size={15} />} title="Exporter" aria-label={`Exporter ${t.name}`} onClick={() => download(`/api/export?scope=themes&id=${t._id}`)} />
-                      {!active && <Button variant="ghost" icon={<Trash2 size={15} />} title="Supprimer" aria-label={`Supprimer ${t.name}`} onClick={async () => { if (await confirmAction({ title: `Supprimer « ${t.name} »?`, text: 'Le thème sera supprimé définitivement. Vous pouvez d’abord l’exporter.', action: 'Supprimer', danger: true })) remove.mutate(t._id, { onError: showError }); }} />}
+                      {!active && <Button variant="primary" onClick={() => activate.mutate(t._id, { onSuccess: () => toast(tr('Thème « {name} » activé', { name: t.name })), onError: showError })}>{tr('Activer')}</Button>}
+                      <Link className="btn" to={`/themes/${t._id}`}><Pencil size={15} />{tr('Modifier')}</Link>
+                      <Button variant="ghost" icon={<Copy size={15} />} title={tr('Dupliquer')} aria-label={tr('Dupliquer {name}', { name: t.name })} onClick={() => copy.mutate(t, { onError: showError })} />
+                      <Button variant="ghost" icon={<Download size={15} />} title={tr('Exporter')} aria-label={tr('Exporter {name}', { name: t.name })} onClick={() => download(`/api/export?scope=themes&id=${t._id}`)} />
+                      {!active && <Button variant="ghost" icon={<Trash2 size={15} />} title={tr('Supprimer')} aria-label={tr('Supprimer {name}', { name: t.name })} onClick={async () => { if (await confirmAction({ title: tr('Supprimer « {name} »?', { name: t.name }), text: tr('Le thème sera supprimé définitivement. Vous pouvez d’abord l’exporter.'), action: tr('Supprimer'), danger: true })) remove.mutate(t._id, { onError: showError }); }} />}
                     </div>
                   )}
                 </article>
@@ -64,7 +66,7 @@ export function Themes() {
   );
 }
 
-const COLORS: [keyof Tokens['colors'], string][] = [['background', 'Fond'], ['surface', 'Surface'], ['text', 'Texte'], ['muted', 'Texte secondaire'], ['primary', 'Principale'], ['onPrimary', 'Texte sur principale'], ['accent', 'Accent'], ['border', 'Bordures']];
+const COLORS: [keyof Tokens['colors'], string][] = [['background', tr('Fond')], ['surface', tr('Surface')], ['text', tr('Texte')], ['muted', tr('Texte secondaire')], ['primary', tr('Principale')], ['onPrimary', tr('Texte sur principale')], ['accent', tr('Accent')], ['border', tr('Bordures')]];
 const FONT_OPTIONS = Object.entries(FONTS).map(([value, f]) => ({ value, label: f.label }));
 
 function ThemeForm({ theme }: { theme: Theme }) {
@@ -89,33 +91,33 @@ function ThemeForm({ theme }: { theme: Theme }) {
   const shown = context.data && (preview === 'composants' ? themeSample(context.data.ctx) : homeContent && { content: homeContent, ctx: context.data.ctx });
   return (
     <div className="theme-editor">
-      <PageHead title={d.name || 'Thème'}>
-        <SelectField label="Aperçu" value={preview} options={[{ value: 'accueil', label: 'Page d’accueil' }, { value: 'composants', label: 'Composants' }]} onChange={(v) => setPreview(v as typeof preview)} />
-        <SelectField label="Écran" value={device} options={[{ value: 'desktop', label: 'Ordinateur' }, { value: 'tablet', label: 'Tablette' }, { value: 'mobile', label: 'Mobile' }]} onChange={(v) => setDevice(v as Device)} />
-        {admin && <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => save.mutate(d, { onSuccess: () => toast('Thème enregistré'), onError: showError })}>Enregistrer</Button>}
+      <PageHead title={d.name || tr('Thème')}>
+        <SelectField label={tr('Aperçu')} value={preview} options={[{ value: 'accueil', label: tr('Page d’accueil') }, { value: 'composants', label: tr('Composants') }]} onChange={(v) => setPreview(v as typeof preview)} />
+        <SelectField label={tr('Écran')} value={device} options={[{ value: 'desktop', label: tr('Ordinateur') }, { value: 'tablet', label: tr('Tablette') }, { value: 'mobile', label: tr('Mobile') }]} onChange={(v) => setDevice(v as Device)} />
+        {admin && <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => save.mutate(d, { onSuccess: () => toast(tr('Thème enregistré')), onError: showError })}>{tr('Enregistrer')}</Button>}
       </PageHead>
       <div className="theme-main">
         <div className="panel">
-          <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={tab === 'reglages'} onClick={() => setTab('reglages')}>Réglages</button><button type="button" role="tab" aria-selected={tab === 'composants'} onClick={() => { setTab('composants'); setPreview('composants'); }}>Composants</button><button type="button" role="tab" aria-selected={tab === 'css'} onClick={() => setTab('css')}>CSS du site</button></div>
+          <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={tab === 'reglages'} onClick={() => setTab('reglages')}>{tr('Réglages')}</button><button type="button" role="tab" aria-selected={tab === 'composants'} onClick={() => { setTab('composants'); setPreview('composants'); }}>{tr('Composants')}</button><button type="button" role="tab" aria-selected={tab === 'css'} onClick={() => setTab('css')}>{tr('CSS du site')}</button></div>
           <fieldset className="plain panel-body" disabled={!admin}>
             {tab === 'css' ? (
               <>
-                <p className="hint">Variables utiles : <code>--primary</code>, <code>--accent</code>, <code>--surface</code>, <code>--space</code>, <code>--radius</code>. Classes : <code>.ol-section</code>, <code>.ol-b-title</code>, <code>.ol-card</code>, <code>.ol-button</code>. Les réglages de l’onglet Composants deviennent des variables <code>--ol-…</code>, par exemple <code>--ol-field-radius</code>, et l’emportent sur ce CSS.</p>
-                <CodeEditor label="CSS du site" height="calc(100vh - 330px)" readOnly={!admin} value={d.css} onChange={(css) => setD((x) => ({ ...x, css }))} />
+                <p className="hint">{tr('Variables utiles :')} <code>--primary</code>, <code>--accent</code>, <code>--surface</code>, <code>--space</code>, <code>--radius</code>{tr('. Classes :')} <code>.ol-section</code>, <code>.ol-b-title</code>, <code>.ol-card</code>, <code>.ol-button</code>{tr('. Les réglages de l’onglet Composants deviennent des variables')} <code>--ol-…</code>{tr(', par exemple')} <code>--ol-field-radius</code>{tr(', et l’emportent sur ce CSS.')}</p>
+                <CodeEditor label={tr('CSS du site')} height="calc(100vh - 330px)" readOnly={!admin} value={d.css} onChange={(css) => setD((x) => ({ ...x, css }))} />
               </>
             ) : tab === 'composants' ? (
               <ThemeParts value={d.tokens.parts} onChange={(parts) => tokens({ parts })} />
             ) : (
               <>
-                <TextField label="Nom" value={d.name} onChange={(name) => setD({ ...d, name })} />
-                <TextArea label="Description" rows={2} value={d.description} onChange={(description) => setD({ ...d, description })} />
-                <h3>Couleurs</h3>
+                <TextField label={tr('Nom')} value={d.name} onChange={(name) => setD({ ...d, name })} />
+                <TextArea label={tr('Description')} rows={2} value={d.description} onChange={(description) => setD({ ...d, description })} />
+                <h3>{tr('Couleurs')}</h3>
                 {COLORS.map(([k, l]) => <ColorInput key={k} theme={false} label={l} value={d.tokens.colors[k]} onChange={(v) => tokens({ colors: { ...d.tokens.colors, [k]: v } })} />)}
-                <h3>Texte</h3>
-                <SelectField label="Police des titres" value={d.tokens.fontHeading} options={FONT_OPTIONS} onChange={(v) => tokens({ fontHeading: v as FontKey })} />
-                <SelectField label="Police du texte" value={d.tokens.fontBody} options={FONT_OPTIONS} onChange={(v) => tokens({ fontBody: v as FontKey })} />
-                <Field label={`Contraste des tailles de titres : ${d.tokens.scale}`}>{(id) => <input id={id} type="range" min={1.05} max={1.6} step={0.01} value={d.tokens.scale} onChange={(e) => tokens({ scale: Number(e.target.value) })} />}</Field>
-                <fieldset className="box-input"><legend>Mesures</legend>{size('baseSize', 'Texte')}{size('headingWeight', 'Graisse des titres')}{size('lineHeight', 'Interligne')}{size('radius', 'Arrondi')}{size('space', 'Espacement')}{size('containerWidth', 'Largeur du site')}</fieldset>
+                <h3>{tr('Texte')}</h3>
+                <SelectField label={tr('Police des titres')} value={d.tokens.fontHeading} options={FONT_OPTIONS} onChange={(v) => tokens({ fontHeading: v as FontKey })} />
+                <SelectField label={tr('Police du texte')} value={d.tokens.fontBody} options={FONT_OPTIONS} onChange={(v) => tokens({ fontBody: v as FontKey })} />
+                <Field label={tr('Contraste des tailles de titres : {scale}', { scale: d.tokens.scale })}>{(id) => <input id={id} type="range" min={1.05} max={1.6} step={0.01} value={d.tokens.scale} onChange={(e) => tokens({ scale: Number(e.target.value) })} />}</Field>
+                <fieldset className="box-input"><legend>{tr('Mesures')}</legend>{size('baseSize', tr('Texte'))}{size('headingWeight', tr('Graisse des titres'))}{size('lineHeight', tr('Interligne'))}{size('radius', tr('Arrondi'))}{size('space', tr('Espacement'))}{size('containerWidth', tr('Largeur du site'))}</fieldset>
               </>
             )}
           </fieldset>

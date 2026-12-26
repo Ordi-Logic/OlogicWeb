@@ -7,6 +7,7 @@ import { LinkInput } from '../components/LinkInput';
 import { FileInput, ImageInput } from '../components/MediaPicker';
 import { RichText } from '../components/RichText';
 import { Button, Field, moveItem, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
+import { tr } from '../i18n';
 
 interface ImageItem { src: string; alt: string; caption: string; href: string }
 
@@ -16,19 +17,19 @@ function ImagesField({ value, onChange }: { value: ImageItem[]; onChange: (v: Im
     <div className="stack">
       {value.map((img, i) => (
         <fieldset key={i} className="item">
-          <legend>Image {i + 1}</legend>
-          <ImageInput label="Fichier" value={img.src} onChange={(src) => set(i, { src })} />
-          <TextField label="Texte alternatif" value={img.alt} help="Décrit l'image aux personnes qui ne la voient pas." onChange={(alt) => set(i, { alt })} />
-          <TextField label="Légende" value={img.caption} onChange={(caption) => set(i, { caption })} />
-          <LinkInput label="Lien" value={img.href} onChange={(href) => set(i, { href })} />
+          <legend>{tr('Image')} {i + 1}</legend>
+          <ImageInput label={tr('Fichier')} value={img.src} onChange={(src) => set(i, { src })} />
+          <TextField label={tr('Texte alternatif')} value={img.alt} help={tr('Décrit l\'image aux personnes qui ne la voient pas.')} onChange={(alt) => set(i, { alt })} />
+          <TextField label={tr('Légende')} value={img.caption} onChange={(caption) => set(i, { caption })} />
+          <LinkInput label={tr('Lien')} value={img.href} onChange={(href) => set(i, { href })} />
           <div className="row">
-            <Button icon={<ArrowUp size={14} />} aria-label="Monter l'image" onClick={() => onChange(moveItem(value, i, -1))} />
-            <Button icon={<ArrowDown size={14} />} aria-label="Descendre l'image" onClick={() => onChange(moveItem(value, i, 1))} />
-            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>Retirer</Button>
+            <Button icon={<ArrowUp size={14} />} aria-label={tr('Monter l\'image')} onClick={() => onChange(moveItem(value, i, -1))} />
+            <Button icon={<ArrowDown size={14} />} aria-label={tr('Descendre l\'image')} onClick={() => onChange(moveItem(value, i, 1))} />
+            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>{tr('Retirer')}</Button>
           </div>
         </fieldset>
       ))}
-      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { src: '', alt: '', caption: '', href: '' }])}>Ajouter une image</Button>
+      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { src: '', alt: '', caption: '', href: '' }])}>{tr('Ajouter une image')}</Button>
     </div>
   );
 }
@@ -57,13 +58,13 @@ function ItemsField({ f, value, onChange }: { f: Extract<BlockField, { kind: 'it
           <legend>{f.itemLabel} {i + 1}</legend>
           {f.fields.map((sub) => <ItemInput key={sub.key} f={sub} value={item[sub.key] ?? ''} onChange={(v) => set(i, sub.key, v)} />)}
           <div className="row">
-            <Button icon={<ArrowUp size={14} />} aria-label={`Monter : ${name} ${i + 1}`} onClick={() => onChange(moveItem(value, i, -1))} />
-            <Button icon={<ArrowDown size={14} />} aria-label={`Descendre : ${name} ${i + 1}`} onClick={() => onChange(moveItem(value, i, 1))} />
-            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>Retirer</Button>
+            <Button icon={<ArrowUp size={14} />} aria-label={tr('Monter : {name} {n}', { name, n: i + 1 })} onClick={() => onChange(moveItem(value, i, -1))} />
+            <Button icon={<ArrowDown size={14} />} aria-label={tr('Descendre : {name} {n}', { name, n: i + 1 })} onClick={() => onChange(moveItem(value, i, 1))} />
+            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>{tr('Retirer')}</Button>
           </div>
         </fieldset>
       ))}
-      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { ...f.empty }])}>Ajouter : {name}</Button>
+      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { ...f.empty }])}>{tr('Ajouter :')} {name}</Button>
     </div>
   );
 }
@@ -73,7 +74,7 @@ function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; v
   const forms = useApi<Form[]>('forms', f.kind === 'form');
   const categories = useApi<Category[]>('categories', f.kind === 'category');
   const text = String(value ?? '');
-  const named = (list?: { _id: string; name: string }[]) => [{ value: '', label: 'Aucun' }, ...(list ?? []).map((m) => ({ value: m._id, label: m.name }))];
+  const named = (list?: { _id: string; name: string }[]) => [{ value: '', label: tr('Aucun') }, ...(list ?? []).map((m) => ({ value: m._id, label: m.name }))];
   switch (f.kind) {
     case 'text': return <TextField label={f.label} help={f.help} value={text} onChange={onChange} />;
     case 'textarea': return <TextArea label={f.label} help={f.help} rows={2} value={text} onChange={onChange} />;
@@ -86,13 +87,13 @@ function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; v
     case 'items': return <ItemsField f={f} value={(value as Item[]) ?? []} onChange={onChange} />;
     case 'link': return <LinkInput label={f.label} value={text} onChange={onChange} />;
     case 'color': return <ColorInput label={f.label} value={text} onChange={onChange} />;
-    case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data)} onChange={onChange} />;
+    case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data?.filter((m) => !m.translationOf))} onChange={onChange} />;
     case 'form': return <SelectField label={f.label} value={text} options={named(forms.data)} onChange={onChange} />;
     case 'category': {
       const options = categoryTree(categories.data ?? []).map(({ category, depth }) => ({ value: category._id, label: `${depth ? '— ' : ''}${category.name}` }));
       // Les blocs enregistrés avant les identifiants désignent la catégorie par son nom.
       const value = categories.data?.find((c) => c.name === text)?._id ?? text;
-      return <SelectField label={f.label} value={value} options={[{ value: '', label: 'Toutes' }, ...options]} onChange={onChange} />;
+      return <SelectField label={f.label} value={value} options={[{ value: '', label: tr('Toutes') }, ...options]} onChange={onChange} />;
     }
   }
 }

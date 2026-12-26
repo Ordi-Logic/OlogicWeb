@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux deux modes (MongoDB et fichiers). Seules les opérations dont le CMS se sert sont
@@ -7,6 +7,8 @@ import type { BlockTemplate, Category, ContentType, DataSource, Entry, Form, Men
  */
 
 export interface UserDoc { _id: string; name: string; email: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null;
+  /** Langue de l'administration choisie par la personne. */
+  language?: Lang;
   /** Absent : actif. */
   status?: UserStatus;
   /** Empreinte du lien envoyé par courriel pour choisir un mot de passe. */

@@ -1,3 +1,4 @@
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { columnsStyle, Placeholder, imageProps, gridSizes } from '../util';
@@ -34,7 +35,7 @@ export const datalist = defineBlock({
     { key: 'link', label: 'Lien', kind: 'link' },
   ],
   render: ({ props, ctx, rows }) => {
-    if (!rows) return <Placeholder ctx={ctx}>Choisissez une source dans le panneau Données</Placeholder>;
+    if (!rows) return <Placeholder ctx={ctx} text={msg('Choisissez une source dans le panneau Données')} />;
     if (!rows.length) return <p className="ol-empty">{props.emptyText}</p>;
     const name = (r: Record<string, string>) => (r.link ? <a href={r.link}>{r.title || r.link}</a> : r.title);
     if (props.display === 'table') {

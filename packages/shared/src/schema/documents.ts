@@ -2,15 +2,21 @@ import { z } from 'zod';
 import { RESERVED_SLUGS, SLUG_RE, zCss, zHref, zId, zImage, zStamps, zVisibility } from './common';
 import { allBlocks, zLayout } from './layout';
 import { PART_KEYS } from '../parts';
+import { LANGS, msg, type Msg } from '../i18n';
 
 /** `membre` n'a accès qu'au contenu réservé du site : placé en premier, `hasRole` lui refuse l'administration. */
 export const ROLES = ['membre', 'lecture', 'ecriture', 'admin'] as const;
 export const zRole = z.enum(ROLES);
 export type Role = z.infer<typeof zRole>;
-export const ROLE_LABELS: Record<Role, string> = { membre: 'Membre du site', lecture: 'Lecture', ecriture: 'Écriture', admin: 'Administrateur' };
+export const ROLE_LABELS: Record<Role, Msg> = { membre: msg('Membre du site'), lecture: msg('Lecture'), ecriture: msg('Écriture'), admin: msg('Administrateur') };
 export const hasRole = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed);
 
 const zName = z.string().trim().min(1, 'Nom requis').max(200);
+
+/** Présents sur une traduction seulement : sa langue et le document d'origine. */
+export const zTranslation = { lang: z.enum(LANGS).optional(), translationOf: zId.optional() };
+/** Traductions gardées dans le document lui-même, par langue. */
+const byLang = <S extends z.ZodType>(schema: S) => z.partialRecord(z.enum(LANGS), schema).optional();
 
 /* ---------- Pages ---------- */
 export const zContent = z.object({
@@ -39,6 +45,7 @@ export const PAGE_KINDS = ['page', 'header', 'footer'] as const;
 export const zPage = z.object({
   _id: zId,
   kind: z.enum(PAGE_KINDS).default('page'),
+  ...zTranslation,
   slug: zSlug,
   draft: zContent,
   published: zContent.nullable().default(null),
@@ -89,6 +96,7 @@ export const zBlockTemplate = zTemplateContent.extend({
   description: z.string().max(500).default(''),
   /** Vrai : les blocs insérés suivent le modèle. Faux : chacun garde la copie faite à son insertion. */
   sync: z.boolean().default(true),
+  ...zTranslation,
   ...zStamps,
 });
 export type BlockTemplate = z.infer<typeof zBlockTemplate>;
@@ -101,6 +109,7 @@ export const zCategory = z.object({
   /** Vide : catégorie principale. Une sous-catégorie ne peut pas en avoir à son tour. */
   parentId: z.string().max(64).default(''),
   description: z.string().max(500).default(''),
+  translations: byLang(z.object({ name: z.string().max(200).default(''), description: z.string().max(500).default('') })),
   ...zStamps,
 });
 export type Category = z.infer<typeof zCategory>;
@@ -131,6 +140,7 @@ export const zPost = z.object({
   status: z.enum(['draft', 'published']).default('draft'),
   publishedAt: z.string().nullable().default(null),
   author: z.string().max(200).default(''),
+  ...zTranslation,
   /** Fenêtre de mise en ligne d'un article publié, bornes incluses; vide : sans limite. */
   startDate: zDay,
   endDate: zDay,
@@ -147,8 +157,8 @@ export const postPeriod = (post: { startDate?: string; endDate?: string }, today
   post.startDate && post.startDate > today ? 'avant' : post.endDate && post.endDate < today ? 'apres' : 'en-ligne';
 
 /* ---------- Menus ---------- */
-export const MENU_VISIBILITY = { all: 'Tout le monde', members: 'Personnes connectées', guests: 'Visiteurs non connectés' } as const;
-export const MENU_DISPLAY = { dropdown: 'Liste déroulante', list: 'Liste détaillée', panel: 'Panneau en colonnes', mega: 'Méga menu', cards: 'Cartes avec images', tabs: 'Onglets latéraux' } as const;
+export const MENU_VISIBILITY = { all: msg('Tout le monde'), members: msg('Personnes connectées'), guests: msg('Visiteurs non connectés') } as const;
+export const MENU_DISPLAY = { dropdown: msg('Liste déroulante'), list: msg('Liste détaillée'), panel: msg('Panneau en colonnes'), mega: msg('Méga menu'), cards: msg('Cartes avec images'), tabs: msg('Onglets latéraux') } as const;
 const MENU_DISPLAYS = Object.keys(MENU_DISPLAY) as (keyof typeof MENU_DISPLAY)[];
 const zMenuLeaf = z.object({
   id: zId,
@@ -178,7 +188,7 @@ export const zMenuItem = zMenuLeaf.extend({
   children: z.array(zMenuGroup).max(30).default([]),
 });
 export type MenuItem = z.infer<typeof zMenuItem>;
-export const zMenu = z.object({ _id: zId, name: zName, items: z.array(zMenuItem).max(50).default([]), ...zStamps });
+export const zMenu = z.object({ _id: zId, name: zName, items: z.array(zMenuItem).max(50).default([]), ...zTranslation, ...zStamps });
 export type Menu = z.infer<typeof zMenu>;
 
 /* ---------- Formulaires ---------- */
@@ -194,7 +204,8 @@ export const zFormField = z.object({
   options: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
   half: z.boolean().default(false),
 });
-export type FormField = z.infer<typeof zFormField>;
+/** `optionLabels` : libellés traduits des choix, calculés à l'affichage et jamais enregistrés. */
+export type FormField = z.infer<typeof zFormField> & { optionLabels?: string[] };
 export const zForm = z.object({
   _id: zId,
   name: zName,
@@ -207,6 +218,17 @@ export const zForm = z.object({
   successMessage: z.string().max(500).default('Merci, votre message a bien été envoyé.'),
   /** Destinataire de l'avis envoyé à chaque réponse; vide : aucun avis. */
   notifyEmail: z.union([z.literal(''), z.string().trim().pipe(z.email('Adresse courriel invalide'))]).optional(),
+  translations: byLang(
+    z.object({
+      name: z.string().max(200).default(''),
+      submitLabel: z.string().max(80).default(''),
+      successMessage: z.string().max(500).default(''),
+      /** Par identifiant de champ; `options` suit l'ordre des choix. */
+      fields: z
+        .record(z.string(), z.object({ label: z.string().max(200).default(''), placeholder: z.string().max(200).default(''), help: z.string().max(300).default(''), options: z.array(z.string().max(200)).max(100).default([]) }))
+        .default({}),
+    }),
+  ),
   ...zStamps,
 });
 export type Form = z.infer<typeof zForm>;
@@ -322,6 +344,8 @@ export const zEntry = z.object({
   typeId: zId,
   values: z.record(z.string(), z.unknown()).default({}),
   status: z.enum(['draft', 'published']).default('published'),
+  /** Valeurs des champs texte traduits. */
+  translations: byLang(z.record(z.string(), z.string().max(200000))),
   ...zStamps,
 });
 export type Entry = z.infer<typeof zEntry>;
@@ -365,14 +389,14 @@ export type DataSource = z.infer<typeof zDataSource>;
 /* ---------- Réglages et utilisateurs ---------- */
 /** Variables fournies, utilisables dans les textes sous la forme `{{nom}}`. */
 export const BUILTIN_VARS = {
-  date: 'Date du jour',
-  heure: 'Heure',
-  jour: 'Jour de la semaine',
-  mois: 'Mois',
-  annee: 'Année',
-  site: 'Nom du site',
-  page: 'Titre de la page',
-  visiteur: 'Nom de la personne connectée',
+  date: msg('Date du jour'),
+  heure: msg('Heure'),
+  jour: msg('Jour de la semaine'),
+  mois: msg('Mois'),
+  annee: msg('Année'),
+  site: msg('Nom du site'),
+  page: msg('Titre de la page'),
+  visiteur: msg('Nom de la personne connectée'),
 } as const;
 
 export const zVariable = z.object({
@@ -397,6 +421,9 @@ export const zSettings = z.object({
   siteName: z.string().trim().min(1, 'Nom du site requis').max(200).default('Mon site'),
   description: z.string().max(500).default(''),
   language: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Code de langue invalide (ex. : fr, fr-CA)').default('fr'),
+  /** Vrai : le contenu existe aussi dans l'autre langue (français ou anglais). */
+  bilingual: z.boolean().default(false),
+  translations: byLang(z.object({ siteName: z.string().max(200).default(''), description: z.string().max(500).default(''), variables: z.record(z.string(), z.string().max(1000)).default({}) })).default({}),
   homePageId: z.string().max(64).default(''),
   activeThemeId: z.string().max(64).default(''),
   favicon: zImage.default(''),
@@ -444,6 +471,8 @@ export interface PublicUser {
   /** Double authentification active. Le secret ne quitte jamais le serveur. */
   totp: boolean;
   status: UserStatus;
+  /** Langue d'interface choisie; absente : celle du navigateur. */
+  language?: 'fr' | 'en';
 }
 export interface MediaItem {
   _id: string;

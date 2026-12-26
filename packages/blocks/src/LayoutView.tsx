@@ -1,5 +1,5 @@
 import { memo, type HTMLAttributes, type ReactNode } from 'react';
-import { layoutCss, readingOrder, safeCss, slugify, themeCss, zTokens, type Block, type Content, type Layout, type Section, type Theme } from '@ologic/shared';
+import { layoutCss, readingOrder, safeCss, msg, slugify, themeCss, zTokens, type Block, type Content, type Layout, type Section, type Theme } from '@ologic/shared';
 import { BASE_CSS } from './baseCss';
 import { getBlock } from './registry';
 import type { Heading, RenderContext } from './types';
@@ -20,8 +20,8 @@ export interface EditorHooks {
 
 const BlockContent = memo(function BlockContent({ block, ctx }: { block: Block; ctx: RenderContext }) {
   const def = getBlock(block.type);
-  if (!def) return <Placeholder ctx={ctx}>Type de bloc inconnu : {block.type}</Placeholder>;
-  if (block.type === 'modele') return block.inner ? <LayoutView layout={block.inner} ctx={ctx} /> : <Placeholder ctx={ctx}>Bloc modèle introuvable</Placeholder>;
+  if (!def) return <Placeholder ctx={ctx} text={msg('Type de bloc inconnu : {type}')} params={{ type: block.type }} />;
+  if (block.type === 'modele') return block.inner ? <LayoutView layout={block.inner} ctx={ctx} /> : <Placeholder ctx={ctx} text={msg('Bloc modèle introuvable')} />;
   // Les variables portent sur les textes saisis, avant que les données liées les remplacent.
   const own = fillProps(def, { ...def.defaults, ...block.props }, { ...ctx.vars, page: ctx.title });
   const row = block.binding && !def.bindsList ? ctx.data[block.id]?.[0] : undefined;

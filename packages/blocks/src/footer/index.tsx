@@ -1,3 +1,4 @@
+import { createT } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { MenuLinks } from '../menu';
@@ -24,7 +25,7 @@ export const footer = defineBlock({
     <div className="ol-footer">
       <div className="ol-footer-main">
         {props.html && <div className="ol-text" dangerouslySetInnerHTML={{ __html: props.html }} />}
-        {props.menuId && <nav aria-label="Pied de page"><MenuLinks menuId={props.menuId} ctx={ctx} /></nav>}
+        {props.menuId && <nav aria-label={createT(ctx.lang)('Pied de page')}><MenuLinks menuId={props.menuId} ctx={ctx} /></nav>}
       </div>
       {props.copyright && <p className="ol-copyright">{props.copyright.replaceAll('{annee}', String(new Date().getFullYear())).replaceAll('{site}', ctx.siteName)}</p>}
     </div>

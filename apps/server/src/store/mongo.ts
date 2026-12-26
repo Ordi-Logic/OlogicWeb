@@ -32,8 +32,11 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
   await Promise.all([
     db.collection('users').createIndex({ email: 1 }, { unique: true }),
     db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    db.collection('pages').createIndex({ slug: 1 }, { unique: true }),
-    db.collection('posts').createIndex({ slug: 1 }, { unique: true }),
+    // Une même adresse peut servir dans les deux langues : l'ancien index sur elle seule est retiré.
+    ...['pages', 'posts'].map(async (name) => {
+      await db.collection(name).dropIndex('slug_1').catch(() => undefined);
+      await db.collection(name).createIndex({ slug: 1, lang: 1 }, { unique: true });
+    }),
     db.collection('categories').createIndex({ slug: 1 }, { unique: true }),
     db.collection('posts').createIndex({ status: 1, publishedAt: -1 }),
     db.collection('entries').createIndex({ typeId: 1 }),

@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Boxes, Component, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, type LucideIcon } from 'lucide-react';
-import { lazy, StrictMode, Suspense } from 'react';
+import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useRouteError } from 'react-router';
 import { hasRole, type Role, type Settings } from '@ologic/shared';
@@ -9,6 +9,7 @@ import { Empty, Feedback } from './ui';
 import { Login, Setup } from './pages/Access';
 import { Pages, Templates } from './pages/Pages';
 import './styles.css';
+import { setLang, tr } from './i18n';
 
 const load = <K extends string>(fn: () => Promise<Record<K, React.ComponentType>>, name: K) => lazy(() => fn().then((m) => ({ default: m[name] })));
 const Editor = lazy(() => import('./editor/Editor'));
@@ -31,10 +32,10 @@ const Collections = load(data, 'Collections'), Entries = load(data, 'Entries'), 
 const Users = load(system, 'Users'), Account = load(system, 'Account'), SettingsPage = load(system, 'SettingsPage'), Transfer = load(system, 'Transfer');
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
-  { title: 'Contenu', items: [['/pages', 'Pages', FileText], ['/articles', 'Articles', Newspaper], ['/categories', 'Catégories', Tags], ['/medias', 'Médias', Image], ['/menus', 'Menus', ListTree], ['/formulaires', 'Formulaires', ClipboardList], ['/corbeille', 'Corbeille', Trash2]] },
-  { title: 'Apparence', items: [['/themes', 'Thèmes et CSS', Palette], ['/modeles', 'Modèles de page', LayoutTemplate], ['/blocs-modeles', 'Blocs modèles', Component]] },
-  { title: 'Données', items: [['/collections', 'Collections', Boxes], ['/api', 'API externes', Plug], ['/base', 'Base de données', Database, 'admin']] },
-  { title: 'Système', items: [['/reglages', 'Réglages', Cog], ['/utilisateurs', 'Utilisateurs', UsersIcon, 'admin'], ['/transfert', 'Import et export', ArrowLeftRight, 'admin']] },
+  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/corbeille', tr('Corbeille'), Trash2]] },
+  { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
+  { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
+  { title: tr('Système'), items: [['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin']] },
 ];
 
 function Shell() {
@@ -43,17 +44,17 @@ function Shell() {
   const logout = () => api.post('/api/auth/logout').finally(() => queryClient.resetQueries());
   return (
     <div className="shell">
-      <nav className="sidebar" aria-label="Administration">
-        <a className="site-link" href="/" target="_blank" rel="noreferrer"><strong>{settings.data?.siteName ?? 'Mon site'}</strong><span>Voir le site <ExternalLink size={12} /></span></a>
+      <nav className="sidebar" aria-label={tr('Administration')}>
+        <a className="site-link" href="/" target="_blank" rel="noreferrer"><strong>{settings.data?.siteName ?? tr('Mon site')}</strong><span>{tr('Voir le site')} <ExternalLink size={12} /></span></a>
         {NAV.map((g) => (
           <div key={g.title} className="nav-group">
             <h2>{g.title}</h2>
             {g.items.filter(([, , , role]) => !role || (me.data && hasRole(me.data.role, role))).map(([to, label, Icon]) => <NavLink key={to} to={to}><Icon size={17} />{label}</NavLink>)}
           </div>
         ))}
-        <div className="nav-group nav-foot"><NavLink to="/compte"><KeyRound size={17} />{me.data?.name}</NavLink><button type="button" onClick={logout}><LogOut size={17} />Se déconnecter</button></div>
+        <div className="nav-group nav-foot"><NavLink to="/compte"><KeyRound size={17} />{me.data?.name}</NavLink><button type="button" onClick={logout}><LogOut size={17} />{tr('Se déconnecter')}</button></div>
       </nav>
-      <main className="content"><Suspense fallback={<p className="loading">Chargement…</p>}><Outlet /></Suspense></main>
+      <main className="content"><Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense></main>
     </div>
   );
 }
@@ -63,15 +64,18 @@ function Root() {
 }
 function Guard() {
   const me = useMe();
-  if (me.isPending) return <p className="loading">Chargement…</p>;
+  // La langue du compte suit la personne d'un navigateur à l'autre.
+  const preferred = me.data?.language;
+  useEffect(() => { if (preferred) setLang(preferred); }, [preferred]);
+  if (me.isPending) return <p className="loading">{tr('Chargement…')}</p>;
   if (me.error) return <Empty><Server size={28} />{me.error.message}</Empty>;
   if (me.data?.role === 'membre')
-    return <Empty>Votre compte n'a pas accès à l'administration.<a className="btn" href="/espace-membre">Aller à mon espace membre</a></Empty>;
-  return me.data ? <Suspense fallback={<p className="loading">Chargement…</p>}><Outlet /></Suspense> : <Login />;
+    return <Empty>{tr('Votre compte n\'a pas accès à l\'administration.')}<a className="btn" href="/espace-membre">{tr('Aller à mon espace membre')}</a></Empty>;
+  return me.data ? <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense> : <Login />;
 }
 function Crash() {
   const error = useRouteError();
-  return <Empty>Une erreur est survenue : {error instanceof Error ? error.message : 'page introuvable'}<a className="btn" href="/admin/">Recharger l'administration</a></Empty>;
+  return <Empty>{tr('Une erreur est survenue :')} {error instanceof Error ? error.message : tr('page introuvable')}<a className="btn" href="/admin/">{tr('Recharger l\'administration')}</a></Empty>;
 }
 
 const router = createBrowserRouter([
@@ -105,7 +109,7 @@ const router = createBrowserRouter([
         { path: '/reglages', element: <SettingsPage /> },
         { path: '/transfert', element: <Transfer /> },
         { path: '/compte', element: <Account /> },
-        { path: '*', element: <Empty>Cette page n'existe pas.</Empty> },
+        { path: '*', element: <Empty>{tr('Cette page n\'existe pas.')}</Empty> },
       ] },
     ] },
   ] },

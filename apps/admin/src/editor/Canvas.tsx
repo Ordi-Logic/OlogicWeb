@@ -1,10 +1,13 @@
 import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { expandLayout, getBlock, type EditorHooks, type RenderContext } from '@ologic/blocks';
-import { effectivePlacements, freeZones, GRID_TEMPLATES, overlaps, type Block, type Box, type Content, type Device, type Placement, type Section, type Theme } from '@ologic/shared';
+import { expandLayout, type EditorHooks, type RenderContext } from '@ologic/blocks';
+import { getBlock } from '../catalog';
+import { effectivePlacements, freeZones, overlaps, type Block, type Box, type Content, type Device, type Placement, type Section, type Theme } from '@ologic/shared';
+import { GRID_TEMPLATES } from '../catalog';
 import { clampPlacement, duplicateBlock, duplicateSection, findBlock, insertBlock, moveBlock, moveSection, newSection, nudge, placeBlock, removeBlock } from './ops';
 import { SiteFrame } from './SiteFrame';
 import { edit, redo, select, startGesture, undo, useEditor, type Drag, type Drop } from './store';
+import { tr } from '../i18n';
 
 /** Convertit un point de l'écran en cellule de la grille, d'après les pistes réellement calculées. */
 export function cellAt(grid: HTMLElement, x: number, y: number): { col: number; row: number } {
@@ -83,7 +86,7 @@ function BlockTools({ block, section, device }: { block: Block; section: Section
       const { col } = cellAt(grid, ev.clientX, ev.clientY);
       const end = start.col + start.span - 1;
       const next = side === 'e' ? { ...start, span: Math.max(1, col - start.col + 1) } : { ...start, col: Math.min(col, end), span: end - Math.min(col, end) + 1 };
-      setTip(`${next.span} / 12 colonnes`);
+      setTip(tr('{span} / 12 colonnes', { span: next.span }));
       g.move((c) => placeBlock(c.layout.sections.find((s) => s.id === section.id)!, block.id, device, next));
     });
   };
@@ -96,7 +99,7 @@ function BlockTools({ block, section, device }: { block: Block; section: Section
     const y = e.clientY;
     track(e, (ev, g) => {
       const v = Math.max(0, Math.round((h + ev.clientY - y) / 8) * 8);
-      setTip(`Hauteur min. ${v}px`);
+      setTip(tr('Hauteur min. {v}px', { v }));
       g.move((c) => setStyle(c, (s) => (s.minHeight = `${v}px`)));
     });
   };
@@ -108,7 +111,7 @@ function BlockTools({ block, section, device }: { block: Block; section: Section
     track(e, (ev, g) => {
       const delta = side === 'top' || side === 'bottom' ? ev.clientY - clientY : side === 'left' ? ev.clientX - clientX : clientX - ev.clientX;
       const v = Math.max(0, Math.round((from + delta) / 4) * 4);
-      setTip(`Marge ${v}px`);
+      setTip(tr('Marge {v}px', { v }));
       g.move((c) => setStyle(c, (s) => (s.margin = { ...s.margin, [side]: `${v}px` })));
     });
   };
@@ -117,15 +120,15 @@ function BlockTools({ block, section, device }: { block: Block; section: Section
     <>
       <div className="ed-bar ed-bar-block">
         <span>{getBlock(block.type)?.label ?? block.type}</span>
-        <button {...act(() => edit((c) => nudge(c, block.id, device, 'up')))} title="Monter" aria-label="Monter"><ArrowUp size={14} /></button>
-        <button {...act(() => edit((c) => nudge(c, block.id, device, 'down')))} title="Descendre" aria-label="Descendre"><ArrowDown size={14} /></button>
-        <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateBlock(c, block.id))); if (id) select({ kind: 'block', id }); })} title="Dupliquer" aria-label="Dupliquer"><Copy size={14} /></button>
-        <button {...act(() => { edit((c) => removeBlock(c, block.id)); select(null); })} title="Supprimer" aria-label="Supprimer"><Trash2 size={14} /></button>
+        <button {...act(() => edit((c) => nudge(c, block.id, device, 'up')))} title={tr('Monter')} aria-label={tr('Monter')}><ArrowUp size={14} /></button>
+        <button {...act(() => edit((c) => nudge(c, block.id, device, 'down')))} title={tr('Descendre')} aria-label={tr('Descendre')}><ArrowDown size={14} /></button>
+        <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateBlock(c, block.id))); if (id) select({ kind: 'block', id }); })} title={tr('Dupliquer')} aria-label={tr('Dupliquer')}><Copy size={14} /></button>
+        <button {...act(() => { edit((c) => removeBlock(c, block.id)); select(null); })} title={tr('Supprimer')} aria-label={tr('Supprimer')}><Trash2 size={14} /></button>
       </div>
-      <i className="ed-h ed-size ed-size-e" title="Largeur" onPointerDown={resizeWidth('e')} />
-      <i className="ed-h ed-size ed-size-w" title="Largeur" onPointerDown={resizeWidth('w')} />
-      <i className="ed-h ed-size ed-size-s" title="Hauteur minimale" onPointerDown={resizeHeight} />
-      {(['top', 'right', 'bottom', 'left'] as const).map((s) => <i key={s} className={`ed-h ed-margin ed-margin-${s}`} title="Marge" onPointerDown={resizeMargin(s)} />)}
+      <i className="ed-h ed-size ed-size-e" title={tr('Largeur')} onPointerDown={resizeWidth('e')} />
+      <i className="ed-h ed-size ed-size-w" title={tr('Largeur')} onPointerDown={resizeWidth('w')} />
+      <i className="ed-h ed-size ed-size-s" title={tr('Hauteur minimale')} onPointerDown={resizeHeight} />
+      {(['top', 'right', 'bottom', 'left'] as const).map((s) => <i key={s} className={`ed-h ed-margin ed-margin-${s}`} title={tr('Marge')} onPointerDown={resizeMargin(s)} />)}
       {tip && <div className="ed-tip">{tip}</div>}
     </>
   );
@@ -135,11 +138,11 @@ function SectionTools({ section }: { section: Section }) {
   const act = (fn: () => void) => ({ className: 'ed-act', type: 'button' as const, onClick: (e: React.MouseEvent) => { e.stopPropagation(); fn(); } });
   return (
     <div className="ed-bar ed-bar-section">
-      <span>{section.name || 'Section'}</span>
-      <button {...act(() => edit((c) => moveSection(c, section.id, -1)))} title="Monter la section" aria-label="Monter la section"><ArrowUp size={14} /></button>
-      <button {...act(() => edit((c) => moveSection(c, section.id, 1)))} title="Descendre la section" aria-label="Descendre la section"><ArrowDown size={14} /></button>
-      <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateSection(c, section.id))); if (id) select({ kind: 'section', id }); })} title="Dupliquer la section" aria-label="Dupliquer la section"><Copy size={14} /></button>
-      <button {...act(() => { edit((c) => void (c.layout.sections = c.layout.sections.filter((s) => s.id !== section.id))); select(null); })} title="Supprimer la section" aria-label="Supprimer la section"><Trash2 size={14} /></button>
+      <span>{section.name || tr('Section')}</span>
+      <button {...act(() => edit((c) => moveSection(c, section.id, -1)))} title={tr('Monter la section')} aria-label={tr('Monter la section')}><ArrowUp size={14} /></button>
+      <button {...act(() => edit((c) => moveSection(c, section.id, 1)))} title={tr('Descendre la section')} aria-label={tr('Descendre la section')}><ArrowDown size={14} /></button>
+      <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateSection(c, section.id))); if (id) select({ kind: 'section', id }); })} title={tr('Dupliquer la section')} aria-label={tr('Dupliquer la section')}><Copy size={14} /></button>
+      <button {...act(() => { edit((c) => void (c.layout.sections = c.layout.sections.filter((s) => s.id !== section.id))); select(null); })} title={tr('Supprimer la section')} aria-label={tr('Supprimer la section')}><Trash2 size={14} /></button>
     </div>
   );
 }
@@ -225,11 +228,11 @@ export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderCon
               return (
                 <button type="button" key={`${z.col}-${z.row}`} className="ed-zone" style={at(z)} data-target={isTarget || undefined}
                   onClick={(e) => { e.stopPropagation(); useEditor.setState({ target: { sectionId: s.id, placement: z }, selection: { kind: 'section', id: s.id } }); }}>
-                  {isTarget ? 'Choisissez un bloc dans la palette' : 'Glissez un bloc ici'}
+                  {isTarget ? tr('Choisissez un bloc dans la palette') : tr('Glissez un bloc ici')}
                 </button>
               );
             })}
-            {canEdit && !s.blocks.length && !s.zones.length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>Section vide : glissez un bloc ici</div>}
+            {canEdit && !s.blocks.length && !s.zones.length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>{tr('Section vide : glissez un bloc ici')}</div>}
             {ghost && <div className="ed-ghost" style={at(ghost)} />}
           </>
         );
@@ -269,7 +272,7 @@ export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderCon
           if (d?.kind === 'new' && d.templateId) useEditor.setState({ pending: { templateId: d.templateId, sectionId: null } });
           else if (d?.kind === 'new') edit((c) => void insertBlock(c, null, d.type, 'desktop'));
           useEditor.setState({ drag: null, drop: null });
-        }}>La page est vide. Glissez une grille ou un bloc ici.</div>
+        }}>{tr('La page est vide. Glissez une grille ou un bloc ici.')}</div>
       )}
     </SiteFrame>
   );

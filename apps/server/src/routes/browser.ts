@@ -5,6 +5,8 @@ import { TRANSFER_COLLECTIONS, zSettings, type DataSource, type TransferCollecti
 import { type Collection, type Doc, type Filter, type Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize, typeLookup } from '../normalize';
+import { translate } from '@ologic/shared';
+import { headerLang } from '../i18n';
 
 const { EJSON } = BSON;
 const HIDDEN = new Set(['sessions', 'mail']);
@@ -29,8 +31,8 @@ const isManaged = (name: string): name is TransferCollection => (TRANSFER_COLLEC
 export function assertSafeFilter(value: unknown): void {
   if (value === null || typeof value !== 'object') return;
   for (const [k, v] of Object.entries(value)) {
-    if (['$where', '$function', '$accumulator', '$expr', '$jsonSchema'].includes(k)) throw new HttpError(400, `Opérateur non permis : ${k}`);
-    if (/passwordHash|^totp(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, `Champ non consultable : ${k}`);
+    if (['$where', '$function', '$accumulator', '$expr', '$jsonSchema'].includes(k)) throw new HttpError(400, 'Opérateur non permis : {k}', undefined, { k });
+    if (/passwordHash|^totp(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, 'Champ non consultable : {k}', undefined, { k });
     assertSafeFilter(v);
   }
 }
@@ -49,14 +51,14 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
     if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;
     return doc;
   };
-  const parse = (text: string | undefined, what: string): Doc => {
+  const parse = (text: string | undefined, what: 'Identifiant' | 'Filtre' | 'Document'): Doc => {
     try {
       const v: unknown = EJSON.parse(text ?? '');
       if (v !== null && typeof v === 'object' && !Array.isArray(v)) return v as Doc;
     } catch {
       /* message commun ci-dessous */
     }
-    throw new HttpError(400, `${what} : JSON invalide`);
+    throw new HttpError(400, '{what} : JSON invalide', undefined, (t) => ({ what: t(what) }));
   };
   const parseId = (text: string | undefined): Filter => ({ _id: parse(`{"_id":${text || 'x'}}`, 'Identifiant')._id });
 
@@ -73,9 +75,9 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
     return next;
   };
 
-  app.get('/api/db', admin, async () => {
+  app.get('/api/db', admin, async (req) => {
     const names = (await store.listCollections()).filter((n) => !HIDDEN.has(n) && !n.startsWith('system.') && NAME_RE.test(n)).sort();
-    return Promise.all(names.map(async (name) => ({ name, count: await store.collection(name).estimatedDocumentCount(), readOnly: READ_ONLY[name] ?? null, managed: isManaged(name) || name === 'settings' })));
+    return Promise.all(names.map(async (name) => ({ name, count: await store.collection(name).estimatedDocumentCount(), readOnly: READ_ONLY[name] ? translate(headerLang(req), READ_ONLY[name]) : null, managed: isManaged(name) || name === 'settings' })));
   });
 
   app.get<Req>('/api/db/:name', admin, async (req, reply) => {
@@ -92,7 +94,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
       const text = EJSON.stringify({ total, pageSize: PAGE_SIZE, docs: docs.map((d) => mask(req.params.name, d)) }, { relaxed: true });
       return reply.type('application/json').send(text);
     } catch (e) {
-      throw new HttpError(400, `Requête refusée : ${e instanceof Error ? e.message : ''}`);
+      throw new HttpError(400, 'Requête refusée : {reason}', undefined, { reason: e instanceof Error ? e.message : '' });
     }
   });
 

@@ -1,3 +1,4 @@
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { zHref } from '@ologic/shared';
 import { defineBlock, type RenderContext } from '../types';
@@ -46,7 +47,7 @@ export const downloads = defineBlock({
   ],
   render: ({ props, ctx, rows }) => {
     const items = (rows ? rows.map((r) => ({ ...empty, ...r })) : props.items).filter((i) => i.file);
-    if (!items.length) return <Placeholder ctx={ctx}>{rows ? 'Associez le champ Fichier dans l’onglet Données, ou vérifiez la source' : 'Ajoutez un document dans le panneau Contenu'}</Placeholder>;
+    if (!items.length) return <Placeholder ctx={ctx} text={rows ? msg('Associez le champ Fichier dans l’onglet Données, ou vérifiez la source') : msg('Ajoutez un document dans le panneau Contenu')} />;
     return (
       <ul className="ol-downloads">
         {items.map((i, n) => {

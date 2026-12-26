@@ -1,3 +1,5 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { Placeholder } from '../util';
@@ -33,10 +35,11 @@ export const table = defineBlock({
   tableColumns: SLOTS.length,
   bindable: [...SLOTS.map((key, i) => ({ key, label: `Colonne ${i + 1}`, kind: 'text' as const })), { key: 'link', label: 'Lien sur la première colonne', kind: 'link' }],
   render: ({ props, ctx, rows }) => {
-    if (!rows) return <Placeholder ctx={ctx}>Choisissez une source dans l’onglet Données</Placeholder>;
+    const t = createT(ctx.lang);
+    if (!rows) return <Placeholder ctx={ctx} text={msg('Choisissez une source dans l’onglet Données')} />;
     if (!rows.length) return <p className="ol-empty">{props.emptyText}</p>;
     const cols = SLOTS.flatMap((key, i) => (key in rows[0] ? [{ key, label: props.columns[i]?.label ?? '', filter: props.columns[i]?.filter ?? false }] : []));
-    if (!cols.length) return <Placeholder ctx={ctx}>Choisissez les colonnes dans l’onglet Données</Placeholder>;
+    if (!cols.length) return <Placeholder ctx={ctx} text={msg('Choisissez les colonnes dans l’onglet Données')} />;
     const edit = ctx.mode === 'edit';
     const pages = props.pageSize ? Math.ceil(rows.length / props.pageSize) : 1;
     // Sur le site, toutes les lignes sont envoyées : le script les répartit en pages, et elles restent lisibles sans lui.
@@ -46,10 +49,10 @@ export const table = defineBlock({
       <div className={`ol-datatable${props.striped ? ' ol-datatable-striped' : ''}${edit ? ' ol-datatable-preview' : ''}`} data-page-size={props.pageSize} data-sortable={props.sortable ? '' : undefined}>
         {(props.search || filters.length > 0) && (
           <div className="ol-table-tools">
-            {props.search && <label>Rechercher<input type="search" data-search /></label>}
+            {props.search && <label>{t('Rechercher')}<input type="search" data-search /></label>}
             {filters.map((f) => (
-              <label key={f.key}>{f.label || `Colonne ${f.i + 1}`}
-                <select data-col={f.i} defaultValue=""><option value="">Tous</option>{f.values.map((v) => <option key={v} value={v}>{v}</option>)}</select>
+              <label key={f.key}>{f.label || t('Colonne {n}', { n: f.i + 1 })}
+                <select data-col={f.i} defaultValue=""><option value="">{t('Tous')}</option>{f.values.map((v) => <option key={v} value={v}>{v}</option>)}</select>
               </label>
             ))}
           </div>
@@ -64,12 +67,12 @@ export const table = defineBlock({
             </tbody>
           </table>
         </div>
-        <p className="ol-table-count" role="status">{rows.length === 1 ? '1 résultat' : `${rows.length} résultats`}</p>
+        <p className="ol-table-count" role="status">{rows.length === 1 ? t('1 résultat') : t('{n} résultats', { n: rows.length })}</p>
         {pages > 1 && (
-          <nav className="ol-table-pager" aria-label="Pages du tableau">
-            <button type="button">Précédent</button>
+          <nav className="ol-table-pager" aria-label={t('Pages du tableau')}>
+            <button type="button">{t('Précédent')}</button>
             <span>1 / {pages}</span>
-            <button type="button">Suivant</button>
+            <button type="button">{t('Suivant')}</button>
           </nav>
         )}
       </div>

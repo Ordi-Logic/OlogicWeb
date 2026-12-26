@@ -39,7 +39,7 @@ export function sniffFile(b: Buffer, filename: string): { type: string; ext: str
 export async function saveMedia(store: Store, id: string, filename: string, content: Buffer): Promise<void> {
   if (content.length > MAX_MEDIA) throw new HttpError(413, 'Fichier trop volumineux (maximum 15 Mo)');
   const kind = sniffFile(content, filename);
-  if (!kind) throw new HttpError(400, `« ${filename} » n'est pas un fichier accepté (image JPEG, PNG, GIF, WebP ou AVIF ; document PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP ou ZIP)`);
+  if (!kind) throw new HttpError(400, "« {filename} » n'est pas un fichier accepté (image JPEG, PNG, GIF, WebP ou AVIF ; document PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP ou ZIP)", undefined, { filename });
   const name = `${filename.replace(/\.[^.]*$/, '').normalize('NFC').replace(/[^\p{L}\p{N} _-]+/gu, '-').slice(0, 120) || 'fichier'}.${kind.ext}`;
   const size = kind.type.startsWith('image/') ? await imageSize(content) : null;
   await new Promise<void>((resolve, reject) => {
@@ -86,7 +86,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     const { w } = req.query;
     const width = IMAGE_WIDTHS.find((n) => String(n) === w);
     // Seules quelques largeurs sont permises : un visiteur ne doit pas pouvoir faire calculer des images à volonté.
-    if (w !== undefined && !width) throw new HttpError(400, `Largeurs possibles : ${IMAGE_WIDTHS.join(', ')}`);
+    if (w !== undefined && !width) throw new HttpError(400, 'Largeurs possibles : {widths}', undefined, { widths: IMAGE_WIDTHS.join(', ') });
     const [file] = await store.media.find({ _id: req.params.id }).toArray();
     if (!file) throw notFound('Fichier');
     const etag = `"${req.params.id}${width ? `-${width}` : ''}"`;

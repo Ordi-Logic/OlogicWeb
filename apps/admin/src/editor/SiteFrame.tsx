@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { LayoutView, pageCss, type EditorHooks, type RenderContext } from '@ologic/blocks';
 import type { Content, Device, Page, Theme } from '@ologic/shared';
 import { CANVAS_CSS } from './canvasCss';
+import { tr } from '../i18n';
 
 export const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
 const DOC = '<!doctype html><html class="js"><head></head><body></body></html>';
@@ -42,7 +43,7 @@ export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, 
   return (
     <div className="frame-wrap" ref={wrap}>
       <div className="frame-size" style={{ width: width * scale }}>
-        <iframe title="Aperçu du site" srcDoc={DOC} onLoad={(e) => setBody(e.currentTarget.contentDocument!.body)} style={{ width, height: box.h / scale, transform: `scale(${scale})` }} />
+        <iframe title={tr('Aperçu du site')} srcDoc={DOC} onLoad={(e) => setBody(e.currentTarget.contentDocument!.body)} style={{ width, height: box.h / scale, transform: `scale(${scale})` }} />
       </div>
       {body && createPortal(
         <div

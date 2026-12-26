@@ -6,5 +6,5 @@ export default defineConfig({
   workers: 4,
   timeout: 45000,
   reporter: 'list',
-  use: { ...devices['Desktop Chrome'], viewport: { width: 1500, height: 900 }, screenshot: 'only-on-failure', actionTimeout: 8000 },
+  use: { locale: 'fr-CA', ...devices['Desktop Chrome'], viewport: { width: 1500, height: 900 }, screenshot: 'only-on-failure', actionTimeout: 8000 },
 });

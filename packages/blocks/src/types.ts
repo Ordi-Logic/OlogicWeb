@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { BlockTemplate, Category, Form, Menu } from '@ologic/shared';
+import type { BlockTemplate, Category, Form, Lang, Menu } from '@ologic/shared';
 
 export type BlockFieldKind =
   | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' }
@@ -29,7 +29,8 @@ export interface BindableProp {
   kind: 'text' | 'html' | 'link' | 'image';
 }
 
-export interface PageRef { _id: string; title: string; slug: string; isHome: boolean }
+/** `href`, `translationId` et `untranslated` ne servent que dans la seconde langue. */
+export interface PageRef { _id: string; title: string; slug: string; isHome: boolean; href?: string; translationId?: string; untranslated?: boolean }
 export interface PostSummary { _id: string; title: string; slug: string; excerpt: string; cover: string; categories: string[]; publishedAt: string | null }
 export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 'description'>;
 export interface Heading { blockId: string; anchor: string; level: number; text: string }
@@ -38,6 +39,14 @@ export interface RenderContext {
   mode: 'edit' | 'public';
   siteName: string;
   language: string;
+  /** Langue des textes fixes du site. */
+  lang: Lang;
+  /** Préfixe des adresses dans la seconde langue (`/en`), vide dans la principale. */
+  base: string;
+  /** Ce qui est affiché dans chaque langue d'un site bilingue; absent ou vide sinon. */
+  alternates?: { lang: Lang; href: string; current: boolean; exact: boolean }[];
+  /** Dans l'éditeur : langue des messages destinés à la personne qui édite. */
+  editorLang?: Lang;
   pages: PageRef[];
   menus: Menu[];
   forms: Form[];

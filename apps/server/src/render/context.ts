@@ -1,5 +1,5 @@
-import { collectHeadings, dateVars, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
-import { allBlocks, zMenu, zSettings, type Content, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { collectHeadings, dateVars, expandLayout, fillPost, type PageRef, type RenderContext } from '@ologic/blocks';
+import { allBlocks, langOf, localCategory, localForm, localSettings, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -11,40 +11,77 @@ export async function getTheme(store: Store, settings: Settings): Promise<Theme 
   return (await store.themes.findOne({ _id: settings.activeThemeId })) ?? (await store.themes.findOne());
 }
 
+/** Documents d'une langue : les originaux n'ont pas de `lang`. */
+export const inLang = (second: Lang | null) => ({ lang: second });
+
 /** Retire les éléments de menu qui ne s'adressent pas à cette personne. */
 function menuFor(menu: Menu, connected: boolean): Menu {
   const keep = <T extends MenuLeaf>(list: T[]) => list.filter((i) => i.visibility !== (connected ? 'guests' : 'members'));
   return { ...menu, items: keep(menu.items).map((i) => ({ ...i, children: keep(i.children).map((g) => ({ ...g, children: keep(g.children) })) })) };
 }
 
+/**
+ * Menus ou blocs modèles dans une langue : la traduction prend l'identifiant de l'original, pour que les blocs qui le
+ * désignent l'affichent. Elle reste aussi sous le sien, pour un bloc qui la choisit directement.
+ */
+function translated<D extends { _id: string; lang?: Lang; translationOf?: string }>(docs: D[], second: Lang | null): D[] {
+  const own = new Map(docs.filter((d) => second && d.lang === second).map((d) => [d.translationOf, d]));
+  return [...docs.filter((d) => !d.lang).map((d) => ({ ...(own.get(d._id) ?? d), _id: d._id })), ...own.values()];
+}
+
+/** Liens vers les pages publiées; dans la seconde langue, une page non traduite garde son adresse d'origine. */
+function pageRefs(pages: Page[], settings: Settings, second: Lang | null): PageRef[] {
+  const own = new Map(pages.filter((p) => second && p.lang === second).map((p) => [p.translationOf, p]));
+  return pages
+    .filter((p) => !p.lang)
+    .map((p) => {
+      const t = own.get(p._id);
+      const shown = t ?? p;
+      const isHome = p._id === settings.homePageId;
+      const path = isHome ? '/' : `/${shown.slug}`;
+      return {
+        _id: p._id, slug: shown.slug, title: shown.published!.title, isHome,
+        ...(second && { href: t ? (isHome ? `/${second}` : `/${second}${path}`) : path, translationId: t?._id, untranslated: !t }),
+      };
+    });
+}
+
+/** Blocs modèles à déplier pour cette langue. */
+export const blockTemplatesFor = async (store: Store, second: Lang | null): Promise<BlockTemplate[]> => translated(await store.blockTemplates.find().sort({ name: 1 }).toArray(), second);
+
 /** Tout ce dont les blocs ont besoin, sauf les données liées et les titres propres à une page. */
-export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; role?: Role } | null = null): Promise<RenderContext> {
+export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; role?: Role } | null = null, lang?: Lang): Promise<RenderContext> {
+  const bilingual = secondLang(settings);
+  const second = lang && lang === bilingual ? lang : null;
+  const local = second ? localSettings(settings, second) : settings;
   const [pages, menus, forms, posts, categories, blockTemplates] = await Promise.all([
-    store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
+    store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, lang: 1, translationOf: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
     store.forms.find().toArray(),
-    store.posts.find(onlinePosts(settings), { projection: { html: 0, layout: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
+    store.posts.find({ ...onlinePosts(settings), ...inLang(second) }, { projection: { html: 0, layout: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
     store.categories.find().sort({ name: 1 }).toArray(),
-    store.blockTemplates.find().sort({ name: 1 }).toArray(),
+    blockTemplatesFor(store, second),
   ]);
   const vars = {
-    ...Object.fromEntries(settings.variables.map((v) => [v.name, v.value])),
-    ...dateVars(settings.language, settings.timeZone),
-    site: settings.siteName,
+    ...Object.fromEntries(local.variables.map((v) => [v.name, v.value])),
+    ...dateVars(local.language, local.timeZone),
+    site: local.siteName,
     visiteur: viewer?.name ?? '',
   };
   return {
     mode,
-    siteName: settings.siteName,
-    language: settings.language,
+    siteName: local.siteName,
+    language: local.language,
+    lang: langOf(local.language),
+    base: second ? `/${second}` : '',
     // Sur le site, un visiteur anonyme ne voit pas les liens de menu vers les pages réservées.
-    pages: pages.filter((p) => mode === 'edit' || viewer || p.published!.visibility !== 'members').map((p) => ({ _id: p._id, slug: p.slug, title: p.published!.title, isHome: p._id === settings.homePageId })),
+    pages: pageRefs(pages.filter((p) => mode === 'edit' || viewer || p.published!.visibility !== 'members'), settings, second),
     // La lecture complète les menus enregistrés avant l'ajout de nouveaux réglages.
-    menus: menus.map((m) => zMenu.parse(m)).map((m) => (mode === 'edit' ? m : menuFor(m, Boolean(viewer)))),
-    forms,
+    menus: translated(menus.map((m) => zMenu.parse(m)), second).map((m) => (mode === 'edit' ? m : menuFor(m, Boolean(viewer)))),
+    forms: forms.map((f) => localForm(f, second)),
     blockTemplates,
     posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => fillPost({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt }, vars)),
-    categories: categories.map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
+    categories: categories.map((c) => localCategory(c, second)).map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
     viewer: mode === 'public' && viewer ? { name: viewer.name, staff: Boolean(viewer.role && viewer.role !== 'membre') } : null,
     canRegister: false,
     headings: [],
@@ -52,7 +89,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     data: {},
     path: '/',
     url: '',
-    title: settings.siteName,
+    title: local.siteName,
     pageNumber: 1,
     formSent: '',
     formError: '',
@@ -61,12 +98,17 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
 
 export async function withLayouts(ctx: RenderContext, data: DataService, main: Layout, others: Layout[], onError?: (id: string, message: string) => void): Promise<RenderContext> {
   const blocks = [main, ...others].flatMap(allBlocks);
-  const rows = await data.resolveAll(blocks, onError);
+  const rows = await data.resolveAll(blocks, onError, ctx.base ? ctx.lang : null);
   return { ...ctx, data: rows, headings: collectHeadings(main, rows, { ...ctx.vars, page: ctx.title }) };
 }
 
-export async function getZones(store: Store): Promise<{ header: Page | null; footer: Page | null }> {
-  const [header, footer] = await Promise.all([store.pages.findOne({ kind: 'header' }), store.pages.findOne({ kind: 'footer' })]);
+/** En-tête et pied de page; leur traduction publiée les remplace dans la seconde langue. */
+export async function getZones(store: Store, second: Lang | null = null): Promise<{ header: Page | null; footer: Page | null }> {
+  const zone = async (kind: 'header' | 'footer') => {
+    const own = second ? await store.pages.findOne({ kind, lang: second }) : null;
+    return own?.published ? own : store.pages.findOne({ kind, lang: null });
+  };
+  const [header, footer] = await Promise.all([zone('header'), zone('footer')]);
   return { header, footer };
 }
 

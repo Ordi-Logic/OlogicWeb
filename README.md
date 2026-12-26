@@ -161,6 +161,25 @@ L'onglet « Réglages » d'un thème fixe les couleurs, les polices et les mesur
 
 Exportez-le depuis l'administration, déposez le fichier dans `templates/pages` ou `templates/themes`, puis ajoutez-le aux listes de `apps/server/src/templates.ts`.
 
+## Langues
+
+L'administration, l'espace membre, les messages du serveur et les textes des blocs existent en français et en anglais.
+
+- **Administration** : chaque personne choisit sa langue dans « Mon compte » ou sur l'écran de connexion. Par défaut, celle du navigateur.
+- **Site** : la « Langue du site » (Réglages) est la langue principale. La case « Site bilingue » ajoute l'autre, sous `/en/…` (ou `/fr/…`), avec son nom de site, sa description et ses variables. Le bloc **Sélecteur de langue** passe d'une version à l'autre.
+- **Pages, articles, menus, blocs modèles** (en-tête et pied de page compris) : « Créer la traduction », depuis la liste ou l'éditeur, fait une copie non publiée, liée à l'original. Une même adresse peut servir dans les deux langues.
+- **Catégories, formulaires, entrées de collections** : les textes traduits se saisissent dans le même écran que l'original.
+
+Quand une traduction manque, l'en-tête, le pied, les menus et les blocs modèles de la langue principale sont affichés; une page ou un article non traduit répond « introuvable » sous le préfixe, et les liens de menu mènent à l'original.
+
+Un original ne peut pas être supprimé tant qu'il a une traduction, et la langue principale ne change pas tant que le site en contient. Les adresses `fr` et `en` sont réservées.
+
+Ne sont pas traduits : les messages des commandes en console, les données des API externes et le contenu de départ, en français.
+
+### Ajouter un texte à l'interface
+
+Le texte français sert de clé : `tr('Enregistrer')` dans l'administration, `createT(ctx.lang)('Rechercher')` dans un bloc. Sa traduction s'ajoute dans [packages/shared/src/i18n/en/](packages/shared/src/i18n/en/); une clé absente est une erreur de `npm run typecheck`.
+
 ## Mises à jour
 
 Dans Réglages, un administrateur peut vérifier s'il existe une Release plus récente sur GitHub. La demande part du serveur, seulement au clic. L'installation reste manuelle : sauvegardez, puis `git pull`, `npm install`, `npm run build` et redémarrez le CMS.

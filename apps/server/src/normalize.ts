@@ -1,5 +1,5 @@
 import { zBlockTemplate, zCategory, zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPost, zTemplate, zTheme, type BlockTemplate, type Category, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Post, type Template, type Theme, type TransferCollection } from '@ologic/shared';
-import { cleanEntryValues, cleanHtml, cleanLayout } from './sanitize';
+import { cleanEntryTranslations, cleanEntryValues, cleanHtml, cleanLayout } from './sanitize';
 import { HttpError } from './errors';
 import type { Store } from './store';
 
@@ -35,8 +35,8 @@ async function normalizeAny(collection: TransferCollection, doc: unknown, findTy
     case 'entries': {
       const e = zEntry.parse(doc);
       const type = await findType(e.typeId);
-      if (!type) throw new HttpError(400, `La collection « ${e.typeId} » de l'entrée ${e._id} n'existe pas`);
-      return { ...e, values: cleanEntryValues(type, e.values) };
+      if (!type) throw new HttpError(400, "La collection « {type} » de l'entrée {id} n'existe pas", undefined, { type: e.typeId, id: e._id });
+      return { ...e, values: cleanEntryValues(type, e.values), ...(e.translations && { translations: cleanEntryTranslations(type, e.translations) }) };
     }
     case 'themes': return zTheme.parse(doc);
     case 'menus': return zMenu.parse(doc);

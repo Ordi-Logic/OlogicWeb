@@ -1,8 +1,10 @@
+import type { Lang } from '@ologic/shared';
 import { getBlock } from '@ologic/blocks';
 import { isSafeHref, isSafeImage, type Binding, type Block, type ContentType, type DataSource } from '@ologic/shared';
 import type { Filter, Store } from '../store';
 import { escapeHtml } from '../sanitize';
 import { fetchJson } from './fetchJson';
+import { HttpError } from '../errors';
 
 type Row = Record<string, unknown>;
 
@@ -70,32 +72,34 @@ export function createDataService(store: Store, allowedPrivateHosts: string[]) {
 
   const listItems = (data: unknown, source: Pick<DataSource, 'itemsPath'>): Row[] => {
     const items = getPath(data, source.itemsPath);
-    if (items === undefined) throw new Error(`Le chemin « ${source.itemsPath} » n'existe pas dans la réponse`);
+    if (items === undefined) throw new HttpError(502, "Le chemin « {path} » n'existe pas dans la réponse", undefined, { path: source.itemsPath });
     return (Array.isArray(items) ? items : [items]).map((i) => (i !== null && typeof i === 'object' ? (i as Row) : { valeur: i }));
   };
 
-  async function rowsFor(binding: Binding): Promise<{ rows: Row[]; richFields: Set<string> }> {
+  async function rowsFor(binding: Binding, lang: Lang | null): Promise<{ rows: Row[]; richFields: Set<string> }> {
     if (binding.kind === 'api') {
       const source = await store.dataSources.findOne({ _id: binding.sourceId });
-      if (!source) throw new Error("La source d'API n'existe plus");
+      if (!source) throw new HttpError(502, "La source d'API n'existe plus");
       return { rows: applyFilters(listItems(await load(source), source), binding), richFields: new Set() };
     }
     const type = await store.contentTypes.findOne({ _id: binding.sourceId });
-    if (!type) throw new Error("La collection n'existe plus");
+    if (!type) throw new HttpError(502, "La collection n'existe plus");
     const entries = await store.entries
       .find(collectionQuery(type, binding))
       .collation({ locale: 'fr' })
       .sort(binding.sort ? { [`values.${binding.sort.field}`]: binding.sort.dir === 'asc' ? 1 : -1, _id: 1 } : { createdAt: -1, _id: 1 })
       .limit(binding.limit)
       .toArray();
-    return { rows: entries.map((e) => e.values), richFields: new Set(type.fields.filter((f) => f.type === 'richtext').map((f) => f.key)) };
+    // Une entrée traduite remplace les textes saisis; le tri et les filtres portent sur les valeurs d'origine.
+    const local = (e: (typeof entries)[number]) => ({ ...e.values, ...Object.fromEntries(Object.entries((lang && e.translations?.[lang]) || {}).filter(([, v]) => v)) });
+    return { rows: entries.map(local), richFields: new Set(type.fields.filter((f) => f.type === 'richtext').map((f) => f.key)) };
   }
 
   /** Lignes prêtes à afficher : seules les propriétés associées sortent, chacune nettoyée selon son usage. */
-  async function resolve(block: Pick<Block, 'type' | 'binding'>): Promise<Record<string, string>[]> {
+  async function resolve(block: Pick<Block, 'type' | 'binding'>, lang: Lang | null): Promise<Record<string, string>[]> {
     const bindable = getBlock(block.type)?.bindable;
     if (!block.binding || !bindable) return [];
-    const { rows, richFields } = await rowsFor(block.binding);
+    const { rows, richFields } = await rowsFor(block.binding, lang);
     const mapped = bindable.filter((p) => block.binding!.map[p.key]);
     return rows.map((row) =>
       Object.fromEntries(
@@ -111,12 +115,12 @@ export function createDataService(store: Store, allowedPrivateHosts: string[]) {
     );
   }
 
-  async function resolveAll(blocks: Pick<Block, 'id' | 'type' | 'binding'>[], onError?: (blockId: string, message: string) => void) {
+  async function resolveAll(blocks: Pick<Block, 'id' | 'type' | 'binding'>[], onError?: (blockId: string, message: string) => void, lang: Lang | null = null) {
     const data: Record<string, Record<string, string>[]> = {};
     await Promise.all(
       blocks.filter((b) => b.binding).map(async (b) => {
         try {
-          data[b.id] = await resolve(b);
+          data[b.id] = await resolve(b, lang);
         } catch (e) {
           data[b.id] = [];
           onError?.(b.id, e instanceof Error ? e.message : String(e));

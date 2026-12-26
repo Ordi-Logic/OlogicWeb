@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import nodemailer from 'nodemailer';
-import { zSmtp, type Form, type MailSettings, type SmtpConfig } from '@ologic/shared';
+import { createT, zSmtp, type Lang, type T, type Form, type MailSettings, type SmtpConfig } from '@ologic/shared';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import type { Store } from './store';
+import { headerLang } from './i18n';
 
 export interface Mail { to: string; subject: string; text: string; replyTo?: { name: string; address: string } }
 export type SendMail = (mail: Mail) => Promise<void>;
@@ -69,17 +70,18 @@ export async function createMailService(store: Store, fallback: SendMail | null)
   };
 }
 
-const show = (v: unknown) => (Array.isArray(v) ? v.join(', ') : v === true ? 'Oui' : v === false ? 'Non' : String(v ?? ''));
+const show = (t: T, v: unknown) => (Array.isArray(v) ? v.join(', ') : v === true ? t('Oui') : v === false ? t('Non') : String(v ?? ''));
 
 /** Courriel en texte brut : les valeurs viennent d'un visiteur et ne doivent pas être interprétées. */
-export function submissionMail(form: Form, values: Record<string, unknown>, { to, siteName, page, publicUrl }: { to: string; siteName: string; page: string; publicUrl: string }): Mail {
+export function submissionMail(form: Form, values: Record<string, unknown>, { to, siteName, page, publicUrl, lang }: { to: string; siteName: string; page: string; publicUrl: string; lang: Lang }): Mail {
+  const t = createT(lang);
   const sender = form.fields.find((f) => f.type === 'email' && values[f.name]);
   // Le lien n'est ajouté que si PUBLIC_URL est connue : l'en-tête Host d'une requête peut être falsifié.
-  const link = publicUrl ? `\nToutes les réponses : ${publicUrl}/admin/formulaires/${form._id}/reponses\n` : '';
+  const link = publicUrl ? `\n${t('Toutes les réponses : {url}', { url: `${publicUrl}/admin/formulaires/${form._id}/reponses` })}\n` : '';
   return {
     to,
-    subject: `[${siteName}] Nouvelle réponse : ${form.name}`,
-    text: `${form.fields.map((f) => `${f.label} : ${show(values[f.name])}`).join('\n')}\n\nEnvoyé depuis la page ${page}\n${link}`,
+    subject: `[${siteName}] ${t('Nouvelle réponse : {name}', { name: form.name })}`,
+    text: `${form.fields.map((f) => t('{label} : {value}', { label: f.label, value: show(t, values[f.name]) })).join('\n')}\n\n${t('Envoyé depuis la page {page}', { page })}\n${link}`,
     ...(sender ? { replyTo: { name: '', address: String(values[sender.name]) } } : {}),
   };
 }
@@ -104,9 +106,10 @@ export function registerMail(app: FastifyInstance, mailer: Mailer, publicUrl: st
     const { send } = mailer;
     if (!send) throw new HttpError(409, "L'envoi de courriels n'est pas configuré : indiquez un serveur SMTP dans « Réglages ».");
     const to = req.user!.email;
-    await send({ to, subject: 'Essai OlogicWeb', text: "L'envoi de courriels fonctionne." }).catch((e: unknown) => {
+    const t = createT(headerLang(req));
+    await send({ to, subject: t('Essai OlogicWeb'), text: t("L'envoi de courriels fonctionne.") }).catch((e: unknown) => {
       req.log.warn(e, 'Envoi du courriel d’essai impossible');
-      throw new HttpError(502, `Envoi impossible : ${e instanceof Error ? e.message : 'erreur SMTP'}`);
+      throw new HttpError(502, 'Envoi impossible : {reason}', undefined, (t) => ({ reason: e instanceof Error ? e.message : t('erreur SMTP') }));
     });
     return { to };
   });

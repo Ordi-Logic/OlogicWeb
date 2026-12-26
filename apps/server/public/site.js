@@ -1,5 +1,8 @@
 // Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement et fenêtres de formulaire.
 document.documentElement.classList.add('js');
+// Les quelques textes du script suivent la langue de la page.
+const english = document.documentElement.lang.startsWith('en');
+const say = (fr, en) => (english ? en : fr);
 
 document.addEventListener('click', (e) => {
   const button = e.target.closest?.('.ol-menu-toggle');
@@ -111,10 +114,10 @@ document.addEventListener('click', async (e) => {
   const url = button.dataset.copy || location.href;
   try {
     await navigator.clipboard.writeText(url);
-    button.nextElementSibling.textContent = 'Lien copié';
+    button.nextElementSibling.textContent = say('Lien copié', 'Link copied');
   } catch {
     // Presse-papiers refusé ou site en HTTP : le visiteur copie l'adresse lui-même.
-    window.prompt('Copiez le lien :', url);
+    window.prompt(say('Copiez le lien :', 'Copy the link:'), url);
   }
 });
 
@@ -149,7 +152,7 @@ function setupTable(root) {
     page = Math.min(page, pages);
     const visible = new Set(found.slice((page - 1) * size, page * size));
     for (const row of rows) row.hidden = !visible.has(row);
-    root.querySelector('.ol-table-count').textContent = found.length === 0 ? 'Aucun résultat.' : found.length === 1 ? '1 résultat' : `${found.length} résultats`;
+    root.querySelector('.ol-table-count').textContent = found.length === 0 ? say('Aucun résultat.', 'No result.') : found.length === 1 ? say('1 résultat', '1 result') : `${found.length} ${say('résultats', 'results')}`;
     if (!pager) return;
     pager.hidden = pages === 1;
     pager.querySelector('span').textContent = `${page} / ${pages}`;
@@ -219,7 +222,7 @@ function setupCarousel(root) {
   };
   const refresh = () => {
     track.setAttribute('aria-live', playing ? 'off' : 'polite');
-    if (play) play.textContent = playing ? 'Pause' : 'Lecture';
+    if (play) play.textContent = playing ? 'Pause' : say('Lecture', 'Play');
     schedule();
   };
   for (const button of root.querySelectorAll('[data-step]')) button.addEventListener('click', () => go(current + Number(button.dataset.step)));
@@ -289,12 +292,12 @@ document.addEventListener('submit', async (e) => {
         const input = form.elements[name];
         const el = input instanceof RadioNodeList ? input[0] : input;
         const label = el?.closest('fieldset')?.querySelector('legend') ?? el?.labels?.[0];
-        return `${label?.textContent.replace('*', '').trim() ?? name} : ${message}`;
+        return `${label?.textContent.replace('*', '').trim() ?? name}${say(' : ', ': ')}${message}`;
       });
       show('error', [body.error, ...fields].join(' '));
     }
   } catch {
-    show('error', "L'envoi a échoué. Vérifiez votre connexion et réessayez.");
+    show('error', say("L'envoi a échoué. Vérifiez votre connexion et réessayez.", 'Sending failed. Check your connection and try again.'));
   } finally {
     button.disabled = false;
   }

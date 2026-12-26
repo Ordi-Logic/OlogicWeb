@@ -1,3 +1,5 @@
+import { localHref } from '../util';
+import { createT } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 
@@ -21,33 +23,34 @@ export const login = defineBlock({
     { key: 'align', label: 'Alignement', kind: 'select', options: [{ value: 'left', label: 'Gauche' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Droite' }] },
   ],
   render: ({ props, ctx, blockId }) => {
+    const t = createT(ctx.lang);
     const next = props.next.startsWith('/') ? props.next : ctx.path;
     const className = `ol-login ol-login-${props.display} ol-login-${props.align}`;
     if (ctx.viewer)
       return (
         <div className={className}>
-          <span>Bonjour {ctx.viewer.name}</span>
-          <a href="/espace-membre">Mon compte</a>
-          <form method="post" action="/espace-membre/deconnexion"><button type="submit" className="ol-link-button">Se déconnecter</button></form>
+          <span>{t('Bonjour {name}', { name: ctx.viewer.name })}</span>
+          <a href={localHref(ctx, '/espace-membre')}>{t('Mon compte')}</a>
+          <form method="post" action={localHref(ctx, '/espace-membre/deconnexion')}><button type="submit" className="ol-link-button">{t('Se déconnecter')}</button></form>
         </div>
       );
-    if (props.display === 'link') return <div className={className}><a href={`/espace-membre/connexion?suite=${encodeURIComponent(next)}`}>Se connecter</a></div>;
+    if (props.display === 'link') return <div className={className}><a href={localHref(ctx, `/espace-membre/connexion?suite=${encodeURIComponent(next)}`)}>{t('Se connecter')}</a></div>;
     return (
       <div className={className}>
         {props.title && <p className="ol-login-title">{props.title}</p>}
-        <form className="ol-member" method="post" action="/espace-membre/connexion">
+        <form className="ol-member" method="post" action={localHref(ctx, '/espace-membre/connexion')}>
           <input type="hidden" name="suite" value={next} />
           <div className="ol-field">
-            <label htmlFor={`${blockId}-email`}>Courriel</label>
+            <label htmlFor={`${blockId}-email`}>{t('Courriel')}</label>
             <input id={`${blockId}-email`} name="email" type="email" autoComplete="username" required />
           </div>
           <div className="ol-field">
-            <label htmlFor={`${blockId}-password`}>Mot de passe</label>
+            <label htmlFor={`${blockId}-password`}>{t('Mot de passe')}</label>
             <input id={`${blockId}-password`} name="password" type="password" autoComplete="current-password" required />
           </div>
-          <button type="submit" className="ol-button ol-button-solid">Se connecter</button>
+          <button type="submit" className="ol-button ol-button-solid">{t('Se connecter')}</button>
         </form>
-        {ctx.canRegister && <p><a href="/espace-membre/inscription">Créer un compte</a></p>}
+        {ctx.canRegister && <p><a href={localHref(ctx, '/espace-membre/inscription')}>{t('Créer un compte')}</a></p>}
       </div>
     );
   },

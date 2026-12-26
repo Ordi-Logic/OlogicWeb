@@ -1,6 +1,6 @@
 import sanitizeHtml from 'sanitize-html';
 import { getBlock } from '@ologic/blocks';
-import { entryValuesSchema, isSafeHref, type ContentType, type Layout, type TemplateContent } from '@ologic/shared';
+import { entryValuesSchema, isSafeHref, type ContentType, type Entry, type Layout, type TemplateContent } from '@ologic/shared';
 import { HttpError } from './errors';
 
 const TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'a', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'hr', 'img', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'sub', 'sup'];
@@ -27,7 +27,7 @@ export function cleanLayout(layout: Layout): Layout {
       ...s,
       blocks: s.blocks.map((b) => {
         const def = getBlock(b.type);
-        if (!def) throw new HttpError(400, `Type de bloc inconnu : ${b.type}`);
+        if (!def) throw new HttpError(400, 'Type de bloc inconnu : {type}', undefined, { type: b.type });
         const props = def.schema.parse(b.props) as Record<string, unknown>;
         // La copie qu'un bloc modèle figé transporte vient du navigateur : elle se nettoie comme le reste.
         const frozen = b.type === 'modele' ? (props.frozen as TemplateContent | null) : null;
@@ -49,4 +49,15 @@ export function cleanEntryValues(type: ContentType, values: Record<string, unkno
   const out = entryValuesSchema(type).parse(values) as Record<string, unknown>;
   for (const f of type.fields) if (f.type === 'richtext') out[f.key] = cleanHtml(String(out[f.key] ?? ''));
   return out;
+}
+
+/** Ne garde que les champs texte; le texte mis en forme est nettoyé comme l'original. */
+export function cleanEntryTranslations(type: ContentType, translations: NonNullable<Entry['translations']>): Entry['translations'] {
+  const kinds = new Map(type.fields.map((f) => [f.key, f.type]));
+  return Object.fromEntries(
+    Object.entries(translations).map(([lang, values]) => [
+      lang,
+      Object.fromEntries(Object.entries(values).filter(([k]) => ['text', 'textarea', 'richtext'].includes(kinds.get(k) ?? '')).map(([k, v]) => [k, kinds.get(k) === 'richtext' ? cleanHtml(v) : v])),
+    ]),
+  );
 }

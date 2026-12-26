@@ -12,6 +12,8 @@ import { Palette } from './Palette';
 import { Resizer, usePanelWidth } from './Resizer';
 import { DeviceSwitch, useRenderContext, type EditorContext } from './shared';
 import { isDirty, loadPage, redo, undo, useEditor } from './store';
+import { DocLang, OtherVersion } from '../components/Translations';
+import { tr } from '../i18n';
 
 type SaveState = { status: 'saved' | 'dirty' | 'saving' } | { status: 'error'; message: string } | { status: 'conflict'; message: string; version: number };
 
@@ -26,7 +28,7 @@ function useAutosave(id: string, enabled: boolean) {
     const s = useEditor.getState();
     if (!isDirty(s) && force === undefined) return true;
     if (!zSlug.safeParse(s.slug).success) {
-      setState({ status: 'error', message: "L'adresse de la page est invalide" });
+      setState({ status: 'error', message: tr('L\'adresse de la page est invalide') });
       return false;
     }
     setState({ status: 'saving' });
@@ -63,11 +65,11 @@ function Revisions({ id, onClose, onRestore }: { id: string; onClose: () => void
   const list = useApi<{ _id: string; publishedAt: string; by: string }[]>(`pages/${id}/revisions`);
   const canEdit = useCan('ecriture');
   return (
-    <Modal title="Versions publiées" onClose={onClose}>
+    <Modal title={tr('Versions publiées')} onClose={onClose}>
       <Loader query={list}>
         {() => list.data!.length ? (
-          <ul className="list">{list.data!.map((r) => <li key={r._id}><span>{fmtDate(r.publishedAt)} <small>{r.by}</small></span>{canEdit && <Button onClick={() => onRestore(r._id)}>Reprendre comme brouillon</Button>}</li>)}</ul>
-        ) : <Empty>Chaque publication sera conservée ici.</Empty>}
+          <ul className="list">{list.data!.map((r) => <li key={r._id}><span>{fmtDate(r.publishedAt)} <small>{r.by}</small></span>{canEdit && <Button onClick={() => onRestore(r._id)}>{tr('Reprendre comme brouillon')}</Button>}</li>)}</ul>
+        ) : <Empty>{tr('Chaque publication sera conservée ici.')}</Empty>}
       </Loader>
     </Modal>
   );
@@ -76,8 +78,8 @@ function Revisions({ id, onClose, onRestore }: { id: string; onClose: () => void
 function SaveTemplate({ content, onClose }: { content: Content; onClose: () => void }) {
   const [name, setName] = useState(content.title);
   const client = useQueryClient();
-  const save = () => api.post('/api/templates', { name, content }).then(() => { toast('Modèle enregistré'); void client.invalidateQueries({ queryKey: ['templates'] }); onClose(); }).catch(showError);
-  return <Modal title="Enregistrer comme modèle" onClose={onClose} footer={<><Button onClick={onClose}>Annuler</Button><Button variant="primary" disabled={!name.trim()} onClick={save}>Enregistrer</Button></>}><TextField label="Nom du modèle" value={name} onChange={setName} /></Modal>;
+  const save = () => api.post('/api/templates', { name, content }).then(() => { toast(tr('Modèle enregistré')); void client.invalidateQueries({ queryKey: ['templates'] }); onClose(); }).catch(showError);
+  return <Modal title={tr('Enregistrer comme modèle')} onClose={onClose} footer={<><Button onClick={onClose}>{tr('Annuler')}</Button><Button variant="primary" disabled={!name.trim()} onClick={save}>{tr('Enregistrer')}</Button></>}><TextField label={tr('Nom du modèle')} value={name} onChange={setName} /></Modal>;
 }
 
 export default function Editor() {
@@ -85,8 +87,10 @@ export default function Editor() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const canEdit = useCan('ecriture');
-  const base = useApi<EditorContext>('editor/context');
   const { page, content, past, future } = useEditor();
+  const docLang = page?._id === id ? page.lang : undefined;
+  // La page doit être connue pour demander le contexte dans sa langue.
+  const base = useApi<EditorContext>(docLang ? `editor/context?lang=${docLang}` : 'editor/context', page?._id === id);
   const [error, setError] = useState<Error | null>(null);
   const [modal, setModal] = useState<'revisions' | 'template' | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -108,7 +112,7 @@ export default function Editor() {
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
     void save().then(async (ok) => {
-      if (ok || (await confirmAction({ title: 'Quitter sans enregistrer?', text: "Les dernières modifications n'ont pas pu être enregistrées et seront perdues.", action: 'Quitter', danger: true }))) blocker.proceed();
+      if (ok || (await confirmAction({ title: tr('Quitter sans enregistrer?'), text: tr('Les dernières modifications n\'ont pas pu être enregistrées et seront perdues.'), action: tr('Quitter'), danger: true }))) blocker.proceed();
       else blocker.reset();
     });
   }, [blocker, save]);
@@ -120,7 +124,7 @@ export default function Editor() {
       if (!(await save())) return;
       const next = await api.post<Page>(`/api/pages/${id}/publish`, { version: useEditor.getState().version });
       useEditor.setState({ version: next.version, page: next });
-      toast(next.kind === 'page' ? 'Page publiée' : 'Zone publiée sur tout le site');
+      toast(next.kind === 'page' ? tr('Page publiée') : tr('Zone publiée sur tout le site'));
       void client.invalidateQueries({ queryKey: ['pages'] });
     } catch (e) {
       showError(e);
@@ -134,38 +138,40 @@ export default function Editor() {
   };
 
   if (error) return <Empty>{error.message}</Empty>;
-  if (!page || page._id !== id || !ctx || !base.data) return <p className="loading">Chargement de l'éditeur…</p>;
-  const label = { saved: 'Brouillon enregistré', dirty: 'Modifications en cours', saving: 'Enregistrement…', error: 'Non enregistré', conflict: 'Conflit' }[state.status];
+  if (!page || page._id !== id || !ctx || !base.data) return <p className="loading">{tr('Chargement de l\'éditeur…')}</p>;
+  const label = { saved: tr('Brouillon enregistré'), dirty: tr('Modifications en cours'), saving: tr('Enregistrement…'), error: tr('Non enregistré'), conflict: tr('Conflit') }[state.status];
 
   return (
+    <DocLang value={docLang}>
     <div className="editor">
       <header className="editor-bar">
-        <Button variant="ghost" icon={<ArrowLeft size={18} />} aria-label="Retour aux pages" title="Retour aux pages" onClick={() => navigate('/pages')} />
+        <Button variant="ghost" icon={<ArrowLeft size={18} />} aria-label={tr('Retour aux pages')} title={tr('Retour aux pages')} onClick={() => navigate('/pages')} />
         <strong className="editor-title">{content.title}</strong>
-        <span className={`save save-${state.status}`} role="status" title={'message' in state ? state.message : undefined}>{canEdit ? label : 'Lecture seule'}</span>
+        <span className={`save save-${state.status}`} role="status" title={'message' in state ? state.message : undefined}>{canEdit ? label : tr('Lecture seule')}</span>
         <DeviceSwitch />
         <div className="editor-actions">
-          {canEdit && <><Button variant="ghost" icon={<Undo2 size={17} />} aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled={!past.length} onClick={undo} /><Button variant="ghost" icon={<Redo2 size={17} />} aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)" disabled={!future.length} onClick={redo} /></>}
-          <Button variant="ghost" icon={<Eye size={17} />} aria-label="Aperçu" title="Aperçu dans un nouvel onglet" onClick={async () => { const tab = window.open('', '_blank'); if (canEdit) await save(); if (tab) tab.location.href = `/api/pages/${id}/preview`; }} />
-          <Button variant="ghost" icon={<History size={17} />} aria-label="Versions" title="Versions publiées" onClick={() => setModal('revisions')} />
+          <OtherVersion collection="pages" doc={page} />
+          {canEdit && <><Button variant="ghost" icon={<Undo2 size={17} />} aria-label={tr('Annuler')} title={tr('Annuler (Ctrl+Z)')} disabled={!past.length} onClick={undo} /><Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} /></>}
+          <Button variant="ghost" icon={<Eye size={17} />} aria-label={tr('Aperçu')} title={tr('Aperçu dans un nouvel onglet')} onClick={async () => { const tab = window.open('', '_blank'); if (canEdit) await save(); if (tab) tab.location.href = `/api/pages/${id}/preview`; }} />
+          <Button variant="ghost" icon={<History size={17} />} aria-label={tr('Versions')} title={tr('Versions publiées')} onClick={() => setModal('revisions')} />
           {canEdit && (
             <details className="menu">
-              <summary aria-label="Autres actions" title="Autres actions"><MoreHorizontal size={17} /></summary>
+              <summary aria-label={tr('Autres actions')} title={tr('Autres actions')}><MoreHorizontal size={17} /></summary>
               <div onClick={(e) => e.currentTarget.parentElement!.removeAttribute('open')}>
-                <button type="button" onClick={() => setModal('template')}><LayoutTemplate size={15} /> Enregistrer comme modèle</button>
-                <button type="button" onClick={async () => { if (await save()) download(`/api/export?scope=pages&id=${id}&media=1`); }}>Exporter en JSON</button>
-                {page.kind === 'page' && page.published && <button type="button" onClick={() => act('unpublish', 'Page retirée du site')}>Retirer du site</button>}
+                <button type="button" onClick={() => setModal('template')}><LayoutTemplate size={15} /> {tr('Enregistrer comme modèle')}</button>
+                <button type="button" onClick={async () => { if (await save()) download(`/api/export?scope=pages&id=${id}&media=1`); }}>{tr('Exporter en JSON')}</button>
+                {page.kind === 'page' && page.published && <button type="button" onClick={() => act('unpublish', tr('Page retirée du site'))}>{tr('Retirer du site')}</button>}
               </div>
             </details>
           )}
-          {canEdit && <Button variant="primary" busy={publishing} disabled={state.status === 'conflict'} onClick={publish}>Publier</Button>}
+          {canEdit && <Button variant="primary" busy={publishing} disabled={state.status === 'conflict'} onClick={publish}>{tr('Publier')}</Button>}
         </div>
       </header>
-      {state.status === 'error' && <div className="banner banner-error" role="alert">{state.message}<Button onClick={() => void save()}>Réessayer</Button></div>}
+      {state.status === 'error' && <div className="banner banner-error" role="alert">{state.message}<Button onClick={() => void save()}>{tr('Réessayer')}</Button></div>}
       {state.status === 'conflict' && (
         <div className="banner banner-error" role="alert">{state.message}
-          <Button onClick={() => void reload()}>Charger l'autre version</Button>
-          <Button variant="danger" onClick={() => void save(state.version)}>Garder la mienne</Button>
+          <Button onClick={() => void reload()}>{tr('Charger l\'autre version')}</Button>
+          <Button variant="danger" onClick={() => void save(state.version)}>{tr('Garder la mienne')}</Button>
         </div>
       )}
       <div className={canEdit ? 'editor-main' : 'editor-main editor-readonly'} style={{ '--palette-width': paletteWidth && `${paletteWidth}px`, '--inspector-width': inspectorWidth && `${inspectorWidth}px` } as React.CSSProperties}>
@@ -174,9 +180,10 @@ export default function Editor() {
         <Resizer panel="inspector" width={inspectorWidth} onChange={setInspectorWidth} />
         <Inspector errors={errors} />
       </div>
-      {modal === 'revisions' && <Revisions id={id} onClose={() => setModal(null)} onRestore={async (rev) => { setModal(null); await act(`restore/${rev}`, 'Version reprise comme brouillon'); }} />}
+      {modal === 'revisions' && <Revisions id={id} onClose={() => setModal(null)} onRestore={async (rev) => { setModal(null); await act(`restore/${rev}`, tr('Version reprise comme brouillon')); }} />}
       <InsertTemplate />
       {modal === 'template' && <SaveTemplate content={content} onClose={() => setModal(null)} />}
     </div>
+    </DocLang>
   );
 }

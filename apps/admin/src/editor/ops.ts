@@ -1,5 +1,6 @@
 import { getBlock } from '@ologic/blocks';
 import { effectivePlacements, freeZones, newId, overlaps, resolveCollisions, type Block, type Content, type Device, type GridTemplate, type Placement, type Section } from '@ologic/shared';
+import { tr } from '../i18n';
 
 /* Opérations sur un brouillon Immer : elles modifient directement l'objet reçu. */
 
@@ -109,7 +110,7 @@ export function duplicateBlock(content: Content, id: string): string | null {
 }
 
 export function newSection(grid?: GridTemplate): Section {
-  return { id: newId(), name: grid?.name ?? 'Section', zones: structuredClone(grid?.zones ?? []), width: 'contained', style: {}, blocks: [] };
+  return { id: newId(), name: grid?.name ?? tr('Section'), zones: structuredClone(grid?.zones ?? []), width: 'contained', style: {}, blocks: [] };
 }
 
 export function duplicateSection(content: Content, id: string): string | null {

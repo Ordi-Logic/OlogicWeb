@@ -2,10 +2,11 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { newId, zEmail, zPassword } from '@ologic/shared';
+import { createT, newId, zEmail, zPassword, msg, prefixed, type T } from '@ologic/shared';
 import { createLock, HttpError } from '../errors';
 import type { Env } from '../env';
 import { memberMail, type Mailer } from '../mail';
+import { pageLang, translateIssue } from '../i18n';
 import { getSettings } from '../render/context';
 import type { Store, UserDoc } from '../store';
 import { hashPassword, verifyPassword } from './passwords';
@@ -16,6 +17,7 @@ const zName = z.string().trim().min(1, 'Nom requis').max(200);
 export const LOGIN_PATH = '/espace-membre/connexion';
 const TOKEN_HOURS = 48;
 const MAX_UNCONFIRMED = 500;
+const EXPIRES = msg("Ce lien est valable {n} heures. Si vous n'avez rien demandé, ignorez ce message.");
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 /** Seulement un chemin de ce site. */
 export const safePath = (v: unknown, fallback: string) => (typeof v === 'string' && /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : fallback);
@@ -40,49 +42,55 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 16 * 1024 });
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  /** Les liens restent dans la langue visitée. */
+  const at = (req: FastifyRequest, path: string) => prefixed(req.raw.olLang ? `/${req.raw.olLang}` : '', path);
+  const tOf = async (req: FastifyRequest) => createT(await pageLang(store, req));
+  const issue = async (req: FastifyRequest, e: z.ZodError) => translateIssue(await pageLang(store, req), e.issues[0].message);
   const assertMail = () => {
     if (!canMail()) throw new HttpError(404, "L'envoi de courriels n'est pas configuré");
   };
 
   /** Sans attendre : la durée de la réponse ne doit pas révéler si l'adresse est connue. */
-  const send = (req: FastifyRequest, to: string, subject: string, text: string) => {
-    void getSettings(store)
-      .then(({ siteName }) => mailer.send?.(memberMail(siteName, to, subject, text)))
+  const send = (req: FastifyRequest, to: string, write: (t: T) => [subject: string, text: string]) => {
+    void Promise.all([getSettings(store), tOf(req)])
+      .then(([{ siteName }, t]) => mailer.send?.(memberMail(siteName, to, ...write(t))))
       .catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
   };
   const newToken = () => {
     const token = randomBytes(32).toString('base64url');
     return { token, stored: { hash: digest(token), expiresAt: new Date(Date.now() + TOKEN_HOURS * 3600_000).toISOString() } };
   };
-  const passwordLink = (token: string) => `${env.publicUrl}/espace-membre/confirmer?jeton=${token}`;
+  const passwordLink = (req: FastifyRequest, token: string) => `${env.publicUrl}${at(req, '/espace-membre/confirmer')}?jeton=${token}`;
   const byToken = async (token: string) => (token ? store.users.findOne({ 'token.hash': digest(token), 'token.expiresAt': { $gt: new Date().toISOString() } }) : null);
 
   /* ---------- Compte ---------- */
-  const account = (req: FastifyRequest, reply: FastifyReply, user: UserDoc, note?: { text: string; error?: boolean }) =>
-    view(req, reply, 'Mon compte', (
+  const account = async (req: FastifyRequest, reply: FastifyReply, user: UserDoc, note?: { text: string; error?: boolean }) => {
+    const t = await tOf(req);
+    return view(req, reply, t('Mon compte'), (
       <>
         {note && <Note error={note.error}>{note.text}</Note>}
         <p>{user.email}</p>
-        <form className="ol-member" method="post" action="/espace-membre/profil">
-          <Field label="Nom" name="name" autoComplete="name" value={user.name} />
-          <Submit>Enregistrer le nom</Submit>
+        <form className="ol-member" method="post" action={at(req, '/espace-membre/profil')}>
+          <Field label={t('Nom')} name="name" autoComplete="name" value={user.name} />
+          <Submit>{t('Enregistrer le nom')}</Submit>
         </form>
         {/* Un compte d'administration change son mot de passe dans l'administration. */}
         {user.role === 'membre' ? (
           <>
-            <h2>Changer le mot de passe</h2>
-            <form className="ol-member" method="post" action="/espace-membre/profil/mot-de-passe">
-              <Field label="Mot de passe actuel" name="current" type="password" autoComplete="current-password" />
-              <Field label="Nouveau mot de passe" name="password" type="password" autoComplete="new-password" help="Au moins 10 caractères." />
-              <Field label="Répéter le nouveau mot de passe" name="again" type="password" autoComplete="new-password" />
-              <Submit>Changer le mot de passe</Submit>
+            <h2>{t('Changer le mot de passe')}</h2>
+            <form className="ol-member" method="post" action={at(req, '/espace-membre/profil/mot-de-passe')}>
+              <Field label={t('Mot de passe actuel')} name="current" type="password" autoComplete="current-password" />
+              <Field label={t('Nouveau mot de passe')} name="password" type="password" autoComplete="new-password" help={t('Au moins 10 caractères.')} />
+              <Field label={t('Répéter le nouveau mot de passe')} name="again" type="password" autoComplete="new-password" />
+              <Submit>{t('Changer le mot de passe')}</Submit>
             </form>
           </>
-        ) : <p><a href="/admin/compte">Mot de passe et double authentification</a></p>}
-        <p><a href="/">Aller sur le site</a></p>
-        <form className="ol-member" method="post" action="/espace-membre/deconnexion"><Submit>Se déconnecter</Submit></form>
+        ) : <p><a href="/admin/compte">{t('Mot de passe et double authentification')}</a></p>}
+        <p><a href={at(req, '/')}>{t('Aller sur le site')}</a></p>
+        <form className="ol-member" method="post" action={at(req, '/espace-membre/deconnexion')}><Submit>{t('Se déconnecter')}</Submit></form>
       </>
     ));
+  };
   app.get('/espace-membre', async (req, reply) => {
     const user = await sessionUser(store, req);
     return user ? account(req, reply, user) : reply.redirect(LOGIN_PATH, 302);
@@ -93,26 +101,27 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
     const name = zName.safeParse(body(req).name);
     if (!name.success) {
       reply.code(400);
-      return account(req, reply, user, { text: name.error.issues[0].message, error: true });
+      return account(req, reply, user, { text: await issue(req, name.error), error: true });
     }
     await store.users.updateOne({ _id: user._id }, { $set: { name: name.data } });
-    return account(req, reply, { ...user, name: name.data }, { text: 'Nom enregistré.' });
+    return account(req, reply, { ...user, name: name.data }, { text: (await tOf(req))('Nom enregistré.') });
   });
   app.post('/espace-membre/profil/mot-de-passe', limit(5), async (req, reply) => {
     const user = await sessionUser(store, req);
     if (!user || user.role !== 'membre') return reply.redirect(user ? '/espace-membre' : LOGIN_PATH, 303);
     const b = body(req);
     const password = zPassword.safeParse(b.password);
-    const error = !(await verifyPassword(str(b.current).slice(0, 200), user.passwordHash)) ? 'Le mot de passe actuel est incorrect.'
-      : !password.success ? password.error.issues[0].message
-      : b.password !== b.again ? 'Les deux mots de passe diffèrent.' : '';
+    const t = await tOf(req);
+    const error = !(await verifyPassword(str(b.current).slice(0, 200), user.passwordHash)) ? t('Le mot de passe actuel est incorrect.')
+      : !password.success ? await issue(req, password.error)
+      : b.password !== b.again ? t('Les deux mots de passe diffèrent.') : '';
     if (error) {
       reply.code(400);
       return account(req, reply, user, { text: error, error: true });
     }
     await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password.data!) } });
     await store.sessions.deleteMany({ userId: user._id, _id: { $ne: req.sessionId! } });
-    return account(req, reply, user, { text: 'Mot de passe changé.' });
+    return account(req, reply, user, { text: t('Mot de passe changé.') });
   });
   app.post('/espace-membre/deconnexion', async (req, reply) => {
     await sessionUser(store, req);
@@ -121,21 +130,23 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
   });
 
   /* ---------- Connexion ---------- */
-  const loginView = async (req: FastifyRequest, reply: FastifyReply, v: { email?: string; next: string; error?: string; totp?: boolean }) =>
-    view(req, reply, 'Connexion', (
+  const loginView = async (req: FastifyRequest, reply: FastifyReply, v: { email?: string; next: string; error?: string; totp?: boolean }) => {
+    const t = await tOf(req);
+    return view(req, reply, t('Connexion'), (
       <>
-        <form className="ol-member" method="post" action={LOGIN_PATH}>
+        <form className="ol-member" method="post" action={at(req, LOGIN_PATH)}>
           {v.error && <Note error>{v.error}</Note>}
           <input type="hidden" name="suite" value={v.next} />
-          <Field label="Courriel" name="email" type="email" autoComplete="username" value={v.email} />
-          <Field label="Mot de passe" name="password" type="password" autoComplete="current-password" />
-          {v.totp && <Field label="Code de vérification" name="code" autoComplete="one-time-code" />}
-          <Submit>Se connecter</Submit>
+          <Field label={t('Courriel')} name="email" type="email" autoComplete="username" value={v.email} />
+          <Field label={t('Mot de passe')} name="password" type="password" autoComplete="current-password" />
+          {v.totp && <Field label={t('Code de vérification')} name="code" autoComplete="one-time-code" />}
+          <Submit>{t('Se connecter')}</Submit>
         </form>
-        {canMail() && <p><a href="/espace-membre/mot-de-passe">Mot de passe oublié</a></p>}
-        {(await canRegister()) && <p><a href="/espace-membre/inscription">Créer un compte</a></p>}
+        {canMail() && <p><a href={at(req, '/espace-membre/mot-de-passe')}>{t('Mot de passe oublié')}</a></p>}
+        {(await canRegister()) && <p><a href={at(req, '/espace-membre/inscription')}>{t('Créer un compte')}</a></p>}
       </>
     ));
+  };
 
   app.get<{ Querystring: { suite?: string } }>(LOGIN_PATH, async (req, reply) => loginView(req, reply, { next: safePath(req.query.suite, '/espace-membre') }));
   app.post(LOGIN_PATH, limit(10), async (req, reply) => {
@@ -149,7 +160,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
       reply.code(e.statusCode);
-      return loginView(req, reply, { email, next, error: e.message, totp: Boolean((e.details as { totp?: boolean } | undefined)?.totp) });
+      return loginView(req, reply, { email, next, error: e.localized(await pageLang(store, req)), totp: Boolean((e.details as { totp?: boolean } | undefined)?.totp) });
     }
   });
 
@@ -157,25 +168,29 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
   const assertOpen = async () => {
     if (!(await canRegister())) throw new HttpError(404, "Les inscriptions ne sont pas ouvertes");
   };
-  const registerForm = (req: FastifyRequest, reply: FastifyReply, error?: string) =>
-    view(req, reply, 'Créer un compte', (
-      <form className="ol-member" method="post" action="/espace-membre/inscription">
+  const registerForm = async (req: FastifyRequest, reply: FastifyReply, error?: string) => {
+    const t = await tOf(req);
+    return view(req, reply, t('Créer un compte'), (
+      <form className="ol-member" method="post" action={at(req, '/espace-membre/inscription')}>
         {error && <Note error>{error}</Note>}
-        <p>{canMail() ? 'Vous recevrez un courriel pour confirmer votre adresse et choisir un mot de passe. Un administrateur devra ensuite approuver votre compte.' : 'Un administrateur devra approuver votre compte avant votre première connexion.'}</p>
-        <div className="ol-hp" aria-hidden="true"><label>Ne pas remplir <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
-        <Field label="Nom" name="name" autoComplete="name" />
-        <Field label="Courriel" name="email" type="email" autoComplete="email" />
+        <p>{canMail() ? t('Vous recevrez un courriel pour confirmer votre adresse et choisir un mot de passe. Un administrateur devra ensuite approuver votre compte.') : t('Un administrateur devra approuver votre compte avant votre première connexion.')}</p>
+        <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
+        <Field label={t('Nom')} name="name" autoComplete="name" />
+        <Field label={t('Courriel')} name="email" type="email" autoComplete="email" />
         {!canMail() && (
           <>
-            <Field label="Mot de passe" name="password" type="password" autoComplete="new-password" help="Au moins 10 caractères." />
-            <Field label="Répéter le mot de passe" name="again" type="password" autoComplete="new-password" />
+            <Field label={t('Mot de passe')} name="password" type="password" autoComplete="new-password" help={t('Au moins 10 caractères.')} />
+            <Field label={t('Répéter le mot de passe')} name="again" type="password" autoComplete="new-password" />
           </>
         )}
-        <Submit>Créer mon compte</Submit>
+        <Submit>{t('Créer mon compte')}</Submit>
       </form>
     ));
-  const checkMailView = (req: FastifyRequest, reply: FastifyReply) =>
-    view(req, reply, 'Consultez vos courriels', <p>Si l'adresse le permet, un message vient d'y être envoyé. Le lien qu'il contient est valable {TOKEN_HOURS} heures.</p>);
+  };
+  const checkMailView = async (req: FastifyRequest, reply: FastifyReply) => {
+    const t = await tOf(req);
+    return view(req, reply, t('Consultez vos courriels'), <p>{t("Si l'adresse le permet, un message vient d'y être envoyé. Le lien qu'il contient est valable {n} heures.", { n: TOKEN_HOURS })}</p>);
+  };
 
   const newMember = (name: string, email: string, passwordHash: string): UserDoc => ({ _id: newId(), name, email, role: 'membre', passwordHash, createdAt: new Date().toISOString(), lastLoginAt: null });
   const assertRoom = async (status: 'unconfirmed' | 'pending') => {
@@ -186,7 +201,8 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
   const registerDirect = async (req: FastifyRequest, reply: FastifyReply, name: string, email: string) => {
     const b = body(req);
     const password = zPassword.safeParse(b.password);
-    const error = !password.success ? password.error.issues[0].message : b.password !== b.again ? 'Les deux mots de passe diffèrent.' : '';
+    const t = await tOf(req);
+    const error = !password.success ? await issue(req, password.error) : b.password !== b.again ? t('Les deux mots de passe diffèrent.') : '';
     if (error) {
       reply.code(400);
       return registerForm(req, reply, error);
@@ -198,7 +214,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
       await assertRoom('pending');
       await store.users.insertOne({ ...newMember(name, email, passwordHash), status: 'pending' });
     });
-    return view(req, reply, 'Demande enregistrée', <p>Un administrateur doit maintenant approuver votre compte. Vous pourrez ensuite <a href={LOGIN_PATH}>vous connecter</a>.</p>);
+    return view(req, reply, t('Demande enregistrée'), <p>{t('Un administrateur doit maintenant approuver votre compte. Vous pourrez ensuite')} <a href={at(req, LOGIN_PATH)}>{t('vous connecter')}</a>.</p>);
   };
 
   app.get('/espace-membre/inscription', async (req, reply) => {
@@ -212,7 +228,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
     const parsed = z.object({ name: zName, email: zEmail }).safeParse(b);
     if (!parsed.success) {
       reply.code(400);
-      return registerForm(req, reply, parsed.error.issues[0].message);
+      return registerForm(req, reply, await issue(req, parsed.error));
     }
     const { name, email } = parsed.data;
     if (!canMail()) return registerDirect(req, reply, name, email);
@@ -220,7 +236,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
       await store.users.deleteMany({ status: 'unconfirmed', 'token.expiresAt': { $lt: new Date().toISOString() } });
       const known = await store.users.findOne({ email });
       if (known && known.status !== 'unconfirmed') {
-        return send(req, email, 'Vous avez déjà un compte', `Une inscription a été demandée avec votre adresse, qui a déjà un compte.\n\nConnexion : ${env.publicUrl}${LOGIN_PATH}\n`);
+        return send(req, email, (t) => [t('Vous avez déjà un compte'), `${t('Une inscription a été demandée avec votre adresse, qui a déjà un compte.')}\n\n${t('Connexion : {url}', { url: env.publicUrl + at(req, LOGIN_PATH) })}\n`]);
       }
       const { token, stored } = newToken();
       if (known) await store.users.updateOne({ _id: known._id }, { $set: { name, token: stored } });
@@ -228,7 +244,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
         await assertRoom('unconfirmed');
         await store.users.insertOne({ ...newMember(name, email, await hashPassword(randomBytes(32).toString('hex'))), status: 'unconfirmed', token: stored });
       }
-      send(req, email, 'Confirmez votre adresse', `Pour confirmer votre adresse et choisir votre mot de passe :\n${passwordLink(token)}\n\nCe lien est valable ${TOKEN_HOURS} heures. Si vous n'avez rien demandé, ignorez ce message.\n`);
+      send(req, email, (t) => [t('Confirmez votre adresse'), `${t('Pour confirmer votre adresse et choisir votre mot de passe :')}\n${passwordLink(req, token)}\n\n${t(EXPIRES, { n: TOKEN_HOURS })}\n`]);
     });
     return checkMailView(req, reply);
   });
@@ -236,10 +252,11 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
   /* ---------- Mot de passe oublié ---------- */
   app.get('/espace-membre/mot-de-passe', async (req, reply) => {
     assertMail();
-    return view(req, reply, 'Mot de passe oublié', (
-      <form className="ol-member" method="post" action="/espace-membre/mot-de-passe">
-        <Field label="Courriel" name="email" type="email" autoComplete="email" />
-        <Submit>Recevoir un lien</Submit>
+    const t = await tOf(req);
+    return view(req, reply, t('Mot de passe oublié'), (
+      <form className="ol-member" method="post" action={at(req, '/espace-membre/mot-de-passe')}>
+        <Field label={t('Courriel')} name="email" type="email" autoComplete="email" />
+        <Submit>{t('Recevoir un lien')}</Submit>
       </form>
     ));
   });
@@ -251,27 +268,30 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
     if (user && user.role === 'membre' && user.status !== 'unconfirmed') {
       const { token, stored } = newToken();
       await store.users.updateOne({ _id: user._id }, { $set: { token: stored } });
-      send(req, user.email, 'Nouveau mot de passe', `Pour choisir un nouveau mot de passe :\n${passwordLink(token)}\n\nCe lien est valable ${TOKEN_HOURS} heures. Si vous n'avez rien demandé, ignorez ce message.\n`);
+      send(req, user.email, (t) => [t('Nouveau mot de passe'), `${t('Pour choisir un nouveau mot de passe :')}\n${passwordLink(req, token)}\n\n${t(EXPIRES, { n: TOKEN_HOURS })}\n`]);
     }
     return checkMailView(req, reply);
   });
 
   /* ---------- Lien reçu par courriel ---------- */
-  const expired = (req: FastifyRequest, reply: FastifyReply) => {
+  const expired = async (req: FastifyRequest, reply: FastifyReply) => {
     reply.code(410);
-    return view(req, reply, 'Lien expiré', <p>Ce lien n'est plus valable. <a href="/espace-membre/mot-de-passe">En demander un autre</a> ou <a href="/espace-membre/inscription">recommencer l'inscription</a>.</p>);
+    const t = await tOf(req);
+    return view(req, reply, t('Lien expiré'), <p>{t("Ce lien n'est plus valable.")} <a href={at(req, '/espace-membre/mot-de-passe')}>{t('En demander un autre')}</a> {t('ou')} <a href={at(req, '/espace-membre/inscription')}>{t("recommencer l'inscription")}</a>.</p>);
   };
   // Le mot de passe est choisi ici, et non à l'inscription : inscrire l'adresse d'autrui ne donne aucun accès.
-  const passwordForm = (req: FastifyRequest, reply: FastifyReply, token: string, error?: string) =>
-    view(req, reply, 'Choisir un mot de passe', (
-      <form className="ol-member" method="post" action="/espace-membre/confirmer">
+  const passwordForm = async (req: FastifyRequest, reply: FastifyReply, token: string, error?: string) => {
+    const t = await tOf(req);
+    return view(req, reply, t('Choisir un mot de passe'), (
+      <form className="ol-member" method="post" action={at(req, '/espace-membre/confirmer')}>
         {error && <Note error>{error}</Note>}
         <input type="hidden" name="jeton" value={token} />
-        <Field label="Mot de passe" name="password" type="password" autoComplete="new-password" help="Au moins 10 caractères." />
-        <Field label="Répéter le mot de passe" name="again" type="password" autoComplete="new-password" />
-        <Submit>Enregistrer</Submit>
+        <Field label={t('Mot de passe')} name="password" type="password" autoComplete="new-password" help={t('Au moins 10 caractères.')} />
+        <Field label={t('Répéter le mot de passe')} name="again" type="password" autoComplete="new-password" />
+        <Submit>{t('Enregistrer')}</Submit>
       </form>
     ));
+  };
 
   app.get<{ Querystring: { jeton?: string } }>('/espace-membre/confirmer', async (req, reply) => {
     const token = str(req.query.jeton);
@@ -283,7 +303,8 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
     const token = str(b.jeton);
     if (!(await byToken(token))) return expired(req, reply);
     const password = zPassword.safeParse(b.password);
-    const error = !password.success ? password.error.issues[0].message : b.password !== b.again ? 'Les deux mots de passe diffèrent.' : '';
+    const t = await tOf(req);
+    const error = !password.success ? await issue(req, password.error) : b.password !== b.again ? t('Les deux mots de passe diffèrent.') : '';
     if (error) {
       reply.code(400);
       return passwordForm(req, reply, token, error);
@@ -297,10 +318,13 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
       return user;
     });
     if (!before) return expired(req, reply);
-    if (before.status !== 'unconfirmed') return view(req, reply, 'Mot de passe enregistré', <p><a href={LOGIN_PATH}>Se connecter</a></p>);
+    if (before.status !== 'unconfirmed') return view(req, reply, t('Mot de passe enregistré'), <p><a href={at(req, LOGIN_PATH)}>{t('Se connecter')}</a></p>);
     if (canMail())
       for (const admin of await store.users.find({ role: 'admin' }).toArray())
-        send(req, admin.email, 'Compte à approuver', `${before.name} (${before.email}) a confirmé son adresse et attend votre approbation :\n${env.publicUrl}/admin/utilisateurs\n`);
-    return view(req, reply, 'Adresse confirmée', <p>Un administrateur doit maintenant approuver votre compte. Vous recevrez un courriel quand ce sera fait.</p>);
+        send(req, admin.email, (site) => {
+          const t = admin.language ? createT(admin.language) : site;
+          return [t('Compte à approuver'), `${t('{name} ({email}) a confirmé son adresse et attend votre approbation :', { name: before.name, email: before.email })}\n${env.publicUrl}/admin/utilisateurs\n`];
+        });
+    return view(req, reply, t('Adresse confirmée'), <p>{t('Un administrateur doit maintenant approuver votre compte. Vous recevrez un courriel quand ce sera fait.')}</p>);
   });
 }

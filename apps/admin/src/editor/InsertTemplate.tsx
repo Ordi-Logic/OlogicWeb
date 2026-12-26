@@ -6,6 +6,7 @@ import { TemplateForm } from '../components/TemplateForm';
 import { Button, Modal } from '../ui';
 import { findBlock, insertBlock } from './ops';
 import { edit, select, useEditor } from './store';
+import { tr } from '../i18n';
 
 function Form({ template }: { template: BlockTemplate }) {
   const [values, setValues] = useState<Record<string, string>>({});
@@ -21,7 +22,7 @@ function Form({ template }: { template: BlockTemplate }) {
     select({ kind: 'block', id });
   };
   return (
-    <Modal title={template.name} onClose={close} footer={<><Button onClick={close}>Annuler</Button><Button variant="primary" onClick={insert}>Insérer</Button></>}>
+    <Modal title={template.name} onClose={close} footer={<><Button onClick={close}>{tr('Annuler')}</Button><Button variant="primary" onClick={insert}>{tr('Insérer')}</Button></>}>
       <TemplateForm fields={template.fields} values={values} onChange={(key, v) => setValues((x) => ({ ...x, [key]: v }))} />
     </Modal>
   );

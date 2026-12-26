@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { allBlocks, newId, slugify, zMenu, zSettings, type Category, type DataSource, type Layout, type Role } from '@ologic/shared';
+import { allBlocks, mainLang, type Lang, newId, slugify, zMenu, zSettings, type Category, type DataSource, type Layout, type Role } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { HttpError, notFound } from '../errors';
@@ -8,6 +8,9 @@ import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../no
 import { getSettings } from '../render/context';
 import { toTrash } from '../trash';
 import { builtinTemplates } from '../templates';
+import { createT, type T } from '@ologic/shared';
+import { headerLang } from '../i18n';
+import { assertNoTranslation, hasTranslations, isLinked } from '../translations';
 
 type Resource = Exclude<keyof Docs, 'pages'>;
 interface Options<C extends Resource> {
@@ -20,6 +23,16 @@ interface Options<C extends Resource> {
   view?: (doc: Docs[C]) => Docs[C];
   /** Valeurs par défaut calculées à la création. */
   fill?: (body: Record<string, unknown>) => Record<string, unknown>;
+}
+
+/** La langue et l'original d'une traduction sont fixés à sa création, par `/api/translate`. */
+function keepLink(name: string, doc: object, prev: object | null) {
+  if (!isLinked(name)) return;
+  const next = doc as { lang?: Lang; translationOf?: string };
+  const { lang, translationOf } = (prev ?? {}) as typeof next;
+  delete next.lang;
+  delete next.translationOf;
+  if (lang) Object.assign(next, { lang, translationOf });
 }
 
 export function registerResources(app: FastifyInstance, store: Store, data: DataService) {
@@ -41,6 +54,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     app.post<{ Body: Record<string, unknown> }>(url, write, async (req) => {
       const now = new Date().toISOString();
       const doc = await normalize(name, { ...o.fill?.(req.body ?? {}), ...req.body, _id: newId(), createdAt: now, updatedAt: now }, lookup);
+      keepLink(name, doc, null);
       const ready = o.before ? await o.before(doc, null, req.user!.name) : doc;
       await col.insertOne(ready);
       return view(ready);
@@ -49,11 +63,13 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       const prev = (await col.findOne({ _id: req.params.id })) as Docs[C] | null;
       if (!prev) throw notFound();
       const doc = await normalize(name, { ...req.body, _id: prev._id, createdAt: prev.createdAt, updatedAt: new Date().toISOString() }, lookup);
+      keepLink(name, doc, prev);
       const ready = o.before ? await o.before(doc, prev, req.user!.name) : doc;
       await col.replaceOne({ _id: prev._id }, ready);
       return view(ready);
     });
     app.delete<{ Params: { id: string } }>(`${url}/:id`, write, async (req) => {
+      if (isLinked(name)) await assertNoTranslation(store, name, req.params.id);
       await o.beforeDelete?.(req.params.id, req.user!.name);
       if (!(await col.deleteOne({ _id: req.params.id })).deletedCount) throw notFound();
       return { ok: true };
@@ -96,12 +112,13 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       const [pages, posts, templates, trash] = await Promise.all([store.pages.find().toArray(), store.posts.find().toArray(), store.templates.find().toArray(), store.trash.find().toArray()]);
       const where = [
         // Un élément restauré doit retrouver ses blocs.
-        ...trash.filter((t) => (t.collection === 'pages' ? uses(t.doc.draft.layout) : uses(t.doc.layout))).map((t) => `« ${t.collection === 'pages' ? t.doc.draft.title : t.doc.title} » (corbeille)`),
-        ...pages.filter((p) => uses(p.draft.layout) || (p.published && uses(p.published.layout))).map((p) => `page « ${p.draft.title} »`),
-        ...posts.filter((p) => uses(p.layout)).map((p) => `article « ${p.title} »`),
-        ...templates.filter((t) => uses(t.content.layout)).map((t) => `modèle de page « ${t.name} »`),
+        ...trash.filter((t) => (t.collection === 'pages' ? uses(t.doc.draft.layout) : uses(t.doc.layout))).map((t) => ['« {name} » (corbeille)', t.collection === 'pages' ? t.doc.draft.title : t.doc.title] as const),
+        ...pages.filter((p) => uses(p.draft.layout) || (p.published && uses(p.published.layout))).map((p) => ['page « {name} »', p.draft.title] as const),
+        ...posts.filter((p) => uses(p.layout)).map((p) => ['article « {name} »', p.title] as const),
+        ...templates.filter((t) => uses(t.content.layout)).map((t) => ['modèle de page « {name} »', t.name] as const),
       ];
-      if (where.length) throw new HttpError(409, `Ce bloc modèle est utilisé : ${where.slice(0, 5).join(', ')}${where.length > 5 ? ` et ${where.length - 5} autres` : ''}. Retirez-le d’abord.`);
+      const list = (t: T) => where.slice(0, 5).map(([key, name]) => t(key, { name })).join(', ') + (where.length > 5 ? t(' et {n} autres', { n: where.length - 5 }) : '');
+      if (where.length) throw new HttpError(409, 'Ce bloc modèle est utilisé : {where}. Retirez-le d’abord.', undefined, (t) => ({ where: list(t) }));
     },
   });
   resource('contentTypes', {
@@ -131,7 +148,9 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   app.get('/api/settings', { config: { access: 'lecture' } }, () => getSettings(store));
   app.put<{ Body: Record<string, unknown> }>('/api/settings', { config: { access: 'admin' } }, async (req) => {
     const next = zSettings.parse({ ...(await getSettings(store)), ...req.body, _id: 'site', updatedAt: new Date().toISOString() });
-    if (next.homePageId && !(await store.pages.findOne({ _id: next.homePageId, kind: 'page' }))) throw new HttpError(400, "La page d'accueil choisie n'existe pas");
+    if (next.homePageId && !(await store.pages.findOne({ _id: next.homePageId, kind: 'page', lang: null }))) throw new HttpError(400, "La page d'accueil choisie n'existe pas");
+    // Les traductions sont rangées par langue : la principale ne peut pas devenir la leur.
+    if (mainLang(await getSettings(store)) !== mainLang(next) && (await hasTranslations(store))) throw new HttpError(409, 'Supprimez les traductions avant de changer la langue principale du site');
     if (next.activeThemeId && !(await store.themes.findOne({ _id: next.activeThemeId }))) throw new HttpError(400, "Le thème choisi n'existe pas");
     await store.settings.replaceOne({ _id: 'site' }, next, { upsert: true });
     return next;
@@ -149,12 +168,13 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   app.get<{ Params: { id: string } }>('/api/forms/:id/submissions.csv', { config: { access: 'ecriture' } }, async (req, reply) => {
     const form = await store.forms.findOne({ _id: req.params.id });
     if (!form) throw notFound('Formulaire');
+    const t = createT(headerLang(req));
     const cell = (v: unknown) => {
-      let s = Array.isArray(v) ? v.join(', ') : v === true ? 'Oui' : v === false ? 'Non' : String(v ?? '');
+      let s = Array.isArray(v) ? v.join(', ') : v === true ? t('Oui') : v === false ? t('Non') : String(v ?? '');
       if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // empêche un tableur d'exécuter une formule
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const rows = [['Date', 'Page', ...form.fields.map((f) => f.label)].map(cell).join(';')];
+    const rows = [[t('Date'), t('Page'), ...form.fields.map((f) => f.label)].map(cell).join(';')];
     for await (const s of store.submissions.find({ formId: form._id }).sort({ createdAt: -1 })) rows.push([s.createdAt, s.page, ...form.fields.map((f) => s.values[f.name])].map(cell).join(';'));
     return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="reponses.csv"').send('\ufeff' + rows.join('\r\n'));
   });
@@ -170,6 +190,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     try {
       return await data.test(source);
     } catch (e) {
+      if (e instanceof HttpError) throw e;
       throw new HttpError(502, e instanceof Error ? e.message : 'Échec de la requête');
     }
   });
@@ -178,6 +199,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     try {
       return await data.apiFields(id);
     } catch (e) {
+      if (e instanceof HttpError) throw e;
       throw new HttpError(502, e instanceof Error ? e.message : 'Échec de la requête');
     }
   });

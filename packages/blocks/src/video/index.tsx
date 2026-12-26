@@ -1,3 +1,5 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { zHref, zImage } from '@ologic/shared';
 import { defineBlock } from '../types';
@@ -31,9 +33,10 @@ export const video = defineBlock({
     { key: 'poster', label: "Image d'aperçu", kind: 'image' },
   ],
   render: ({ props, ctx }) => {
+    const t = createT(ctx.lang);
     const source = parseVideo(props.url);
-    if (!source) return <Placeholder ctx={ctx}>{props.url ? 'Adresse de vidéo non reconnue' : "Indiquez l'adresse de la vidéo dans le panneau Contenu"}</Placeholder>;
-    const title = props.title || 'Vidéo';
+    if (!source) return <Placeholder ctx={ctx} text={props.url ? msg('Adresse de vidéo non reconnue') : msg("Indiquez l'adresse de la vidéo dans le panneau Contenu")} />;
+    const title = props.title || t('Vidéo');
     // Une vidéo verticale est limitée en largeur pour tenir à l'écran.
     const style = { aspectRatio: props.ratio, maxWidth: props.ratio === '9/16' ? 360 : undefined };
     return (
@@ -44,7 +47,7 @@ export const video = defineBlock({
           ) : (
             <a className="ol-video-play" href={source.page} data-embed={source.embed} data-title={title}>
               {props.poster && <img src={props.poster} alt="" loading="lazy" />}
-              <span className="ol-video-button">Lire<span className="ol-skip"> : {title} ({source.provider})</span></span>
+              <span className="ol-video-button">{t('Lire')}<span className="ol-skip">{t(' : {title} ({provider})', { title, provider: source.provider })}</span></span>
             </a>
           )}
         </div>

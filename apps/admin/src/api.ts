@@ -1,5 +1,7 @@
+import type { Lang } from '@ologic/shared';
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasRole, type PublicUser, type Role } from '@ologic/shared';
+import { lang, tr } from './i18n';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public details?: { version?: number; totp?: boolean }) {
@@ -11,15 +13,15 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   const isForm = body instanceof FormData;
   let res: Response;
   try {
-    res = await fetch(url, { method, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body), headers: body === undefined || isForm ? undefined : { 'content-type': 'application/json' } });
+    res = await fetch(url, { method, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body), headers: { 'accept-language': lang, ...(body === undefined || isForm ? {} : { 'content-type': 'application/json' }) } });
   } catch {
-    throw new ApiError(0, 'Le serveur ne répond pas. Vérifiez votre connexion.');
+    throw new ApiError(0, tr('Le serveur ne répond pas. Vérifiez votre connexion.'));
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string; details?: { version?: number; totp?: boolean } };
   if (!res.ok) {
     // Session expirée : l'écran de connexion prend le relais.
     if (res.status === 401 && !url.startsWith('/api/auth')) void queryClient.invalidateQueries({ queryKey: ['me'] });
-    throw new ApiError(res.status, data.error ?? `Erreur ${res.status}`, data.details);
+    throw new ApiError(res.status, data.error ?? tr('Erreur {status}', { status: res.status }), data.details);
   }
   return data as T;
 }
@@ -34,7 +36,7 @@ export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => n < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
 });
 
-export interface PageSummary { restricted: boolean; _id: string; kind: 'page' | 'header' | 'footer'; slug: string; title: string; published: boolean; pending: boolean; publishedAt: string | null; updatedAt: string; updatedBy: string }
+export interface PageSummary { lang?: Lang; translationOf?: string; restricted: boolean; _id: string; kind: 'page' | 'header' | 'footer'; slug: string; title: string; published: boolean; pending: boolean; publishedAt: string | null; updatedAt: string; updatedBy: string }
 
 /** Lecture d'une ressource; la clé de cache est l'adresse sans /api/. */
 export const useApi = <T>(path: string, enabled = true) => useQuery({ queryKey: path.split('/'), queryFn: () => api.get<T>(`/api/${path}`), enabled });

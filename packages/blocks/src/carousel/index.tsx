@@ -1,3 +1,5 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { zImageItem } from '../image';
@@ -34,8 +36,9 @@ export const carousel = defineBlock({
   ],
   bindsList: true,
   render: ({ props, ctx, rows }) => {
+    const t = createT(ctx.lang);
     const items = (rows ? rows.map((row) => ({ ...empty, ...row })) : props.images).filter((i) => i.src);
-    if (!items.length) return <Placeholder ctx={ctx}>Ajoutez des images dans le panneau Contenu</Placeholder>;
+    if (!items.length) return <Placeholder ctx={ctx} text={msg('Ajoutez des images dans le panneau Contenu')} />;
     const several = items.length > 1;
     const style = { aspectRatio: props.ratio, objectFit: props.fit };
     return (
@@ -43,7 +46,7 @@ export const carousel = defineBlock({
         className={`ol-carousel${ctx.mode === 'edit' ? ' ol-carousel-preview' : ''}`}
         role="group"
         aria-roledescription="carrousel"
-        aria-label="Carrousel d'images"
+        aria-label={t("Carrousel d'images")}
         data-autoplay={several && props.mode === 'auto' ? props.delay : undefined}
       >
         <div className="ol-carousel-track" tabIndex={several ? 0 : undefined}>
@@ -59,12 +62,12 @@ export const carousel = defineBlock({
         </div>
         {several && (
           <div className="ol-carousel-controls">
-            <button type="button" data-step="-1" aria-label="Image précédente">‹</button>
+            <button type="button" data-step="-1" aria-label={t('Image précédente')}>‹</button>
             <div className="ol-carousel-dots">
-              {items.map((_, n) => <button key={n} type="button" data-slide={n} aria-label={`Image ${n + 1}`} aria-current={n ? undefined : 'true'} />)}
+              {items.map((_, n) => <button key={n} type="button" data-slide={n} aria-label={t('Image {n}', { n: n + 1 })} aria-current={n ? undefined : 'true'} />)}
             </div>
-            <button type="button" data-step="1" aria-label="Image suivante">›</button>
-            {props.mode === 'auto' && <button type="button" className="ol-carousel-play">Pause</button>}
+            <button type="button" data-step="1" aria-label={t('Image suivante')}>›</button>
+            {props.mode === 'auto' && <button type="button" className="ol-carousel-play">{t('Pause')}</button>}
           </div>
         )}
       </div>

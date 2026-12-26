@@ -1,12 +1,13 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { newId, zEmail, zPassword, zRole } from '@ologic/shared';
+import { createT, LANGS, newId, zEmail, zPassword, zRole } from '@ologic/shared';
 import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
 import { memberMail, type Mailer } from '../mail';
 import { seedSite } from '../seed';
 import { getSettings } from '../render/context';
+import { siteLang } from '../i18n';
 import { closeSession, openSession, publicUser } from './plugin';
 import { hashPassword, verifyPassword } from './passwords';
 import { currentStep, hashRecovery, newRecoveryCodes, newSecret, otpauthUri, verifyTotp } from './totp';
@@ -92,6 +93,12 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
 
   app.get('/api/auth/me', { config: { access: 'public' } }, async (req) => ({ user: req.user && publicUser(req.user) }));
 
+  app.put('/api/auth/language', { config: { access: 'lecture' } }, async (req) => {
+    const { language } = z.object({ language: z.enum(LANGS) }).parse(req.body);
+    await store.users.updateOne({ _id: req.user!._id }, { $set: { language } });
+    return { ok: true };
+  });
+
   app.post('/api/auth/password', { config: { access: 'lecture', ...limit } }, async (req) => {
     const { current, password } = z.object({ current: z.string().max(200), password: zPassword }).parse(req.body);
     const user = req.user!;
@@ -173,8 +180,9 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
     const { send } = mailer;
     if (send) {
       const { siteName } = await getSettings(store);
-      const link = publicUrl ? `\nConnexion : ${publicUrl}/espace-membre/connexion\n` : '';
-      void send(memberMail(siteName, user.email, 'Compte approuvé', `Votre compte est approuvé : vous pouvez vous connecter.\n${link}`)).catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
+      const t = createT(user.language ?? (await siteLang(store)));
+      const link = publicUrl ? `\n${t('Connexion : {url}', { url: `${publicUrl}/espace-membre/connexion` })}\n` : '';
+      void send(memberMail(siteName, user.email, t('Compte approuvé'), `${t('Votre compte est approuvé : vous pouvez vous connecter.')}\n${link}`)).catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
     }
     return publicUser(user);
   });

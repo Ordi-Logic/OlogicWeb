@@ -1,3 +1,5 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { Placeholder } from '../util';
@@ -51,8 +53,9 @@ export const share = defineBlock({
     { key: 'align', label: 'Alignement', kind: 'select', options: [{ value: 'left', label: 'À gauche' }, { value: 'center', label: 'Centré' }, { value: 'right', label: 'À droite' }] },
   ],
   render: ({ props, ctx }) => {
+    const t = createT(ctx.lang);
     const networks = NETWORKS.filter((n) => props[n.key]);
-    if (!networks.length && !props.copy) return <Placeholder ctx={ctx}>Activez au moins un lien de partage dans le panneau Contenu</Placeholder>;
+    if (!networks.length && !props.copy) return <Placeholder ctx={ctx} text={msg('Activez au moins un lien de partage dans le panneau Contenu')} />;
     return (
       <div className={`ol-share ol-share-${props.align}`}>
         {props.heading && <span className="ol-share-heading">{props.heading}</span>}
@@ -68,7 +71,7 @@ export const share = defineBlock({
           })}
           {props.copy && (
             <li className={`ol-share-copy${ctx.mode === 'edit' ? ' ol-share-preview' : ''}`}>
-              <button type="button" data-copy={ctx.url} aria-label="Copier le lien" title="Copier le lien"><Icon name="copy" /></button>
+              <button type="button" data-copy={ctx.url} aria-label={t('Copier le lien')} title={t('Copier le lien')}><Icon name="copy" /></button>
               <span role="status" />
             </li>
           )}

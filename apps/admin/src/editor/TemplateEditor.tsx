@@ -11,6 +11,8 @@ import { Palette } from './Palette';
 import { Resizer, usePanelWidth } from './Resizer';
 import { DeviceSwitch, useRenderContext, type EditorContext } from './shared';
 import { isDirty, loadTemplate, redo, undo, useEditor } from './store';
+import { DocLang, OtherVersion } from '../components/Translations';
+import { tr } from '../i18n';
 
 const NO_ERRORS = {};
 
@@ -20,8 +22,10 @@ export default function TemplateEditor() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const canEdit = useCan('ecriture');
-  const base = useApi<EditorContext>('editor/context');
   const { content, template, past, future } = useEditor();
+  const [link, setLink] = useState<Pick<BlockTemplate, 'lang' | 'translationOf'>>({});
+  const docLang = link.lang;
+  const base = useApi<EditorContext>(docLang ? `editor/context?lang=${docLang}` : 'editor/context');
   const dirty = useEditor((s) => isDirty(s));
   const [loaded, setLoaded] = useState('');
   const [error, setError] = useState<Error | null>(null);
@@ -39,7 +43,7 @@ export default function TemplateEditor() {
   const { ctx, errors } = useRenderContext(plain, content);
 
   useEffect(() => {
-    api.get<BlockTemplate>(`/api/blockTemplates/${id}`).then((t) => { loadTemplate(t); setLoaded(id); }).catch(setError);
+    api.get<BlockTemplate>(`/api/blockTemplates/${id}`).then((t) => { loadTemplate(t); setLink(t); setLoaded(id); }).catch(setError);
     return () => useEditor.setState({ template: null, savedTemplate: null });
   }, [id]);
   useEffect(() => {
@@ -56,7 +60,7 @@ export default function TemplateEditor() {
   const blocker = useBlocker(useCallback(({ nextLocation, currentLocation }: { nextLocation: { pathname: string }; currentLocation: { pathname: string } }) => canEdit && isDirty() && nextLocation.pathname !== currentLocation.pathname, [canEdit]));
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    void confirmAction({ title: 'Quitter sans enregistrer?', text: 'Les modifications de ce bloc modèle seront perdues.', action: 'Quitter', danger: true }).then((ok) => (ok ? blocker.proceed() : blocker.reset()));
+    void confirmAction({ title: tr('Quitter sans enregistrer?'), text: tr('Les modifications de ce bloc modèle seront perdues.'), action: tr('Quitter'), danger: true }).then((ok) => (ok ? blocker.proceed() : blocker.reset()));
   }, [blocker]);
 
   const save = async () => {
@@ -67,7 +71,7 @@ export default function TemplateEditor() {
       await api.put(`/api/blockTemplates/${id}`, { ...meta, fields: meta.fields.map((f) => ({ ...f, options: f.options.map((o) => o.trim()).filter(Boolean) })), layout: s.content.layout, css: s.content.css });
       // Ce qui a été modifié pendant l'envoi reste à enregistrer.
       useEditor.setState({ saved: { content: s.content, slug: s.slug }, savedTemplate: meta });
-      toast('Bloc modèle enregistré');
+      toast(tr('Bloc modèle enregistré'));
       await Promise.all(['blockTemplates', 'editor'].map((k) => client.invalidateQueries({ queryKey: [k] })));
     } catch (e) {
       showError(e);
@@ -77,21 +81,23 @@ export default function TemplateEditor() {
   };
 
   if (error) return <Empty>{error.message}</Empty>;
-  if (loaded !== id || !template || !ctx || !base.data) return <p className="loading">Chargement de l'éditeur…</p>;
+  if (loaded !== id || !template || !ctx || !base.data) return <p className="loading">{tr('Chargement de l\'éditeur…')}</p>;
 
   return (
+    <DocLang value={docLang}>
     <div className="editor">
       <header className="editor-bar">
-        <Button variant="ghost" icon={<ArrowLeft size={18} />} aria-label="Retour aux blocs modèles" title="Retour aux blocs modèles" onClick={() => navigate('/blocs-modeles')} />
+        <Button variant="ghost" icon={<ArrowLeft size={18} />} aria-label={tr('Retour aux blocs modèles')} title={tr('Retour aux blocs modèles')} onClick={() => navigate('/blocs-modeles')} />
         <strong className="editor-title">{template.name}</strong>
-        <span className={`save save-${dirty ? 'dirty' : 'saved'}`} role="status">{!canEdit ? 'Lecture seule' : dirty ? 'Non enregistré' : 'Enregistré'}</span>
+        <span className={`save save-${dirty ? 'dirty' : 'saved'}`} role="status">{!canEdit ? tr('Lecture seule') : dirty ? tr('Non enregistré') : tr('Enregistré')}</span>
         <DeviceSwitch />
         <div className="editor-actions">
+          <OtherVersion collection="blockTemplates" doc={{ _id: id, translationOf: link.translationOf }} />
           {canEdit && (
             <>
-              <Button variant="ghost" icon={<Undo2 size={17} />} aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled={!past.length} onClick={undo} />
-              <Button variant="ghost" icon={<Redo2 size={17} />} aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)" disabled={!future.length} onClick={redo} />
-              <Button variant="primary" busy={saving} disabled={!dirty || !template.name.trim()} onClick={save}>Enregistrer</Button>
+              <Button variant="ghost" icon={<Undo2 size={17} />} aria-label={tr('Annuler')} title={tr('Annuler (Ctrl+Z)')} disabled={!past.length} onClick={undo} />
+              <Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} />
+              <Button variant="primary" busy={saving} disabled={!dirty || !template.name.trim()} onClick={save}>{tr('Enregistrer')}</Button>
             </>
           )}
         </div>
@@ -103,5 +109,6 @@ export default function TemplateEditor() {
         <Inspector errors={errors ?? NO_ERRORS} />
       </div>
     </div>
+    </DocLang>
   );
 }

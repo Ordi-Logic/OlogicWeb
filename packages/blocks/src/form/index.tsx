@@ -1,9 +1,11 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
-import type { FormField } from '@ologic/shared';
+import type { FormField, T } from '@ologic/shared';
 import { defineBlock } from '../types';
-import { Placeholder } from '../util';
+import { localHref, Placeholder } from '../util';
 
-function Field({ f, id }: { f: FormField; id: string }) {
+function Field({ f, id, t }: { f: FormField; id: string; t: T }) {
   const common = { id, name: f.name, required: f.required, 'aria-describedby': f.help ? `${id}-aide` : undefined };
   const label = <>{f.label}{f.required && <span className="ol-required" aria-hidden="true"> *</span>}</>;
   const help = f.help && <small id={`${id}-aide`}>{f.help}</small>;
@@ -13,8 +15,8 @@ function Field({ f, id }: { f: FormField; id: string }) {
     return (
       <fieldset className={cls}>
         <legend>{label}</legend>
-        {f.options.map((o) => (
-          <label key={o} className="ol-check"><input type={f.type === 'radio' ? 'radio' : 'checkbox'} name={f.name} value={o} required={f.type === 'radio' && f.required} /> {o}</label>
+        {f.options.map((o, i) => (
+          <label key={o} className="ol-check"><input type={f.type === 'radio' ? 'radio' : 'checkbox'} name={f.name} value={o} required={f.type === 'radio' && f.required} /> {f.optionLabels?.[i] ?? o}</label>
         ))}
         {help}
       </fieldset>
@@ -25,7 +27,7 @@ function Field({ f, id }: { f: FormField; id: string }) {
       {f.type === 'textarea' ? (
         <textarea {...common} rows={5} placeholder={f.placeholder} />
       ) : f.type === 'select' ? (
-        <select {...common} defaultValue=""><option value="">{f.placeholder || 'Choisir…'}</option>{f.options.map((o) => <option key={o}>{o}</option>)}</select>
+        <select {...common} defaultValue=""><option value="">{f.placeholder || t('Choisir…')}</option>{f.options.map((o, i) => <option key={o} value={o}>{f.optionLabels?.[i] ?? o}</option>)}</select>
       ) : (
         <input {...common} type={f.type} step={f.type === 'number' ? 'any' : undefined} placeholder={f.placeholder} />
       )}
@@ -56,16 +58,17 @@ export const form = defineBlock({
     { key: 'modalTitle', label: 'Titre de la fenêtre', kind: 'text', help: 'Pour l’affichage en bouton ou en lien. Vide : le texte du bouton.' },
   ],
   render: ({ props, ctx, blockId }) => {
+    const t = createT(ctx.lang);
     const def = ctx.forms.find((f) => f._id === props.formId);
-    if (!def) return <Placeholder ctx={ctx}>Choisissez un formulaire dans le panneau Contenu</Placeholder>;
+    if (!def) return <Placeholder ctx={ctx} text={msg('Choisissez un formulaire dans le panneau Contenu')} />;
     const sent = ctx.formSent === def._id;
     const content = (
-      <form className="ol-form" id={`form-${def._id}`} method="post" action={`/forms/${def._id}`}>
+      <form className="ol-form" id={`form-${def._id}`} method="post" action={localHref(ctx, `/forms/${def._id}`)}>
         <input type="hidden" name="_page" value={ctx.path} />
-        <div className="ol-hp" aria-hidden="true"><label>Ne pas remplir <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
-        {def.fields.map((f) => <Field key={f.id} f={f} id={`${blockId}-${f.name}`} />)}
+        <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
+        {def.fields.map((f) => <Field t={t} key={f.id} f={f} id={`${blockId}-${f.name}`} />)}
         <p className="ol-form-status" role="status" data-state={sent ? 'ok' : ctx.formError === def._id ? 'error' : undefined}>
-          {sent ? def.successMessage : ctx.formError === def._id ? "Le formulaire n'a pas été envoyé. Vérifiez les champs et réessayez." : ''}
+          {sent ? def.successMessage : ctx.formError === def._id ? t("Le formulaire n'a pas été envoyé. Vérifiez les champs et réessayez.") : ''}
         </p>
         <button type="submit" className="ol-button ol-button-solid">{def.submitLabel}</button>
       </form>
@@ -78,7 +81,7 @@ export const form = defineBlock({
         <button type="button" data-modal="" aria-haspopup="dialog" className={props.display === 'link' ? 'ol-modal-link' : `ol-button ol-button-${props.buttonStyle}`}>{label}</button>
         {ctx.mode === 'public' && (
           <dialog className="ol-modal" aria-label={title}>
-            <button type="button" data-modal-close="" className="ol-modal-close" aria-label="Fermer">×</button>
+            <button type="button" data-modal-close="" className="ol-modal-close" aria-label={t('Fermer')}>×</button>
             <h2>{title}</h2>
             {content}
           </dialog>

@@ -1,5 +1,7 @@
+import { createT } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
+import { localHref } from '../util';
 
 export const search = defineBlock({
   type: 'search',
@@ -18,11 +20,14 @@ export const search = defineBlock({
     { key: 'button', label: 'Texte du bouton', kind: 'text' },
     { key: 'align', label: 'Alignement', kind: 'select', options: [{ value: 'left', label: 'Gauche' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Droite' }] },
   ],
-  render: ({ props, blockId }) => (
-    <form className={`ol-search ol-search-${props.align}`} method="get" action="/recherche" role="search">
-      <label className="ol-hp" htmlFor={`${blockId}-q`}>Rechercher sur le site</label>
-      <input id={`${blockId}-q`} type="search" name="q" placeholder={props.placeholder} maxLength={200} required />
-      <button type="submit" className="ol-button ol-button-solid">{props.button || 'Rechercher'}</button>
-    </form>
-  ),
+  render: ({ props, ctx, blockId }) => {
+    const t = createT(ctx.lang);
+    return (
+      <form className={`ol-search ol-search-${props.align}`} method="get" action={localHref(ctx, '/recherche')} role="search">
+        <label className="ol-hp" htmlFor={`${blockId}-q`}>{t('Rechercher sur le site')}</label>
+        <input id={`${blockId}-q`} type="search" name="q" placeholder={props.placeholder} maxLength={200} required />
+        <button type="submit" className="ol-button ol-button-solid">{props.button || t('Rechercher')}</button>
+      </form>
+    );
+  },
 });

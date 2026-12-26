@@ -16,7 +16,7 @@ async function dragTo(page: Page, from: { x: number; y: number }, to: { x: numbe
   await page.mouse.move(to.x + 1, to.y + 1);
   await page.mouse.up();
 }
-const center = async (l: ReturnType<Page['locator']>) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+const center = async (l: ReturnType<Page['locator']>) => { await l.scrollIntoViewIfNeeded(); const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 
 test('de l’installation à la page publiée', async ({ page, site, problems, browser }) => {
   await page.goto(`${site.url}/`);

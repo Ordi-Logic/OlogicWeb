@@ -1,3 +1,4 @@
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { zHref } from '@ologic/shared';
 import { defineBlock } from '../types';
@@ -33,7 +34,7 @@ export const paragraph = defineBlock({
       {props.html.replace(/<[^>]*>/g, '').trim() ? (
         <div className="ol-text" dangerouslySetInnerHTML={{ __html: props.html }} />
       ) : (
-        !props.buttonLabel && <Placeholder ctx={ctx}>Paragraphe vide</Placeholder>
+        !props.buttonLabel && <Placeholder ctx={ctx} text={msg('Paragraphe vide')} />
       )}
       {props.buttonLabel && <a className={`ol-button ol-button-${props.buttonStyle}`} href={props.buttonHref || '#'}>{props.buttonLabel}</a>}
     </>

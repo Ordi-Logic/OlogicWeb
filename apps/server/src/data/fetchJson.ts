@@ -3,6 +3,7 @@ import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
 import { Agent, request } from 'undici';
 import type { DataSource } from '@ologic/shared';
+import { HttpError } from '../errors';
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const TIMEOUT = 5000;
@@ -35,7 +36,7 @@ export async function fetchJson(source: Pick<DataSource, 'url' | 'headers'>, all
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   const allowed = allowedPrivateHosts.includes(host);
   // Une adresse IP littérale ne passe pas par la résolution DNS : on la vérifie ici.
-  if (!allowed && isIP(host) && !isPublicAddress(host)) throw new Error(`Adresse privée refusée : ${host}`);
+  if (!allowed && isIP(host) && !isPublicAddress(host)) throw new HttpError(502, 'Adresse privée refusée : {host}', undefined, { host });
   const res = await request(url, {
     dispatcher: allowed ? direct : guarded,
     headers: { accept: 'application/json', 'user-agent': 'OlogicWeb', ...Object.fromEntries(source.headers.map((h) => [h.name, h.value])) },
@@ -43,18 +44,18 @@ export async function fetchJson(source: Pick<DataSource, 'url' | 'headers'>, all
   });
   if (res.statusCode !== 200) {
     res.body.destroy();
-    throw new Error(res.statusCode >= 300 && res.statusCode < 400 ? `L'API redirige vers une autre adresse (${res.statusCode}); indiquez l'adresse finale` : `L'API a répondu ${res.statusCode}`);
+    throw new HttpError(502, res.statusCode >= 300 && res.statusCode < 400 ? "L'API redirige vers une autre adresse ({status}); indiquez l'adresse finale" : "L'API a répondu {status}", undefined, { status: res.statusCode });
   }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of res.body) {
     size += chunk.length;
-    if (size > MAX_BYTES) throw new Error('Réponse trop volumineuse (maximum 3 Mo)');
+    if (size > MAX_BYTES) throw new HttpError(502, 'Réponse trop volumineuse (maximum 3 Mo)');
     chunks.push(chunk);
   }
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
-    throw new Error("La réponse de l'API n'est pas du JSON valide");
+    throw new HttpError(502, "La réponse de l'API n'est pas du JSON valide");
   }
 }

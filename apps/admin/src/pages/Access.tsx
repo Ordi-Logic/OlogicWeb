@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { LangSelect } from '../components/LangSelect';
 import { api, ApiError, useApi } from '../api';
 import { Button, TextField } from '../ui';
+import { tr } from '../i18n';
 
 /** Pistes de circuit qui entrent par un côté de l'écran; le côté droit est le miroir du gauche. */
 function Traces({ side }: { side: 'left' | 'right' }) {
@@ -28,6 +30,7 @@ function Gate({ title, intro, children, onSubmit, error, busy, action }: { title
         {children}
         {error && <p className="error" role="alert">{error.message}</p>}
         <Button type="submit" variant="primary" busy={busy}>{action}</Button>
+        <LangSelect />
       </form>
       <Traces side="left" />
       <Traces side="right" />
@@ -49,10 +52,10 @@ export function Login() {
   });
   if (setup.data?.needed) return <Navigate to="/setup" replace />;
   return (
-    <Gate title="Connexion" onSubmit={() => login.mutate()} error={login.error} busy={login.isPending} action="Se connecter">
-      <TextField label="Courriel" type="email" autoComplete="username" required value={email} onChange={setEmail} />
-      <TextField label="Mot de passe" type="password" autoComplete="current-password" required value={password} onChange={setPassword} />
-      {needsCode && <TextField label="Code de vérification" help="Les 6 chiffres de votre application, ou un code de secours." autoComplete="one-time-code" required value={code} onChange={setCode} />}
+    <Gate title={tr('Connexion')} onSubmit={() => login.mutate()} error={login.error} busy={login.isPending} action={tr('Se connecter')}>
+      <TextField label={tr('Courriel')} type="email" autoComplete="username" required value={email} onChange={setEmail} />
+      <TextField label={tr('Mot de passe')} type="password" autoComplete="current-password" required value={password} onChange={setPassword} />
+      {needsCode && <TextField label={tr('Code de vérification')} help={tr('Les 6 chiffres de votre application, ou un code de secours.')} autoComplete="one-time-code" required value={code} onChange={setCode} />}
     </Gate>
   );
 }
@@ -65,12 +68,12 @@ export function Setup() {
   const run = useMutation({ mutationFn: () => api.post('/api/setup', f), onSuccess: () => client.resetQueries() });
   if (setup.data && !setup.data.needed) return <Navigate to="/" replace />;
   return (
-    <Gate title="Installer le site" intro="Le jeton d'installation est affiché dans la console du serveur au démarrage." onSubmit={() => run.mutate()} error={run.error} busy={run.isPending} action="Créer le site">
-      <TextField label="Jeton d'installation" required autoComplete="off" value={f.token} onChange={set('token')} />
-      <TextField label="Nom du site" required value={f.siteName} onChange={set('siteName')} />
-      <TextField label="Votre nom" required autoComplete="name" value={f.name} onChange={set('name')} />
-      <TextField label="Courriel" type="email" required autoComplete="username" value={f.email} onChange={set('email')} />
-      <TextField label="Mot de passe" help="Au moins 10 caractères." type="password" minLength={10} required autoComplete="new-password" value={f.password} onChange={set('password')} />
+    <Gate title={tr('Installer le site')} intro={tr('Le jeton d\'installation est affiché dans la console du serveur au démarrage.')} onSubmit={() => run.mutate()} error={run.error} busy={run.isPending} action={tr('Créer le site')}>
+      <TextField label={tr('Jeton d\'installation')} required autoComplete="off" value={f.token} onChange={set('token')} />
+      <TextField label={tr('Nom du site')} required value={f.siteName} onChange={set('siteName')} />
+      <TextField label={tr('Votre nom')} required autoComplete="name" value={f.name} onChange={set('name')} />
+      <TextField label={tr('Courriel')} type="email" required autoComplete="username" value={f.email} onChange={set('email')} />
+      <TextField label={tr('Mot de passe')} help={tr('Au moins 10 caractères.')} type="password" minLength={10} required autoComplete="new-password" value={f.password} onChange={set('password')} />
     </Gate>
   );
 }

@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { categoryHref, formatDate, getBlock, imageProps, LayoutView, pageCss, type CategoryRef, type RenderContext } from '@ologic/blocks';
-import type { Content, Post, Settings, Theme } from '@ologic/shared';
+import { categoryHref, formatDate, getBlock, imageProps, LayoutView, localHref, pageCss, type CategoryRef, type RenderContext } from '@ologic/blocks';
+import { createT, prefixed, type Content, type Lang, type Post, type Settings, type Theme } from '@ologic/shared';
 import { MAX_QUERY, type SearchResults } from '../search';
 
 interface DocumentArgs {
@@ -22,6 +22,7 @@ export function renderDocument({ settings, theme, ctx, header, footer, content, 
   const css = pageCss(theme, [header, footer, content, ...extra].filter((c) => c !== null));
   const title = head.title === settings.siteName ? head.title : `${head.title} · ${settings.siteName}`;
   const absolute = (u: string) => (u.startsWith('/') && head.canonical ? new URL(u, head.canonical).href : u);
+  const alternates = (ctx.alternates ?? []).filter((a) => a.exact);
   return (
     '<!doctype html>' +
     renderToStaticMarkup(
@@ -33,6 +34,7 @@ export function renderDocument({ settings, theme, ctx, header, footer, content, 
           {head.description && <meta name="description" content={head.description} />}
           {head.noindex && <meta name="robots" content="noindex" />}
           {head.canonical && <link rel="canonical" href={head.canonical} />}
+          {head.canonical && alternates.length > 1 && alternates.map((a) => <link key={a.lang} rel="alternate" hrefLang={a.lang} href={absolute(a.href)} />)}
           <meta property="og:title" content={head.title} />
           <meta property="og:type" content={head.type ?? 'website'} />
           {head.description && <meta property="og:description" content={head.description} />}
@@ -42,7 +44,7 @@ export function renderDocument({ settings, theme, ctx, header, footer, content, 
           <script src="/assets/site.js" />
         </head>
         <body>
-          <a className="ol-skip" href="#contenu">Aller au contenu</a>
+          <a className="ol-skip" href="#contenu">{createT(ctx.lang)('Aller au contenu')}</a>
           {notice && <p style={{ margin: 0, padding: '.5rem 1rem', background: '#ffe08a', color: '#222', textAlign: 'center' }}>{notice}</p>}
           {header && <header className="ol-site-header"><LayoutView layout={header.layout} ctx={ctx} /></header>}
           <main id="contenu">{content && <LayoutView layout={content.layout} ctx={ctx} />}{children}</main>
@@ -61,7 +63,7 @@ export function PostView({ post, ctx }: { post: Post; ctx: RenderContext }) {
         <h1>{post.title}</h1>
         <p>
           {[formatDate(post.publishedAt, ctx.language), post.author].filter(Boolean).join(' · ')}
-          {categories.map((c, i) => <Fragment key={c._id}>{i ? ', ' : ' · '}<a href={categoryHref(c)}>{c.name}</a></Fragment>)}
+          {categories.map((c, i) => <Fragment key={c._id}>{i ? ', ' : ' · '}<a href={localHref(ctx, categoryHref(c))}>{c.name}</a></Fragment>)}
         </p>
       </header>
       {post.cover && <img className="ol-cover" {...imageProps(ctx, post.cover, '(max-width: 46rem) 100vw, 46rem')} alt="" />}
@@ -78,43 +80,44 @@ export function CategoryView({ category, ctx }: { category: CategoryRef; ctx: Re
   return (
     <div className="ol-category">
       <header>
-        {parent && <p><a href={categoryHref(parent)}>{parent.name}</a></p>}
+        {parent && <p><a href={localHref(ctx, categoryHref(parent))}>{parent.name}</a></p>}
         <h1>{category.name}</h1>
         {category.description && <p>{category.description}</p>}
-        {subs.length > 0 && <ul className="ol-category-subs">{subs.map((c) => <li key={c._id}><a href={categoryHref(c)}>{c.name}</a></li>)}</ul>}
+        {subs.length > 0 && <ul className="ol-category-subs">{subs.map((c) => <li key={c._id}><a href={localHref(ctx, categoryHref(c))}>{c.name}</a></li>)}</ul>}
       </header>
       {list.render({ props: { ...(list.defaults as object), category: category._id, limit: 12, paginate: true }, ctx, blockId: 'categorie', rows: undefined })}
     </div>
   );
 }
 
-export function SearchView({ query, found: { results, total, page, pages } }: { query: string; found: SearchResults }) {
+export function SearchView({ query, lang, base, found: { results, total, page, pages } }: { query: string; lang: Lang; base: string; found: SearchResults }) {
+  const t = createT(lang);
   const link = (n: number) => `?${new URLSearchParams({ q: query, page: String(n) })}`;
   return (
     <article className="ol-post">
-      <header><h1>Recherche</h1></header>
-      <form className="ol-search" method="get" action="/recherche" role="search">
-        <label className="ol-hp" htmlFor="q">Rechercher sur le site</label>
+      <header><h1>{t('Recherche')}</h1></header>
+      <form className="ol-search" method="get" action={prefixed(base, '/recherche')} role="search">
+        <label className="ol-hp" htmlFor="q">{t('Rechercher sur le site')}</label>
         <input id="q" type="search" name="q" defaultValue={query} maxLength={MAX_QUERY} required />
-        <button type="submit" className="ol-button ol-button-solid">Rechercher</button>
+        <button type="submit" className="ol-button ol-button-solid">{t('Rechercher')}</button>
       </form>
-      {query && <p role="status">{total === 0 ? `Aucun résultat pour « ${query} ».` : `${total} résultat${total > 1 ? 's' : ''} pour « ${query} »`}</p>}
+      {query && <p role="status">{total === 0 ? t('Aucun résultat pour « {query} ».', { query }) : total === 1 ? t('1 résultat pour « {query} »', { query }) : t('{total} résultats pour « {query} »', { total, query })}</p>}
       {results.length > 0 && (
         <ul className="ol-results">
           {results.map((r) => <li key={r.href}><h2><a href={r.href}>{r.title}</a></h2>{r.excerpt && <p>{r.excerpt}</p>}</li>)}
         </ul>
       )}
       {pages > 1 && (
-        <nav className="ol-pagination" aria-label="Pages de résultats">
-          {page > 1 && <a href={link(page - 1)} rel="prev">Précédents</a>}
+        <nav className="ol-pagination" aria-label={t('Pages de résultats')}>
+          {page > 1 && <a href={link(page - 1)} rel="prev">{t('Précédents')}</a>}
           <span>{page} / {pages}</span>
-          {page < pages && <a href={link(page + 1)} rel="next">Suivants</a>}
+          {page < pages && <a href={link(page + 1)} rel="next">{t('Suivants')}</a>}
         </nav>
       )}
     </article>
   );
 }
 
-export const Message = ({ title, text }: { title: string; text: string }) => (
-  <article className="ol-post"><h1>{title}</h1><p>{text}</p><p><a href="/">Retour à l'accueil</a></p></article>
+export const Message = ({ title, text, lang, base }: { title: string; text: string; lang: Lang; base: string }) => (
+  <article className="ol-post"><h1>{title}</h1><p>{text}</p><p><a href={prefixed(base, '/')}>{createT(lang)('Retour à l\'accueil')}</a></p></article>
 );

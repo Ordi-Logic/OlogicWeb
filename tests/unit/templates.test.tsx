@@ -20,7 +20,7 @@ const template = zBlockTemplate.parse({
   },
   css: 'h2{color:blue}',
 });
-const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, headings: [], vars: { site: 'Mon site', date: 'aujourd’hui' }, data: {}, path: '/', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
+const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', lang: 'fr', base: '', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, headings: [], vars: { site: 'Mon site', date: 'aujourd’hui' }, data: {}, path: '/', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
 const page = (...ids: { id: string; props: Record<string, unknown> }[]) => zLayout.parse({ sections: [{ id: 'page', blocks: ids.map((b, i) => ({ ...b, type: 'modele', layout: at(i + 1) })) }] });
 const expand = (props: Record<string, unknown>, templates: BlockTemplate[] = [template]) => expandLayout(page({ id: 'x', props }), templates, 'fr');
 const html = (props: Record<string, unknown>, templates?: BlockTemplate[]) => renderToStaticMarkup(<LayoutView layout={expand(props, templates)} ctx={ctx} />);

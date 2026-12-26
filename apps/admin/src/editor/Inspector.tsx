@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
-import { getBlock } from '@ologic/blocks';
+import { getBlock } from '../catalog';
 import { effectivePlacements, slugify, zSlug, type Block, type Section, type Style } from '@ologic/shared';
 import { useCan } from '../api';
 import { CodeEditor } from '../components/CodeEditor';
@@ -13,11 +13,12 @@ import { PropFields } from './PropFields';
 import { edit, select, useEditor } from './store';
 import { StylePanel } from './StylePanel';
 import { TemplateInspector } from './TemplateInspector';
+import { tr } from '../i18n';
 
 const DEVICE_LABEL = { desktop: 'ordinateur', tablet: 'tablette', mobile: 'mobile' };
 /** « Tout le monde » n'enregistre rien : c'est la valeur par défaut. */
 function VisibilityField({ value, onChange, help }: { value?: 'public' | 'members'; onChange: (v: 'members' | undefined) => void; help?: string }) {
-  return <SelectField label="Visible par" help={help} value={value === 'members' ? 'members' : ''} options={[{ value: '', label: 'Tout le monde' }, { value: 'members', label: 'Les personnes connectées' }]} onChange={(v) => onChange(v ? 'members' : undefined)} />;
+  return <SelectField label={tr('Visible par')} help={help} value={value === 'members' ? 'members' : ''} options={[{ value: '', label: tr('Tout le monde') }, { value: 'members', label: tr('Les personnes connectées') }]} onChange={(v) => onChange(v ? 'members' : undefined)} />;
 }
 
 type Tab = 'contenu' | 'disposition' | 'style' | 'donnees' | 'css';
@@ -37,31 +38,31 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
   return (
     <>
       <h2 className="panel-title">{def?.label ?? block.type}</h2>
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[['contenu', 'Contenu'], ['disposition', 'Disposition'], ['style', 'Style'], ...(def?.bindable ? [['donnees', 'Données'] as [Tab, string]] : []), ['css', 'CSS']]} />
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[['contenu', tr('Contenu')], ['disposition', tr('Disposition')], ['style', tr('Style')], ...(def?.bindable ? [['donnees', tr('Données')] as [Tab, string]] : []), ['css', 'CSS']]} />
       <div className="panel-body" key={block.id}>
         {tab === 'contenu' && block.type === 'modele' && <TemplateBlockFields props={block.props} onChange={(props, key) => update((b) => void (b.props = props), key)} />}
-        {tab === 'contenu' && block.type !== 'modele' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>Bloc inconnu</Empty>)}
+        {tab === 'contenu' && block.type !== 'modele' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>{tr('Bloc inconnu')}</Empty>)}
         {tab === 'disposition' && (
           <>
             <VisibilityField value={block.visibility} onChange={(v) => update((b) => void (b.visibility = v), 'visibility')} />
-            <p className="hint">Position pour l'écran : <strong>{DEVICE_LABEL[device]}</strong></p>
+            <p className="hint">{tr('Position pour l\'écran :')} <strong>{DEVICE_LABEL[device]}</strong></p>
             <div className="two">
-              <NumberField label="Colonne" min={1} max={12} value={p.col} onChange={(col) => place({ col, span: Math.min(p.span, 13 - col) })} />
-              <NumberField label="Largeur (colonnes)" min={1} max={13 - p.col} value={p.span} onChange={(span) => place({ span })} />
-              <NumberField label="Rangée" min={1} max={200} value={p.row} onChange={(row) => place({ row })} />
-              <NumberField label="Hauteur (rangées)" min={1} max={50} value={p.rowSpan} onChange={(rowSpan) => place({ rowSpan })} />
+              <NumberField label={tr('Colonne')} min={1} max={12} value={p.col} onChange={(col) => place({ col, span: Math.min(p.span, 13 - col) })} />
+              <NumberField label={tr('Largeur (colonnes)')} min={1} max={13 - p.col} value={p.span} onChange={(span) => place({ span })} />
+              <NumberField label={tr('Rangée')} min={1} max={200} value={p.row} onChange={(row) => place({ row })} />
+              <NumberField label={tr('Hauteur (rangées)')} min={1} max={50} value={p.rowSpan} onChange={(rowSpan) => place({ rowSpan })} />
             </div>
             {custom ? (
-              <Button onClick={() => edit((c) => findBlock(c, block.id)!.section.blocks.forEach((b) => delete b.layout[device as 'tablet']))}>Rétablir la disposition automatique</Button>
-            ) : device !== 'desktop' && <p className="hint">{device === 'mobile' ? 'Disposition automatique : les blocs s’empilent en pleine largeur.' : 'Disposition automatique : identique à l’ordinateur.'} Déplacez un bloc pour la personnaliser.</p>}
+              <Button onClick={() => edit((c) => findBlock(c, block.id)!.section.blocks.forEach((b) => delete b.layout[device as 'tablet']))}>{tr('Rétablir la disposition automatique')}</Button>
+            ) : device !== 'desktop' && <p className="hint">{device === 'mobile' ? tr('Disposition automatique : les blocs s’empilent en pleine largeur.') : tr('Disposition automatique : identique à l’ordinateur.')} {tr('Déplacez un bloc pour la personnaliser.')}</p>}
           </>
         )}
         {tab === 'style' && <StylePanel style={block.style} device={device} onChange={(fn) => update((b) => fn((b.style[device] ??= {}) as Style), `style-${device}`)} />}
         {tab === 'donnees' && <DataPanel block={block} error={error} onChange={(b) => update((x) => void (x.binding = b), 'binding')} onProp={(k, v) => update((x) => void (x.props[k] = v), k)} />}
         {tab === 'css' && (
           <>
-            <p className="hint">Ce CSS ne touche que ce bloc. Écrivez des propriétés seules (<code>color: red;</code>) ou des règles pour ses éléments (<code>h2 {'{ … }'}</code>, <code>&amp;:hover {'{ … }'}</code>).</p>
-            <CodeEditor label="CSS du bloc" value={block.css} onChange={(v) => update((b) => void (b.css = v), 'css')} />
+            <p className="hint">{tr('Ce CSS ne touche que ce bloc. Écrivez des propriétés seules (')}<code>color: red;</code>{tr(') ou des règles pour ses éléments (')}<code>h2 {'{ … }'}</code>, <code>&amp;:hover {'{ … }'}</code>).</p>
+            <CodeEditor label={tr('CSS du bloc')} value={block.css} onChange={(v) => update((b) => void (b.css = v), 'css')} />
           </>
         )}
       </div>
@@ -75,15 +76,15 @@ function SectionInspector({ section }: { section: Section }) {
   const update = (fn: (s: Section) => void, key: string) => edit((c) => { const s = c.layout.sections.find((x) => x.id === section.id); if (s) fn(s); }, `${section.id}:${key}`);
   return (
     <>
-      <h2 className="panel-title">Section</h2>
-      <Tabs value={tab} onChange={setTab} tabs={[['reglages', 'Réglages'], ['style', 'Style']]} />
+      <h2 className="panel-title">{tr('Section')}</h2>
+      <Tabs value={tab} onChange={setTab} tabs={[['reglages', tr('Réglages')], ['style', tr('Style')]]} />
       <div className="panel-body" key={section.id}>
         {tab === 'reglages' ? (
           <>
-            <TextField label="Nom" help="Visible dans l'éditeur seulement." value={section.name} onChange={(v) => update((s) => void (s.name = v), 'name')} />
-            <SelectField label="Largeur du contenu" value={section.width} options={[{ value: 'contained', label: 'Centrée' }, { value: 'full', label: 'Pleine largeur' }]} onChange={(v) => update((s) => void (s.width = v as Section['width']), 'width')} />
+            <TextField label={tr('Nom')} help={tr('Visible dans l\'éditeur seulement.')} value={section.name} onChange={(v) => update((s) => void (s.name = v), 'name')} />
+            <SelectField label={tr('Largeur du contenu')} value={section.width} options={[{ value: 'contained', label: tr('Centrée') }, { value: 'full', label: tr('Pleine largeur') }]} onChange={(v) => update((s) => void (s.width = v as Section['width']), 'width')} />
             <VisibilityField value={section.visibility} onChange={(v) => update((s) => void (s.visibility = v), 'visibility')} />
-            {section.zones.length > 0 && <Button onClick={() => update((s) => void (s.zones = []), 'zones')}>Retirer les emplacements guides</Button>}
+            {section.zones.length > 0 && <Button onClick={() => update((s) => void (s.zones = []), 'zones')}>{tr('Retirer les emplacements guides')}</Button>}
           </>
         ) : <StylePanel section style={section.style} device={device} onChange={(fn) => update((s) => fn((s.style[device] ??= {}) as Style), `style-${device}`)} />}
       </div>
@@ -104,28 +105,28 @@ function PageInspector() {
   const seo = (patch: Partial<typeof content.seo>) => edit((c) => void Object.assign(c.seo, patch), 'seo');
   return (
     <>
-      <h2 className="panel-title">{page?.kind === 'page' ? 'Page' : content.title}</h2>
-      <Tabs value={tab} onChange={setTab} tabs={[['page', 'Réglages'], ['css', 'CSS']]} />
+      <h2 className="panel-title">{page?.kind === 'page' ? tr('Page') : content.title}</h2>
+      <Tabs value={tab} onChange={setTab} tabs={[['page', tr('Réglages')], ['css', 'CSS']]} />
       <div className="panel-body">
         {tab === 'css' ? (
           <>
-            <p className="hint">Ce CSS s'applique à cette page seulement. Le CSS de tout le site se trouve dans Thèmes.</p>
-            <CodeEditor label="CSS de la page" height="420px" value={content.css} onChange={(v) => edit((c) => void (c.css = v), 'css')} />
+            <p className="hint">{tr('Ce CSS s\'applique à cette page seulement. Le CSS de tout le site se trouve dans Thèmes.')}</p>
+            <CodeEditor label={tr('CSS de la page')} height="420px" value={content.css} onChange={(v) => edit((c) => void (c.css = v), 'css')} />
           </>
         ) : page?.kind === 'page' ? (
           <>
-            <TextField label="Titre" value={content.title} onChange={(v) => edit((c) => void (c.title = v), 'title')} />
-            <Field label="Adresse" error={slugCheck.success ? undefined : slugCheck.error.issues[0].message}>
+            <TextField label={tr('Titre')} value={content.title} onChange={(v) => edit((c) => void (c.title = v), 'title')} />
+            <Field label={tr('Adresse')} error={slugCheck.success ? undefined : slugCheck.error.issues[0].message}>
               {(id) => <div className="row"><span className="prefix">/</span><input id={id} value={slug} onChange={(e) => useEditor.setState({ slug: e.target.value })} onBlur={() => !zSlug.safeParse(slug).success && useEditor.setState({ slug: slug.split('/').map(slugify).filter(Boolean).join('/') || page.slug })} /></div>}
             </Field>
-            <VisibilityField value={content.visibility} help="Une page réservée demande de se connecter." onChange={(v) => edit((c) => void (c.visibility = v), 'visibility')} />
-            <h3>Moteurs de recherche et partage</h3>
-            <TextField label="Titre affiché" placeholder={content.title} value={content.seo.title} onChange={(title) => seo({ title })} />
-            <TextArea label="Description" value={content.seo.description} onChange={(description) => seo({ description })} />
-            <ImageInput label="Image de partage" value={content.seo.image} onChange={(image) => seo({ image })} />
-            <Toggle label="Cacher aux moteurs de recherche" checked={content.seo.noindex} onChange={(noindex) => seo({ noindex })} />
+            <VisibilityField value={content.visibility} help={tr('Une page réservée demande de se connecter.')} onChange={(v) => edit((c) => void (c.visibility = v), 'visibility')} />
+            <h3>{tr('Moteurs de recherche et partage')}</h3>
+            <TextField label={tr('Titre affiché')} placeholder={content.title} value={content.seo.title} onChange={(title) => seo({ title })} />
+            <TextArea label={tr('Description')} value={content.seo.description} onChange={(description) => seo({ description })} />
+            <ImageInput label={tr('Image de partage')} value={content.seo.image} onChange={(image) => seo({ image })} />
+            <Toggle label={tr('Cacher aux moteurs de recherche')} checked={content.seo.noindex} onChange={(noindex) => seo({ noindex })} />
           </>
-        ) : <p className="hint">Cette zone apparaît sur toutes les pages du site.</p>}
+        ) : <p className="hint">{tr('Cette zone apparaît sur toutes les pages du site.')}</p>}
       </div>
     </>
   );
@@ -137,11 +138,11 @@ export function Inspector({ errors }: { errors: Record<string, string> }) {
   const found = selection?.kind === 'block' ? findBlock(content, selection.id) : null;
   const section = selection?.kind === 'section' ? content.layout.sections.find((s) => s.id === selection.id) : null;
   return (
-    <aside className="panel inspector" aria-label="Propriétés">
+    <aside className="panel inspector" aria-label={tr('Propriétés')}>
       {/* Hors du fieldset : la navigation reste possible en lecture seule. */}
       {(found || section) && (
         <button type="button" className="inspector-back" onClick={() => select(null)}>
-          <ArrowLeft size={15} />{template ? 'Réglages du modèle' : page?.kind === 'page' ? 'Réglages de la page' : 'Réglages de la zone'}
+          <ArrowLeft size={15} />{template ? tr('Réglages du modèle') : page?.kind === 'page' ? tr('Réglages de la page') : tr('Réglages de la zone')}
         </button>
       )}
       <fieldset className="plain" disabled={!canEdit}>

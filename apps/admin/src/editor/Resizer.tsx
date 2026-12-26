@@ -1,8 +1,9 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { tr } from '../i18n';
 
 export const PANELS = {
-  palette: { label: 'Largeur de la palette', initial: 220, min: 180, max: 420 },
-  inspector: { label: 'Largeur des propriétés', initial: 330, min: 260, max: 600 },
+  palette: { label: tr('Largeur de la palette'), initial: 220, min: 180, max: 420 },
+  inspector: { label: tr('Largeur des propriétés'), initial: 330, min: 260, max: 600 },
 } as const;
 export type Panel = keyof typeof PANELS;
 
@@ -54,7 +55,7 @@ export function Resizer({ panel, width, onChange }: { panel: Panel; width: numbe
     <div
       className={`resizer resizer-${panel}`} role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0}
       aria-valuenow={width ?? initial} aria-valuemin={min} aria-valuemax={max}
-      title={`${label} (double-clic : largeur par défaut)`}
+      title={tr('{label} (double-clic : largeur par défaut)', { label })}
       onPointerDown={drag} onKeyDown={key} onDoubleClick={() => onChange(null)}
     />
   );

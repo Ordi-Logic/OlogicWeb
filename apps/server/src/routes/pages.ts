@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { newId, slugify, zBinding, zContent, zId, zSlug, type Page } from '@ologic/shared';
+import { LANGS, newId, secondLang, slugify, type Lang, zBinding, zContent, zId, zSlug, type Page } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { numberedSlug, toTrash } from '../trash';
@@ -9,13 +9,17 @@ import { cleanContent } from '../normalize';
 import { getSettings, getTheme, getZones, siteContext } from '../render/context';
 import { cloneContent, findTemplate, siteBase } from '../templates';
 import { normalize, typeLookup } from '../normalize';
+import { translate } from '@ologic/shared';
+import { headerLang } from '../i18n';
+import { assertNoTranslation } from '../translations';
 
 const KEEP_REVISIONS = 50;
+const zLangQuery = z.object({ lang: z.enum(LANGS).optional() });
 type ById = { Params: { id: string } };
 
-export async function freeSlug(store: Store, wanted: string, exceptId = ''): Promise<string> {
+export async function freeSlug(store: Store, wanted: string, exceptId = '', lang: Lang | null = null): Promise<string> {
   const base = zSlug.safeParse(wanted).success ? wanted : `page-${slugify(wanted)}`.replace(/-+$/, '');
-  return numberedSlug(store.pages, base, exceptId);
+  return numberedSlug(store.pages, base, exceptId, lang);
 }
 
 export function registerPages(app: FastifyInstance, store: Store, data: DataService) {
@@ -29,7 +33,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
 
   app.get('/api/pages', read, async () => {
     const pages = await store.pages.find({}, { projection: { 'draft.layout': 0, 'draft.css': 0, 'published.layout': 0, 'published.css': 0 } }).sort({ slug: 1 }).toArray();
-    return pages.map((p) => ({ _id: p._id, kind: p.kind, slug: p.slug, title: p.draft.title, restricted: p.draft.visibility === 'members', published: p.published !== null, publishedAt: p.publishedAt, updatedAt: p.updatedAt, updatedBy: p.updatedBy, pending: p.published !== null && p.updatedAt > (p.publishedAt ?? '') }));
+    return pages.map((p) => ({ _id: p._id, lang: p.lang, translationOf: p.translationOf, kind: p.kind, slug: p.slug, title: p.draft.title, restricted: p.draft.visibility === 'members', published: p.published !== null, publishedAt: p.publishedAt, updatedAt: p.updatedAt, updatedBy: p.updatedBy, pending: p.published !== null && p.updatedAt > (p.publishedAt ?? '') }));
   });
   app.get<ById>('/api/pages/:id', read, (req) => find(req.params.id));
 
@@ -41,7 +45,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
       if (JSON.stringify(source).includes(`"formId":"${String(f._id)}"`)) await store.forms.updateOne({ _id: String(f._id) }, { $setOnInsert: await normalize('forms', f, typeLookup(store)) }, { upsert: true });
     if (body.slug) {
       zSlug.parse(body.slug);
-      if (await store.pages.findOne({ slug: body.slug })) throw new HttpError(409, 'Cette adresse est déjà utilisée par une autre page');
+      if (await store.pages.findOne({ slug: body.slug, lang: null })) throw new HttpError(409, 'Cette adresse est déjà utilisée par une autre page');
     }
     const now = new Date().toISOString();
     const page: Page = {
@@ -57,7 +61,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const next = await store.pages.findOneAndUpdate({ _id: id, version }, { $set: { ...set }, $inc: { version: 1 } }, { returnDocument: 'after' });
     if (next) return next;
     const current = await find(id);
-    throw new HttpError(409, `Cette page a été modifiée par ${current.updatedBy || 'un autre utilisateur'} depuis son ouverture`, { version: current.version });
+    throw new HttpError(409, 'Cette page a été modifiée par {by} depuis son ouverture', { version: current.version }, (t) => ({ by: current.updatedBy || t('un autre utilisateur') }));
   }
   const zVersion = z.object({ version: z.number().int() });
 
@@ -65,7 +69,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const body = zVersion.extend({ slug: zSlug, draft: zContent }).parse(req.body);
     const page = await find(req.params.id);
     const slug = page.kind === 'page' ? body.slug : page.slug;
-    if (await store.pages.findOne({ slug, _id: { $ne: page._id } })) throw new HttpError(409, 'Cette adresse est déjà utilisée par une autre page');
+    if (await store.pages.findOne({ slug, lang: page.lang ?? null, _id: { $ne: page._id } })) throw new HttpError(409, 'Cette adresse est déjà utilisée par une autre page');
     return update(page._id, body.version, { slug, draft: cleanContent(body.draft), updatedAt: new Date().toISOString(), updatedBy: req.user!.name });
   });
 
@@ -98,6 +102,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const page = await find(req.params.id);
     if (page.kind !== 'page') throw new HttpError(409, "L'en-tête et le pied de page ne peuvent pas être supprimés");
     if ((await getSettings(store)).homePageId === page._id) throw new HttpError(409, "Cette page est la page d'accueil. Choisissez-en une autre dans les réglages avant de la supprimer.");
+    await assertNoTranslation(store, 'pages', page._id);
     // Les versions restent : la corbeille les efface en même temps que la page.
     await toTrash(store, { collection: 'pages', doc: page }, req.user!.name);
     await store.pages.deleteOne({ _id: page._id });
@@ -107,12 +112,14 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
   /* ---------- Contexte de l'éditeur ---------- */
   app.get('/api/editor/context', read, async (req) => {
     const settings = await getSettings(store);
-    const [ctx, theme, zones] = await Promise.all([siteContext(store, settings, 'edit', req.user), getTheme(store, settings), getZones(store)]);
+    const asked = zLangQuery.parse(req.query).lang;
+    const second = asked && asked === secondLang(settings) ? asked : null;
+    const [ctx, theme, zones] = await Promise.all([siteContext(store, settings, 'edit', req.user, second ?? undefined), getTheme(store, settings), getZones(store, second)]);
     return { ctx, theme, header: zones.header?.published ?? null, footer: zones.footer?.published ?? null };
   });
   app.post('/api/editor/data', { config: { access: 'lecture' }, bodyLimit: 1024 * 1024 }, async (req) => {
-    const { blocks } = z.object({ blocks: z.array(z.object({ id: zId, type: z.string(), binding: zBinding.nullable() })).max(500) }).parse(req.body);
+    const { blocks, lang } = z.object({ lang: z.enum(LANGS).optional(), blocks: z.array(z.object({ id: zId, type: z.string(), binding: zBinding.nullable() })).max(500) }).parse(req.body);
     const errors: Record<string, string> = {};
-    return { data: await data.resolveAll(blocks, (id, message) => (errors[id] = message)), errors };
+    return { data: await data.resolveAll(blocks, (id, message) => (errors[id] = translate(headerLang(req), message)), lang), errors };
   });
 }

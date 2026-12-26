@@ -1,7 +1,7 @@
 // Recherche du site : parcours des pages et des articles publiés, à chaque demande et sans index. Même code pour les deux modes de stockage.
 import sanitizeHtml from 'sanitize-html';
 import { expandLayout, fillPost, fillProps, fillVars, getBlock, type Vars } from '@ologic/blocks';
-import type { Block, BlockTemplate, Layout } from '@ologic/shared';
+import { prefixed, type Block, type BlockTemplate, type Lang, type Layout } from '@ologic/shared';
 import { onlinePosts, publicContent, publicLayout } from './render/visibility';
 import type { Store } from './store';
 
@@ -76,11 +76,12 @@ export function excerptOf(text: string, terms: string[]): string {
   return (start > 0 ? '… ' : '') + clean.slice(start, end) + (end < clean.length ? ' …' : '');
 }
 
-async function candidates(store: Store, { vars, connected, homePageId, templates, language, timeZone }: SearchOptions): Promise<Candidate[]> {
+async function candidates(store: Store, { vars, connected, homePageId, templates, language, timeZone, lang = null }: SearchOptions): Promise<Candidate[]> {
   const [pages, posts] = await Promise.all([
-    store.pages.find({ kind: 'page', published: { $ne: null } }).toArray(),
-    store.posts.find(onlinePosts({ timeZone })).toArray(),
+    store.pages.find({ kind: 'page', published: { $ne: null }, lang }).toArray(),
+    store.posts.find({ ...onlinePosts({ timeZone }), lang }).toArray(),
   ]);
+  const base = lang ? `/${lang}` : '';
   const fromPages = pages
     .filter((p) => !p.published!.seo?.noindex && (connected || p.published!.visibility !== 'members'))
     .map((p): Candidate => {
@@ -88,18 +89,18 @@ async function candidates(store: Store, { vars, connected, homePageId, templates
       const expanded = { ...p.published!, layout: expandLayout(p.published!.layout, templates, language) };
       const content = connected ? expanded : publicContent(expanded);
       const title = fillVars(content.title, vars);
-      return { title, href: p._id === homePageId ? '/' : `/${p.slug}`, text: layoutText(content.layout, { ...vars, page: title }), date: p.publishedAt ?? '' };
+      return { title, href: prefixed(base, (p.translationOf ?? p._id) === homePageId ? '/' : `/${p.slug}`), text: layoutText(content.layout, { ...vars, page: title }), date: p.publishedAt ?? '' };
     });
   const fromPosts = posts.map((found): Candidate => {
     const p = fillPost(found, vars);
     const expanded = expandLayout(p.layout, templates, language);
     const body = `${htmlText(p.html)} ${layoutText(connected ? expanded : publicLayout(expanded), { ...vars, page: p.title })}`;
-    return { title: p.title, href: `/articles/${p.slug}`, text: `${p.excerpt} ${body}`, date: p.publishedAt ?? '' };
+    return { title: p.title, href: prefixed(base, `/articles/${p.slug}`), text: `${p.excerpt} ${body}`, date: p.publishedAt ?? '' };
   });
   return [...fromPages, ...fromPosts];
 }
 
-export interface SearchOptions { templates?: BlockTemplate[]; timeZone: string; language: string; vars: Vars; connected: boolean; homePageId: string; page: number }
+export interface SearchOptions { lang?: Lang | null; templates?: BlockTemplate[]; timeZone: string; language: string; vars: Vars; connected: boolean; homePageId: string; page: number }
 
 /** Tous les mots doivent être présents; un mot dans le titre passe devant, puis le plus récent. */
 export async function search(store: Store, query: string, options: SearchOptions): Promise<SearchResults> {

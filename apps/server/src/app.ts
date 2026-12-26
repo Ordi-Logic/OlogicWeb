@@ -23,47 +23,65 @@ import { registerPages } from './routes/pages';
 import { registerResources } from './routes/resources';
 import { registerTransfer } from './transfer/routes';
 import { registerTrash } from './trash';
+import { registerTranslations } from './translations';
 import { upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
+import { prefixed, secondLang, translate } from '@ologic/shared';
+import { requestLang, stripLang, translateIssue } from './i18n';
+import { getSettings } from './render/context';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups }
 
 export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env) }: AppOptions) {
-  const app = Fastify({ logger, trustProxy: env.trustProxy, routerOptions: { maxParamLength: 300 } });
+  const app = Fastify({ logger, trustProxy: env.trustProxy, rewriteUrl: stripLang, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
   await app.register(formbody);
   await app.register(multipart);
-  await app.register(rateLimit, { global: false, errorResponseBuilder: (_req, c) => new HttpError(429, `Trop de tentatives. Réessayez dans ${c.after}.`) });
+  await app.register(rateLimit, { global: false, errorResponseBuilder: (_req, c) => new HttpError(429, 'Trop de tentatives. Réessayez dans {after}.', undefined, { after: c.after }) });
+
+  // Un préfixe de langue que le site n'offre pas renvoie vers l'adresse sans préfixe.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.raw.olLang || req.raw.olLang === secondLang(await getSettings(store))) return;
+    delete req.raw.olLang;
+    return reply.redirect(req.url, req.method === 'GET' || req.method === 'HEAD' ? 302 : 307);
+  });
 
   app.addHook('onSend', async (req, reply) => {
+    // Les redirections restent dans la langue visitée.
+    const to = reply.getHeader('location');
+    if (req.raw.olLang && typeof to === 'string' && /^\/(?!\/)/.test(to) && !/^\/(fr|en|api|admin|assets)([/?#]|$)/.test(to)) reply.header('location', prefixed(`/${req.raw.olLang}`, to));
     reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'strict-origin-when-cross-origin').header('content-security-policy', CSP);
     if (req.url.startsWith('/api')) reply.header('cache-control', 'no-store');
   });
 
-  app.setErrorHandler((err: Error & { statusCode?: number; code?: string | number; details?: unknown }, req, reply) => {
+  app.setErrorHandler(async (err: Error & { statusCode?: number; code?: string | number; details?: unknown }, req, reply) => {
+    // La lecture des réglages ne doit pas remplacer l'erreur d'origine par une autre.
+    const lang = await requestLang(store, req).catch(() => 'fr' as const);
     if (err instanceof ZodError) {
-      const issues = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+      const issues = err.issues.map((i) => ({ path: i.path.join('.'), message: translateIssue(lang, i.message, i.path.join('.')) }));
       return reply.code(400).send({ error: issues.map((i) => i.message).filter((m, n, a) => a.indexOf(m) === n).slice(0, 3).join(' · '), issues });
     }
-    if (err.code === 11000) return reply.code(409).send({ error: 'Cet identifiant ou cette adresse est déjà utilisé' });
+    if (err.code === 11000) return reply.code(409).send({ error: translate(lang, 'Cet identifiant ou cette adresse est déjà utilisé') });
     const status = err.statusCode ?? 500;
     if (status >= 500 && !(err instanceof HttpError)) {
       req.log.error(err);
-      return reply.code(status).send({ error: 'Erreur interne du serveur. Consultez le journal du serveur.' });
+      return reply.code(status).send({ error: translate(lang, 'Erreur interne du serveur. Consultez le journal du serveur.') });
     }
-    return reply.code(status).send({ error: err.message, details: err.details });
+    return reply.code(status).send({ error: err instanceof HttpError ? err.localized(lang) : err.message, details: err.details });
   });
 
   await upgradeData(store);
+  if (await store.pages.findOne({ kind: 'page', slug: { $in: ['fr', 'en'] } }, { projection: { _id: 1 } })) app.log.warn('Une page porte l’adresse « fr » ou « en », réservée aux langues : changez son adresse.');
   registerAuth(app, store, env);
   const mailer = await createMailService(store, sendMail);
   const data = createDataService(store, env.allowedPrivateHosts);
   const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl);
   registerPages(app, store, data);
   registerResources(app, store, data);
+  registerTranslations(app, store);
   const images = createImages(store);
   registerMedia(app, store, images);
   registerBrowser(app, store);

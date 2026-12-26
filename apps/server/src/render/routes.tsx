@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
-import { dayIn, newId, postPeriod, validateSubmission, type Page, type Post } from '@ologic/shared';
+import { createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Lang, type Page, type Post, type Settings } from '@ologic/shared';
 import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
 import type { Authenticate } from '../auth/routes';
@@ -11,28 +11,47 @@ import { HttpError, notFound } from '../errors';
 import type { Images } from '../images';
 import { submissionMail, type Mailer } from '../mail';
 import { escapeHtml } from '../sanitize';
-import { expandContent, getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
+import { blockTemplatesFor, expandContent, getSettings, getTheme, getZones, siteContext, withLayouts } from './context';
 import { MAX_QUERY, search } from '../search';
 import { CategoryView, Message, PostView, renderDocument, SearchView } from './document';
+import { pageLang, siteLang } from '../i18n';
 import { isReservedForm, onlinePosts, publicContent, publicLayout } from './visibility';
 
 export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', reply.request.user ? 'private, no-cache' : 'no-cache').send(body);
 
-  async function shell(req: FastifyRequest, draft?: Page) {
-    const [settings, viewer] = await Promise.all([getSettings(store), sessionUser(store, req)]);
-    const [theme, zones, ctx] = await Promise.all([getTheme(store, settings), getZones(store), siteContext(store, settings, 'public', viewer)]);
+  /** Seconde langue d'une requête ou d'un document; `null` dans la langue principale. */
+  const secondOf = (settings: Settings, lang: Lang | undefined) => (lang && lang === secondLang(settings) ? lang : null);
+
+  /** La même chose dans chaque langue; à défaut d'équivalent, l'accueil de cette langue. */
+  function alternates(settings: Settings, second: Lang | null, path: { main?: string; other?: string }) {
+    const other = secondLang(settings);
+    if (!other) return [];
+    const main = mainLang(settings);
+    return [
+      { lang: main, href: path.main ?? '/', current: !second, exact: path.main !== undefined },
+      { lang: other, href: prefixed(`/${other}`, path.other ?? '/'), current: Boolean(second), exact: path.other !== undefined },
+    ];
+  }
+
+  async function shell(req: FastifyRequest, draft?: Page, lang: Lang | undefined = req.raw.olLang) {
+    const [stored, viewer] = await Promise.all([getSettings(store), sessionUser(store, req)]);
+    const second = secondOf(stored, lang);
+    const settings = second ? localSettings(stored, second) : stored;
+    const [theme, zones, ctx] = await Promise.all([getTheme(store, stored), getZones(store, second), siteContext(store, stored, 'public', viewer, second ?? undefined)]);
     const shown = <C extends Page['published']>(content: C) => (viewer ? expandContent(content, ctx) : publicContent(expandContent(content, ctx)));
     const q = req.query as Record<string, unknown>;
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     return {
       settings,
+      stored,
+      second,
       theme,
       viewer,
       header: shown(draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null)),
       footer: shown(draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null)),
-      ctx: { ...ctx, canRegister: settings.registration, path: req.url.split('?')[0], url: base(req) + req.url.split('?')[0], pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+      ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration, path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
 
@@ -40,16 +59,24 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   const withImages = async (ctx: RenderContext, ...shown: unknown[]): Promise<RenderContext> => ({ ...ctx, ...(await images.sizesIn([ctx.data, ctx.menus, ctx.posts.map((p) => p.cover), ...shown])) });
 
   async function sendPage(req: FastifyRequest, reply: FastifyReply, page: Page, preview = false) {
-    const s = await shell(req, preview ? page : undefined);
+    const s = await shell(req, preview ? page : undefined, preview ? page.lang : req.raw.olLang);
     const full = page.kind !== 'page' ? null : preview ? page.draft : page.published!;
     if (!preview && full?.visibility === 'members' && !s.viewer) return reply.redirect(`${LOGIN_PATH}?suite=${encodeURIComponent(safePath(req.url, '/'))}`, 302);
     const expanded = expandContent(full, s.ctx);
     const content = s.viewer ? expanded : publicContent(expanded);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const isHome = page._id === s.settings.homePageId;
-    const address = base(req) + (isHome ? '/' : `/${page.slug}`);
+    const originalId = page.translationOf ?? page._id;
+    const isHome = originalId === s.settings.homePageId;
+    const address = base(req) + prefixed(s.ctx.base, isHome ? '/' : `/${page.slug}`);
     // En aperçu, les liens de partage visent la page publique et non l'adresse de l'aperçu.
     const shared = { ...s.ctx, url: page.kind === 'page' ? address : '', title: isHome ? s.settings.siteName : (content?.title ?? s.settings.siteName) };
+    const other = secondLang(s.stored);
+    if (other && page.kind === 'page') {
+      const find = (filter: object) => store.pages.findOne({ ...filter, published: { $ne: null } }, { projection: { slug: 1 } });
+      const [main, translation] = await Promise.all([find({ _id: originalId }), find({ translationOf: originalId, lang: other })]);
+      const path = (p: { slug: string } | null) => (p ? (isHome ? '/' : `/${p.slug}`) : undefined);
+      shared.alternates = alternates(s.stored, s.second, { main: path(main), other: path(translation) });
+    }
     const linked = await withLayouts(shared, data, content?.layout ?? { sections: [] }, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
     const ctx = await withImages(linked, content, others, linked.posts);
     const seo = content?.seo;
@@ -57,9 +84,9 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       ...s,
       ctx,
       content,
-      notice: preview ? 'Aperçu du brouillon : cette version n’est pas visible du public.' : undefined,
+      notice: preview ? createT(s.ctx.lang)('Aperçu du brouillon : cette version n’est pas visible du public.') : undefined,
       head: {
-        title: seo?.title || (isHome ? s.settings.siteName : (content?.title ?? 'Aperçu')),
+        title: seo?.title || (isHome ? s.settings.siteName : (content?.title ?? createT(s.ctx.lang)('Aperçu'))),
         description: seo?.description || (isHome ? s.settings.description : ''),
         image: seo?.image,
         noindex: preview || seo?.noindex,
@@ -73,7 +100,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const ctx = await withImages(await withLayouts(s.ctx, data, { sections: [] }, others), others);
     reply.code(404);
-    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: 'Page introuvable', noindex: true }, children: <Message title="Page introuvable" text="Cette adresse n’existe pas ou n’est plus publiée." /> }));
+    const t = createT(ctx.lang);
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: t('Page introuvable'), noindex: true }, children: <Message lang={ctx.lang} base={ctx.base} title={t('Page introuvable')} text={t('Cette adresse n’existe pas ou n’est plus publiée.')} /> }));
   }
 
   /** Pages de l'espace membre : l'habillage du site autour d'un contenu fourni. */
@@ -94,27 +122,44 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   app.get('/robots.txt', async (req, reply) => reply.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${base(req)}/sitemap.xml\n`));
 
   app.get('/sitemap.xml', async (req, reply) => {
-    const [settings, pages, posts, categories] = await Promise.all([
-      getSettings(store),
-      store.pages.find({ kind: 'page', published: { $ne: null }, 'published.seo.noindex': { $ne: true }, 'published.visibility': { $ne: 'members' } }, { projection: { slug: 1 } }).toArray(),
-      getSettings(store).then((s) => store.posts.find(onlinePosts(s), { projection: { slug: 1, categories: 1 } }).toArray()),
+    const settings = await getSettings(store);
+    const second = secondLang(settings);
+    const [pages, posts, categories] = await Promise.all([
+      store.pages.find({ kind: 'page', published: { $ne: null }, 'published.seo.noindex': { $ne: true }, 'published.visibility': { $ne: 'members' } }, { projection: { slug: 1, lang: 1, translationOf: 1 } }).toArray(),
+      store.posts.find(onlinePosts(settings), { projection: { slug: 1, lang: 1, categories: 1 } }).toArray(),
       store.categories.find().toArray(),
     ]);
-    // Une catégorie sans article publié n'a rien à montrer aux moteurs de recherche.
-    const used = new Set(posts.flatMap((p) => p.categories ?? []));
-    const listed = categories.filter((c) => used.has(c._id) || categories.some((x) => x.parentId === c._id && used.has(x._id)));
-    const urls = [...pages.map((p) => (p._id === settings.homePageId ? '/' : `/${p.slug}`)), ...posts.map((p) => `/articles/${p.slug}`), ...listed.map((c) => `/categories/${c.slug}`)];
+    const urls = (second ? [null, second] : [null]).flatMap((lang) => {
+      const own = <D extends { lang?: Lang }>(docs: D[]) => docs.filter((d) => (d.lang ?? null) === lang);
+      // Une catégorie sans article publié n'a rien à montrer aux moteurs de recherche.
+      const used = new Set(own(posts).flatMap((p) => p.categories ?? []));
+      const listed = categories.filter((c) => used.has(c._id) || categories.some((x) => x.parentId === c._id && used.has(x._id)));
+      return [
+        ...own(pages).map((p) => ((p.translationOf ?? p._id) === settings.homePageId ? '/' : `/${p.slug}`)),
+        ...own(posts).map((p) => `/articles/${p.slug}`),
+        ...listed.map((c) => `/categories/${c.slug}`),
+      ].map((path) => prefixed(lang ? `/${lang}` : '', path));
+    });
     return reply.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${escapeHtml(base(req) + u)}</loc></url>`).join('')}</urlset>`);
   });
 
   async function sendPost(req: FastifyRequest, reply: FastifyReply, found: Post, preview = false) {
-    const s = await shell(req);
+    const s = await shell(req, undefined, preview ? found.lang : req.raw.olLang);
     const post = fillPost(found, s.ctx.vars);
     const expanded = expandLayout(post.layout, s.ctx.blockTemplates, s.ctx.language);
     const layout = s.viewer ? expanded : publicLayout(expanded);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const address = `${base(req)}/articles/${post.slug}`;
-    const linked = await withLayouts({ ...s.ctx, title: post.title, url: address }, data, layout, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
+    const address = base(req) + prefixed(s.ctx.base, `/articles/${post.slug}`);
+    const shared = { ...s.ctx, title: post.title, url: address };
+    const other = secondLang(s.stored);
+    if (other) {
+      const originalId = found.translationOf ?? found._id;
+      const find = (filter: object) => store.posts.findOne({ ...onlinePosts(s.settings), ...filter }, { projection: { slug: 1 } });
+      const [main, translation] = await Promise.all([find({ _id: originalId }), find({ translationOf: originalId, lang: other })]);
+      const path = (p: { slug: string } | null) => (p ? `/articles/${p.slug}` : undefined);
+      shared.alternates = alternates(s.stored, s.second, { main: path(main), other: path(translation) });
+    }
+    const linked = await withLayouts(shared, data, layout, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
     const ctx = await withImages(linked, layout, others, post.cover, post.html);
     return html(reply, renderDocument({
       ...s,
@@ -122,14 +167,15 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       content: null,
       // Les blocs sont stylés comme ceux d'une page.
       extra: [{ layout, css: '' }],
-      notice: !preview ? undefined : post.status === 'published' && postPeriod(post, dayIn(s.settings.timeZone)) !== 'en-ligne' ? 'Aperçu : cet article n’est pas en ligne actuellement.' : 'Aperçu du brouillon : cette version n’est pas visible du public.',
+      notice: !preview ? undefined : createT(s.ctx.lang)(post.status === 'published' && postPeriod(post, dayIn(s.settings.timeZone)) !== 'en-ligne' ? 'Aperçu : cet article n’est pas en ligne actuellement.' : 'Aperçu du brouillon : cette version n’est pas visible du public.'),
       head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', noindex: preview, canonical: preview ? undefined : address },
       children: <PostView post={{ ...post, layout }} ctx={ctx} />,
     }));
   }
 
   app.get<{ Params: { slug: string } }>('/articles/:slug', async (req, reply) => {
-    const found = await store.posts.findOne({ ...onlinePosts(await getSettings(store)), slug: req.params.slug });
+    const settings = await getSettings(store);
+    const found = await store.posts.findOne({ ...onlinePosts(settings), slug: req.params.slug, lang: secondOf(settings, req.raw.olLang) });
     return found ? sendPost(req, reply, found) : send404(req, reply);
   });
 
@@ -144,27 +190,38 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     if (!found) return send404(req, reply);
     const s = await shell(req);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const linked = await withLayouts({ ...s.ctx, title: found.name }, data, { sections: [] }, others);
+    const category = localCategory(found, s.second);
+    const path = `/categories/${found.slug}`;
+    const linked = await withLayouts({ ...s.ctx, title: category.name, alternates: alternates(s.stored, s.second, { main: path, other: path }) }, data, { sections: [] }, others);
     const ctx = await withImages(linked, others, linked.posts);
-    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: found.name, description: found.description, canonical: `${base(req)}/categories/${found.slug}` }, children: <CategoryView category={found} ctx={ctx} /> }));
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: category.name, description: category.description, canonical: base(req) + prefixed(ctx.base, path) }, children: <CategoryView category={category} ctx={ctx} /> }));
   });
 
   app.get('/recherche', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const s = await shell(req);
     const q = (req.query as Record<string, unknown>).q;
     const query = typeof q === 'string' ? q.trim().slice(0, MAX_QUERY) : '';
-    const found = await search(store, query, { templates: s.ctx.blockTemplates, language: s.ctx.language, timeZone: s.settings.timeZone, vars: s.ctx.vars, connected: Boolean(s.viewer), homePageId: s.settings.homePageId, page: s.ctx.pageNumber });
+    const found = await search(store, query, { templates: s.ctx.blockTemplates, language: s.ctx.language, timeZone: s.settings.timeZone, vars: s.ctx.vars, connected: Boolean(s.viewer), homePageId: s.settings.homePageId, page: s.ctx.pageNumber, lang: s.second });
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
-    const linked = await withLayouts({ ...s.ctx, title: 'Recherche' }, data, { sections: [] }, others);
+    const title = createT(s.ctx.lang)('Recherche');
+    const linked = await withLayouts({ ...s.ctx, title, alternates: alternates(s.stored, s.second, { main: '/recherche', other: '/recherche' }) }, data, { sections: [] }, others);
     const ctx = await withImages(linked, others, linked.posts);
-    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: 'Recherche', noindex: true }, children: <SearchView query={query} found={found} /> }));
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title, noindex: true }, children: <SearchView lang={ctx.lang} base={ctx.base} query={query} found={found} /> }));
   });
 
   async function reserved(formId: string): Promise<boolean> {
     const settings = await getSettings(store);
     const [templates, pages, posts] = await Promise.all([store.blockTemplates.find().toArray(), store.pages.find({ published: { $ne: null } }).toArray(), store.posts.find(onlinePosts(settings)).toArray()]);
-    const ctx = { blockTemplates: templates, language: settings.language };
-    return isReservedForm(pages.map((p) => ({ ...p, published: expandContent(p.published, ctx) })), posts.map((p) => expandLayout(p.layout, templates, settings.language)), formId);
+    // Chaque document est déplié avec les blocs modèles de sa langue.
+    const second = secondLang(settings);
+    const byLang = new Map<Lang | undefined, BlockTemplate[]>([[undefined, await blockTemplatesFor(store, null)]]);
+    if (second) byLang.set(second, await blockTemplatesFor(store, second));
+    const of = (lang: Lang | undefined) => byLang.get(lang) ?? templates;
+    return isReservedForm(
+      pages.map((p) => ({ ...p, published: expandContent(p.published, { blockTemplates: of(p.lang), language: settings.language }) })),
+      posts.map((p) => expandLayout(p.layout, of(p.lang), settings.language)),
+      formId,
+    );
   }
 
   app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/forms/:id', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } }, bodyLimit: 256 * 1024 }, async (req, reply) => {
@@ -175,11 +232,12 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const page = /^\/(?![/\\])[^\s\\]*$/.test(raw) ? raw.split(/[?#]/)[0] : '/';
     const wantsJson = req.headers.accept?.includes('application/json');
     if (!(await sessionUser(store, req)) && (await reserved(form._id))) throw new HttpError(401, 'Connectez-vous pour envoyer ce formulaire');
+    const lang = await pageLang(store, req);
     const result = validateSubmission(form, body);
     // Champ piège rempli : on répond comme si tout allait bien, sans rien enregistrer.
     const trapped = Boolean(body._site_web);
     if (!trapped && !result.ok) {
-      if (wantsJson) return reply.code(400).send({ error: 'Vérifiez les champs indiqués.', fields: result.errors });
+      if (wantsJson) return reply.code(400).send({ error: translate(lang, 'Vérifiez les champs indiqués.'), fields: Object.fromEntries(Object.entries(result.errors).map(([k, v]) => [k, translate(lang, v)])) });
       return reply.redirect(`${page}?erreur=${form._id}#form-${form._id}`, 303);
     }
     if (!trapped) {
@@ -188,28 +246,35 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       const { send } = mailer;
       if (form.notifyEmail && send) {
         const { siteName } = await getSettings(store);
-        void send(submissionMail(form, result.values, { to: form.notifyEmail, siteName, page, publicUrl: env.publicUrl }))
+        void send(submissionMail(form, result.values, { to: form.notifyEmail, siteName, page, publicUrl: env.publicUrl, lang: await siteLang(store) }))
           .catch((e: unknown) => req.log.warn(e, 'Avis de formulaire non envoyé'));
       }
     }
-    if (wantsJson) return { message: form.successMessage };
+    const second = secondOf(await getSettings(store), req.raw.olLang);
+    if (wantsJson) return { message: localForm(form, second).successMessage };
     return reply.redirect(`${page}?envoye=${form._id}#form-${form._id}`, 303);
   });
 
   app.get('/', async (req, reply) => {
     const settings = await getSettings(store);
-    const page = await store.pages.findOne({ _id: settings.homePageId, published: { $ne: null } });
+    const second = secondOf(settings, req.raw.olLang);
+    const page = await store.pages.findOne({ ...(second ? { translationOf: settings.homePageId, lang: second } : { _id: settings.homePageId }), published: { $ne: null } });
     if (page) return sendPage(req, reply, page);
+    if (second) {
+      // Accueil non traduit : celui de la langue principale.
+      delete req.raw.olLang;
+      return reply.redirect('/', 302);
+    }
     if (!(await store.users.countDocuments({}, { limit: 1 }))) return reply.redirect('/admin/setup');
     return send404(req, reply);
   });
 
   app.get<{ Params: { '*': string } }>('/*', async (req, reply) => {
     const slug = req.params['*'].replace(/\/+$/, '');
-    const page = await store.pages.findOne({ slug, kind: 'page', published: { $ne: null } });
-    if (!page) return send404(req, reply);
     const settings = await getSettings(store);
-    if (page._id === settings.homePageId) return reply.redirect('/', 302);
+    const page = await store.pages.findOne({ slug, kind: 'page', published: { $ne: null }, lang: secondOf(settings, req.raw.olLang) });
+    if (!page) return send404(req, reply);
+    if ((page.translationOf ?? page._id) === settings.homePageId) return reply.redirect('/', 302);
     return sendPage(req, reply, page);
   });
 }

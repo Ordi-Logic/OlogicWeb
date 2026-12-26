@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { create } from 'zustand';
+import { tr, locale } from './i18n';
 
 export function Button({ variant = 'default', icon, children, busy, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'default' | 'primary' | 'danger' | 'ghost'; icon?: ReactNode; busy?: boolean }) {
   return (
@@ -34,7 +35,7 @@ export const SelectField = ({ label, help, value, onChange, options, disabled }:
   <Field label={label} help={help}>
     {(id) => (
       <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        {!options.some((o) => o.value === value) && <option value={value}>{value ? `(introuvable : ${value})` : 'Choisir…'}</option>}
+        {!options.some((o) => o.value === value) && <option value={value}>{value ? tr('(introuvable : {value})', { value }) : tr('Choisir…')}</option>}
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     )}
@@ -66,7 +67,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   return (
     <dialog ref={ref} className={wide ? 'modal modal-wide' : 'modal'} aria-label={title} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}>
       <div className="modal-box">
-        <header><h2>{title}</h2><Button variant="ghost" icon={<X size={18} />} aria-label="Fermer" onClick={onClose} /></header>
+        <header><h2>{title}</h2><Button variant="ghost" icon={<X size={18} />} aria-label={tr('Fermer')} onClick={onClose} /></header>
         <div className="modal-body">{children}</div>
         {footer && <footer>{footer}</footer>}
       </div>
@@ -96,12 +97,12 @@ export function Feedback() {
   return (
     <>
       {ask && (
-        <Modal title={ask.title} onClose={() => answer(false)} footer={<><Button onClick={() => answer(false)}>Annuler</Button><Button variant={ask.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>{ask.action}</Button></>}>
+        <Modal title={ask.title} onClose={() => answer(false)} footer={<><Button onClick={() => answer(false)}>{tr('Annuler')}</Button><Button variant={ask.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>{ask.action}</Button></>}>
           <p>{ask.text}</p>
         </Modal>
       )}
       <div className="toasts" role="status" popover="manual" ref={(el) => { if (el?.isConnected && toasts.length) { el.hidePopover(); el.showPopover(); } }}>
-        {toasts.map((t) => <div key={t.id} className={`toast toast-${t.kind}`}><span>{t.text}</span><button type="button" aria-label="Fermer le message" onClick={() => dismiss(t.id)}><X size={14} /></button></div>)}
+        {toasts.map((t) => <div key={t.id} className={`toast toast-${t.kind}`}><span>{t.text}</span><button type="button" aria-label={tr('Fermer le message')} onClick={() => dismiss(t.id)}><X size={14} /></button></div>)}
       </div>
     </>
   );
@@ -114,11 +115,11 @@ export const PageHead = ({ title, children, intro }: { title: string; children?:
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
 export function Loader({ query, children }: { query: { isPending: boolean; error: Error | null }; children: () => ReactNode }) {
   if (query.error) return <Empty>{query.error.message}</Empty>;
-  if (query.isPending) return <p className="loading">Chargement…</p>;
+  if (query.isPending) return <p className="loading">{tr('Chargement…')}</p>;
   return <>{children()}</>;
 }
-export const fmtDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('fr', { dateStyle: 'medium', timeStyle: 'short' }) : '');
-export const fmtSize = (n: number) => (n < 1024 ? `${n} o` : n < 1048576 ? `${Math.round(n / 1024)} Ko` : `${(n / 1048576).toFixed(1)} Mo`);
+export const fmtDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+export const fmtSize = (n: number) => (n < 1024 ? tr('{n} o', { n }) : n < 1048576 ? tr('{n} Ko', { n: Math.round(n / 1024) }) : tr('{n} Mo', { n: (n / 1048576).toFixed(1) }));
 export const moveItem = <T,>(list: T[], from: number, by: number): T[] => {
   const to = from + by;
   if (to < 0 || to >= list.length) return list;

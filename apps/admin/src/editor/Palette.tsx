@@ -1,13 +1,15 @@
-import { Box, ClipboardList, Database, FileDown, GalleryHorizontal, Heading, Image, LayoutGrid, ListCollapse, ListTree, LogIn, MapPin, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Video, type LucideIcon } from 'lucide-react';
+import { Box, ClipboardList, Database, FileDown, GalleryHorizontal, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, MapPin, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Video, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { BLOCKS, getBlock } from '@ologic/blocks';
-import { GRID_TEMPLATES, readingOrder, type BlockTemplate } from '@ologic/shared';
+import { BLOCKS, getBlock } from '../catalog';
+import { readingOrder, type BlockTemplate } from '@ologic/shared';
+import { GRID_TEMPLATES } from '../catalog';
 import { useApi } from '../api';
 import { insertBlock, newSection } from './ops';
 import { edit, select, useEditor, type Drag } from './store';
+import { tr, locale } from '../i18n';
 
-const ICONS: Record<string, LucideIcon> = { ClipboardList, Database, FileDown, GalleryHorizontal, Heading, Image, LayoutGrid, ListCollapse, ListTree, LogIn, MapPin, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Video };
+const ICONS: Record<string, LucideIcon> = { ClipboardList, Database, FileDown, GalleryHorizontal, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, MapPin, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Video };
 
 const draggable = (drag: Drag, name: string) => ({
   draggable: true,
@@ -19,7 +21,7 @@ const draggable = (drag: Drag, name: string) => ({
   onDragEnd: () => useEditor.setState({ drag: null, drop: null }),
 });
 
-const byName = new Intl.Collator('fr', { sensitivity: 'base' }).compare;
+const byName = new Intl.Collator(locale, { sensitivity: 'base' }).compare;
 const PALETTE_BLOCKS = BLOCKS.filter((b) => b.type !== 'modele').sort((a, b) => byName(a.label, b.label));
 
 /** La section visée : celle de l'emplacement choisi, sinon celle de la sélection. */
@@ -42,9 +44,9 @@ export function Palette() {
   // Un bloc modèle ne peut pas en contenir un autre.
   const templates = useApi<BlockTemplate[]>('blockTemplates', !template).data ?? [];
   return (
-    <aside className="panel palette" aria-label="Palette">
+    <aside className="panel palette" aria-label={tr('Palette')}>
       <div className="tabs" role="tablist">
-        {(['blocs', 'grilles', 'structure'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{{ blocs: 'Blocs', grilles: 'Grilles', structure: 'Structure' }[t]}</button>)}
+        {(['blocs', 'grilles', 'structure'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{{ blocs: tr('Blocs'), grilles: tr('Grilles'), structure: tr('Structure') }[t]}</button>)}
       </div>
       <div className="panel-body">
         {tab === 'blocs' && (
@@ -53,16 +55,16 @@ export function Palette() {
               const Icon = ICONS[b.icon] ?? Box;
               return <button key={b.type} type="button" className="palette-item" title={b.description} data-type={b.type} onClick={() => addBlock(b.type)} {...draggable({ kind: 'new', type: b.type, span: b.defaultSpan }, b.label)}><Icon size={18} />{b.label}</button>;
             })}
-            <p className="hint">Glissez un bloc dans la page, ou cliquez pour l'ajouter à la section choisie.</p>
+            <p className="hint">{tr('Glissez un bloc dans la page, ou cliquez pour l\'ajouter à la section choisie.')}</p>
             {!template && (
               <>
-                <h3>Blocs modèles</h3>
-                {[...templates].sort((a, b) => byName(a.name, b.name)).map((t) => (
+                <h3>{tr('Blocs modèles')}</h3>
+                {templates.filter((t) => !t.translationOf).sort((a, b) => byName(a.name, b.name)).map((t) => (
                   <button key={t._id} type="button" className="palette-item" title={t.description} data-template={t._id}
                     onClick={() => useEditor.setState({ pending: { templateId: t._id, sectionId: targetSection(), placement: useEditor.getState().target?.placement } })}
                     {...draggable({ kind: 'new', type: 'modele', span: 12, templateId: t._id }, t.name)}><Box size={18} />{t.name}</button>
                 ))}
-                {!templates.length && <p className="hint">Aucun pour l'instant. <Link to="/blocs-modeles">Créer un bloc modèle</Link></p>}
+                {!templates.length && <p className="hint">{tr('Aucun pour l\'instant.')} <Link to="/blocs-modeles">{tr('Créer un bloc modèle')}</Link></p>}
               </>
             )}
           </div>
@@ -83,14 +85,14 @@ export function Palette() {
                 {g.name}
               </button>
             ))}
-            <p className="hint">Une grille ajoute une section. Ses emplacements guident la mise en page sans la limiter.</p>
+            <p className="hint">{tr('Une grille ajoute une section. Ses emplacements guident la mise en page sans la limiter.')}</p>
           </div>
         )}
         {tab === 'structure' && (
           <ol className="tree">
             {content.layout.sections.map((s) => (
               <li key={s.id}>
-                <button type="button" aria-current={selection?.id === s.id || undefined} onClick={() => select({ kind: 'section', id: s.id })}>{s.name || 'Section'}</button>
+                <button type="button" aria-current={selection?.id === s.id || undefined} onClick={() => select({ kind: 'section', id: s.id })}>{s.name || tr('Section')}</button>
                 <ol>{readingOrder(s.blocks).map((b) => <li key={b.id}><button type="button" aria-current={selection?.id === b.id || undefined} onClick={() => select({ kind: 'block', id: b.id })}>{templates.find((t) => t._id === b.props.templateId)?.name ?? getBlock(b.type)?.label ?? b.type}{typeof b.props.text === 'string' && b.props.text && <small> {b.props.text}</small>}</button></li>)}</ol>
               </li>
             ))}

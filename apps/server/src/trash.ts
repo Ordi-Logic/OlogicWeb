@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import type { TrashItem } from '@ologic/shared';
-import type { Collection, Store, TrashDoc } from './store';
+import type { Lang, TrashItem } from '@ologic/shared';
+import type { Collection, Filter, Store, TrashDoc } from './store';
 import { HttpError, notFound } from './errors';
 
 export const TRASH_DAYS = 30;
@@ -9,10 +9,10 @@ const PURGE_MS = 3600_000;
 type Trashed = TrashDoc extends infer T ? (T extends TrashDoc ? Pick<T, 'collection' | 'doc'> : never) : never;
 
 /** Première adresse libre : `base`, puis `base-2`, `base-3`… */
-export async function numberedSlug<T extends { _id: string; slug: string }>(col: Collection<T>, base: string, exceptId = ''): Promise<string> {
+export async function numberedSlug<T extends { _id: string; slug: string }>(col: Collection<T>, base: string, exceptId = '', lang: Lang | null = null): Promise<string> {
   for (let n = 1; ; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
-    if (!(await col.findOne({ slug, _id: { $ne: exceptId } }, { projection: { _id: 1 } }))) return slug;
+    if (!(await col.findOne({ slug, lang, _id: { $ne: exceptId } } as Filter, { projection: { _id: 1 } }))) return slug;
   }
 }
 
@@ -38,14 +38,20 @@ async function restore(store: Store, item: TrashDoc) {
   const id = item.doc._id;
   const taken = new HttpError(409, 'Un élément avec le même identifiant existe déjà, sans doute importé depuis la suppression');
   const updatedAt = new Date().toISOString();
+  const { translationOf, lang } = item.doc;
+  if (translationOf) {
+    const col = store.collection<{ _id: string; lang?: Lang; translationOf?: string }>(item.collection);
+    if (!(await col.findOne({ _id: translationOf }))) throw new HttpError(409, 'Restaurez d’abord l’original');
+    if (await col.findOne({ translationOf, lang })) throw new HttpError(409, 'Une autre traduction existe déjà');
+  }
   // Rien n'est republié sans un geste volontaire : tout revient en brouillon.
   if (item.collection === 'pages') {
     if (await store.pages.findOne({ _id: id })) throw taken;
-    const slug = await numberedSlug(store.pages, item.doc.slug);
+    const slug = await numberedSlug(store.pages, item.doc.slug, '', lang ?? null);
     await store.pages.insertOne({ ...item.doc, slug, published: null, publishedAt: null, version: item.doc.version + 1, updatedAt });
   } else {
     if (await store.posts.findOne({ _id: id })) throw taken;
-    const slug = await numberedSlug(store.posts, item.doc.slug);
+    const slug = await numberedSlug(store.posts, item.doc.slug, '', lang ?? null);
     const known = new Set((await store.categories.find().toArray()).map((c) => c._id));
     await store.posts.insertOne({ ...item.doc, slug, status: 'draft', categories: (item.doc.categories ?? []).filter((c) => known.has(c)), updatedAt });
   }

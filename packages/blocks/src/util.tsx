@@ -1,13 +1,14 @@
-import type { ReactNode } from 'react';
-import { IMAGE_WIDTHS } from '@ologic/shared';
+import { IMAGE_WIDTHS, prefixed, translate, type Msg, type Params } from '@ologic/shared';
 import type { RenderContext } from './types';
 
 /** Message visible dans l'éditeur seulement. */
-export function Placeholder({ ctx, children }: { ctx: RenderContext; children: ReactNode }) {
-  return ctx.mode === 'edit' ? <div className="ol-placeholder">{children}</div> : null;
+export function Placeholder({ ctx, text, params }: { ctx: RenderContext; text: Msg; params?: Params }) {
+  return ctx.mode === 'edit' ? <div className="ol-placeholder">{translate(ctx.editorLang ?? ctx.lang, text, params)}</div> : null;
 }
 
-export const pageHref = (p: { slug: string; isHome: boolean }) => (p.isHome ? '/' : `/${p.slug}`);
+export const pageHref = (p: { slug: string; isHome: boolean; href?: string }) => p.href ?? (p.isHome ? '/' : `/${p.slug}`);
+/** Chemin du site dans la langue affichée. */
+export const localHref = (ctx: Pick<RenderContext, 'base'>, path: string) => prefixed(ctx.base, path);
 
 export function formatDate(iso: string | null, language: string): string {
   if (!iso) return '';

@@ -1,21 +1,23 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { zImage, type Menu, type MenuGroup, type MenuItem, type MenuLeaf } from '@ologic/shared';
 import { categoryHref, postsIn } from '../categories';
 import { defineBlock, type RenderContext } from '../types';
-import { imageProps, pageHref, Placeholder } from '../util';
+import { imageProps, localHref, pageHref, Placeholder } from '../util';
 import { AccountMenu } from './account';
 
 export interface MenuNode { key: string; label: string; href: string; description: string; image: string; display?: MenuItem['display']; children: MenuNode[] }
 
 /** Traduit un menu en liens : adresses des pages et des catégories, sous-menus d'articles. */
 export function menuNodes(menu: Menu, ctx: RenderContext): MenuNode[] {
-  const post = (p: RenderContext['posts'][number], key: string): MenuNode => ({ key: `${key}-${p._id}`, label: p.title, href: `/articles/${p.slug}`, description: p.excerpt, image: p.cover, children: [] });
+  const post = (p: RenderContext['posts'][number], key: string): MenuNode => ({ key: `${key}-${p._id}`, label: p.title, href: localHref(ctx, `/articles/${p.slug}`), description: p.excerpt, image: p.cover, children: [] });
 
   /** Articles récents d'une catégorie, puis un groupe par sous-catégorie. */
   const articles = (categoryId: string, limit: number, key: string): MenuNode[] => {
     const subs = ctx.categories.filter((c) => c.parentId === categoryId);
     const own = postsIn(ctx, categoryId).filter((p) => !subs.some((s) => p.categories.includes(s._id)));
-    const groups = subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: categoryHref(s), description: s.description, image: '', children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) }));
+    const groups = subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: localHref(ctx, categoryHref(s)), description: s.description, image: '', children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) }));
     return [...own.slice(0, limit).map((p) => post(p, key)), ...groups.filter((g) => g.children.length)];
   };
 
@@ -25,16 +27,16 @@ export function menuNodes(menu: Menu, ctx: RenderContext): MenuNode[] {
     const own = postsIn(ctx, categoryId).filter((p) => !subs.some((s) => p.categories.includes(s._id)));
     return [
       ...own.slice(0, limit).map((p) => post(p, key)),
-      ...subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: categoryHref(s), description: s.description, image: '', children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) })),
+      ...subs.map((s) => ({ key: `${key}-${s._id}`, label: s.name, href: localHref(ctx, categoryHref(s)), description: s.description, image: '', children: postsIn(ctx, s._id).slice(0, limit).map((p) => post(p, `${key}-${s._id}`)) })),
     ];
   };
 
   const node = (item: MenuLeaf, children: MenuNode[]): MenuNode | null => {
-    const page = item.pageId ? ctx.pages.find((p) => p._id === item.pageId) : undefined;
+    const page = item.pageId ? ctx.pages.find((p) => p._id === item.pageId || p.translationId === item.pageId) : undefined;
     const category = item.categoryId ? ctx.categories.find((c) => c._id === item.categoryId) : undefined;
     // Une page non publiée ou une catégorie supprimée ne doit pas produire de lien mort.
     if ((item.pageId && !page) || (item.categoryId && !category)) return null;
-    const href = page ? pageHref(page) : category ? categoryHref(category) : item.href;
+    const href = page ? pageHref(page) : category ? localHref(ctx, categoryHref(category)) : item.href;
     const added = !category ? [] : item.subcategories ? subcategories(category._id, item.articles, item.id) : item.articles ? articles(category._id, item.articles, item.id) : [];
     return { key: item.id, label: item.label, href, description: item.description || category?.description || '', image: item.image ?? '', children: [...children, ...added] };
   };
@@ -79,7 +81,7 @@ export function MenuLinks({ menuId, ctx, toggles, accordion, idPrefix = '' }: { 
             <li key={n.key} className={classes}>
               <div className="ol-menu-item">
                 {link(n, image)}
-                {toggles && <button type="button" className="ol-sub-toggle" aria-expanded={open ? 'true' : 'false'} aria-controls={sub} aria-label={`Sous-menu ${n.label}`} />}
+                {toggles && <button type="button" className="ol-sub-toggle" aria-expanded={open ? 'true' : 'false'} aria-controls={sub} aria-label={createT(ctx.lang)('Sous-menu {label}', { label: n.label })} />}
               </div>
               {!titled && about(n)}
               {list(n.children, sub, titled ? n.description : '', n.display)}
@@ -144,7 +146,7 @@ export const menu = defineBlock({
     return (
       <div className={classes}>
         {(props.logo || props.showSiteName) && (
-          <a className="ol-brand" href="/">
+          <a className="ol-brand" href={localHref(ctx, '/')}>
             {/* À côté du nom, le logo est décoratif; seul, il nomme le lien. */}
             {props.logo && <img {...imageProps(ctx, props.logo, '12rem')} alt={props.showSiteName ? '' : ctx.siteName} />}
             {props.showSiteName && ctx.siteName}
@@ -155,7 +157,7 @@ export const menu = defineBlock({
         </button>}
         <nav id={`nav-${blockId}`} aria-label={ctx.menus.find((m) => m._id === props.menuId)?.name ?? 'Menu'}>
           <MenuLinks menuId={props.menuId} ctx={ctx} toggles accordion={vertical && props.submenu === 'accordion'} idPrefix={blockId} />
-          {!ctx.menus.some((m) => m._id === props.menuId) && <Placeholder ctx={ctx}>Choisissez un menu dans le panneau Contenu</Placeholder>}
+          {!ctx.menus.some((m) => m._id === props.menuId) && <Placeholder ctx={ctx} text={msg('Choisissez un menu dans le panneau Contenu')} />}
         </nav>
         {props.showAccount && <AccountMenu ctx={ctx} />}
       </div>

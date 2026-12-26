@@ -1,3 +1,5 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { zHref, zImage } from '@ologic/shared';
 import { defineBlock } from '../types';
@@ -46,8 +48,9 @@ export const cards = defineBlock({
     { key: 'align', label: 'Alignement', kind: 'select', options: [{ value: 'left', label: 'À gauche' }, { value: 'center', label: 'Centré' }] },
   ],
   render: ({ props, ctx }) => {
+    const t = createT(ctx.lang);
     const items = props.items.filter((i) => i.title || i.text || i.image);
-    if (!items.length) return <Placeholder ctx={ctx}>Ajoutez une carte dans le panneau Contenu</Placeholder>;
+    if (!items.length) return <Placeholder ctx={ctx} text={msg('Ajoutez une carte dans le panneau Contenu')} />;
     return (
       <div className={`ol-cards ol-cards-${props.variant} ol-cards-${props.align}`} style={columnsStyle(props.columns)}>
         {items.map((i, n) => (
@@ -56,7 +59,7 @@ export const cards = defineBlock({
             <div className="ol-card-body">
               {i.title && <h3>{i.title}</h3>}
               {i.text && <p className="ol-card-text">{i.text}</p>}
-              {i.href && <a href={i.href}>{i.linkLabel || 'En savoir plus'}</a>}
+              {i.href && <a href={i.href}>{i.linkLabel || t('En savoir plus')}</a>}
             </div>
           </article>
         ))}

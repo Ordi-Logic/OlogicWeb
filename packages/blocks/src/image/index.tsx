@@ -1,3 +1,4 @@
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { zHref, zImage } from '@ologic/shared';
 import { defineBlock } from '../types';
@@ -38,7 +39,7 @@ export const image = defineBlock({
   applyRow: (props, row) => ({ ...props, images: [{ ...(props.images[0] ?? { src: '', alt: '', caption: '', href: '' }), ...row }] }),
   render: ({ props, ctx }) => {
     const items = props.images.filter((i) => i.src);
-    if (!items.length) return <Placeholder ctx={ctx}>Ajoutez une image dans le panneau Contenu</Placeholder>;
+    if (!items.length) return <Placeholder ctx={ctx} text={msg('Ajoutez une image dans le panneau Contenu')} />;
     const style = props.ratio === 'auto' ? undefined : { aspectRatio: props.ratio, objectFit: props.fit };
     const figures = items.map((i, n) => {
       const img = <img {...imageProps(ctx, i.src, gridSizes(Math.min(props.columns, items.length)))} alt={i.alt} loading="lazy" style={style} />;

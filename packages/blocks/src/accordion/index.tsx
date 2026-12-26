@@ -1,3 +1,4 @@
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { Placeholder } from '../util';
@@ -30,7 +31,7 @@ export const accordion = defineBlock({
   ],
   render: ({ props, ctx, blockId, rows }) => {
     const items = (rows ? rows.map((r) => ({ question: r.question ?? '', answer: r.answer ?? '' })) : props.items).filter((i) => i.question);
-    if (!items.length) return <Placeholder ctx={ctx}>{rows ? 'Associez le champ Question dans l’onglet Données, ou vérifiez la source' : 'Ajoutez une question dans le panneau Contenu'}</Placeholder>;
+    if (!items.length) return <Placeholder ctx={ctx} text={rows ? msg('Associez le champ Question dans l’onglet Données, ou vérifiez la source') : msg('Ajoutez une question dans le panneau Contenu')} />;
     return (
       <div className="ol-accordion">
         {items.map((i, n) => (

@@ -16,7 +16,7 @@ const COOKIE = 'ologic_session';
 const DAYS = 7;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export const publicUser = ({ _id, name, email, role, createdAt, lastLoginAt, totp, status }: UserDoc): PublicUser => ({ _id, name, email, role, createdAt, lastLoginAt, totp: Boolean(totp), status: status ?? 'active' });
+export const publicUser = ({ _id, name, email, role, createdAt, lastLoginAt, totp, status, language }: UserDoc): PublicUser => ({ _id, name, email, role, createdAt, lastLoginAt, totp: Boolean(totp), status: status ?? 'active', ...(language && { language }) });
 
 /** Personne connectée d'après le témoin de session; renseigne aussi `req.user`. */
 export async function sessionUser(store: Store, req: FastifyRequest): Promise<UserDoc | null> {
@@ -45,7 +45,7 @@ export function registerAuth(app: FastifyInstance, store: Store, env: Env) {
     await sessionUser(store, req);
     if (access === undefined || access === 'public') return;
     if (!req.user) throw new HttpError(401, 'Connexion requise');
-    if (!hasRole(req.user.role, access)) throw new HttpError(403, `Cette action demande le niveau « ${ROLE_LABELS[access]} »`);
+    if (!hasRole(req.user.role, access)) throw new HttpError(403, 'Cette action demande le niveau « {role} »', undefined, (t) => ({ role: t(ROLE_LABELS[access]) }));
   });
 }
 

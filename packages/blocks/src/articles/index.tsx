@@ -1,7 +1,9 @@
+import { createT } from '@ologic/shared';
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { postsIn } from '../categories';
 import { defineBlock } from '../types';
-import { columnsStyle, formatDate, Placeholder, imageProps, gridSizes } from '../util';
+import { columnsStyle, formatDate, Placeholder, imageProps, gridSizes, localHref } from '../util';
 
 export const articles = defineBlock({
   type: 'articles',
@@ -31,12 +33,13 @@ export const articles = defineBlock({
     { key: 'paginate', label: 'Pagination', kind: 'toggle' },
   ],
   render: ({ props, ctx }) => {
+    const t = createT(ctx.lang);
     const all = props.category ? postsIn(ctx, props.category) : ctx.posts;
     const pages = Math.max(1, Math.ceil(all.length / props.limit));
     const page = props.paginate ? Math.min(ctx.pageNumber, pages) : 1;
     const shown = all.slice((page - 1) * props.limit, page * props.limit);
-    if (!shown.length) return ctx.mode === 'edit' ? <Placeholder ctx={ctx}>Aucun article publié pour l'instant</Placeholder> : <p className="ol-empty">Aucun article pour l'instant.</p>;
-    if (props.display === 'titles') return <ul className="ol-titles">{shown.map((p) => <li key={p._id}><a href={`/articles/${p.slug}`}>{p.title}</a></li>)}</ul>;
+    if (!shown.length) return ctx.mode === 'edit' ? <Placeholder ctx={ctx} text={msg("Aucun article publié pour l'instant")} /> : <p className="ol-empty">{t("Aucun article pour l'instant.")}</p>;
+    if (props.display === 'titles') return <ul className="ol-titles">{shown.map((p) => <li key={p._id}><a href={localHref(ctx, `/articles/${p.slug}`)}>{p.title}</a></li>)}</ul>;
     return (
       <>
         <div className={props.display === 'cards' ? 'ol-cards' : 'ol-list'} style={columnsStyle(props.columns)}>
@@ -44,7 +47,7 @@ export const articles = defineBlock({
             <article key={p._id} className="ol-card">
               {props.showImage && p.cover && <img {...imageProps(ctx, p.cover, gridSizes(3))} alt="" loading="lazy" />}
               <div className="ol-card-body">
-                <h3><a href={`/articles/${p.slug}`}>{p.title}</a></h3>
+                <h3><a href={localHref(ctx, `/articles/${p.slug}`)}>{p.title}</a></h3>
                 {props.showDate && p.publishedAt && <time dateTime={p.publishedAt}>{formatDate(p.publishedAt, ctx.language)}</time>}
                 {props.showExcerpt && p.excerpt && <p>{p.excerpt}</p>}
               </div>
@@ -52,10 +55,10 @@ export const articles = defineBlock({
           ))}
         </div>
         {props.paginate && pages > 1 && (
-          <nav className="ol-pagination" aria-label="Pages d'articles">
-            {page > 1 && <a href={`?page=${page - 1}`} rel="prev">Plus récents</a>}
+          <nav className="ol-pagination" aria-label={t("Pages d'articles")}>
+            {page > 1 && <a href={`?page=${page - 1}`} rel="prev">{t('Plus récents')}</a>}
             <span>{page} / {pages}</span>
-            {page < pages && <a href={`?page=${page + 1}`} rel="next">Plus anciens</a>}
+            {page < pages && <a href={`?page=${page + 1}`} rel="next">{t('Plus anciens')}</a>}
           </nav>
         )}
       </>

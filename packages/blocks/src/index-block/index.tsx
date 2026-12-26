@@ -1,3 +1,4 @@
+import { msg } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
 import { pageHref, Placeholder } from '../util';
@@ -25,7 +26,7 @@ export const indexBlock = defineBlock({
     const items =
       props.mode === 'toc'
         ? ctx.headings.filter((h) => h.level <= props.maxLevel).map((h) => ({ key: h.blockId, href: `#${h.anchor}`, text: h.text, level: h.level }))
-        : ctx.pages.map((p) => ({ key: p._id, href: pageHref(p), text: p.title, level: 1 }));
+        : ctx.pages.filter((p) => !p.untranslated).map((p) => ({ key: p._id, href: pageHref(p), text: p.title, level: 1 }));
     const min = Math.min(...items.map((i) => i.level));
     const List = props.ordered ? 'ol' : 'ul';
     return (
@@ -34,7 +35,7 @@ export const indexBlock = defineBlock({
         {items.length ? (
           <List>{items.map((i) => <li key={i.key} style={{ marginInlineStart: `${i.level - min}em` }}><a href={i.href}>{i.text}</a></li>)}</List>
         ) : (
-          <Placeholder ctx={ctx}>Aucun élément pour l'instant</Placeholder>
+          <Placeholder ctx={ctx} text={msg("Aucun élément pour l'instant")} />
         )}
       </nav>
     );

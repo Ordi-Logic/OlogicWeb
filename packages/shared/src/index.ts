@@ -20,3 +20,5 @@ export interface UpdateStatus {
 
 /** Élément de la corbeille, sans sa mise en page. */
 export interface TrashItem { _id: string; collection: 'pages' | 'posts'; title: string; slug: string; deletedAt: string; by: string }
+export * from './i18n';
+export * from './multilingual';
