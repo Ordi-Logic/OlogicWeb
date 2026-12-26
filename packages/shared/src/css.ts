@@ -90,6 +90,8 @@ export function layoutCss(layout: Layout, keepRows = false): string {
       out += responsive(`.b-${b.id}`, b.style);
       const css = safeCss(b.css);
       if (css) out += `.b-${b.id}{\n${css}}\n`;
+      // Les blocs d'un modèle gardent toujours des rangées compactes : on ne les place pas ici.
+      if (b.inner) out += layoutCss(b.inner);
     }
   }
   return out;

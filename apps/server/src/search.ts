@@ -1,8 +1,8 @@
 // Recherche du site : parcours des pages et des articles publiés, à chaque demande et sans index. Même code pour les deux modes de stockage.
 import sanitizeHtml from 'sanitize-html';
-import { fillPost, fillProps, fillVars, getBlock, type Vars } from '@ologic/blocks';
-import type { Block, Layout } from '@ologic/shared';
-import { publicContent } from './render/visibility';
+import { expandLayout, fillPost, fillProps, fillVars, getBlock, type Vars } from '@ologic/blocks';
+import type { Block, BlockTemplate, Layout } from '@ologic/shared';
+import { publicContent, publicLayout } from './render/visibility';
 import type { Store } from './store';
 
 export const SEARCH_PAGE_SIZE = 10;
@@ -29,6 +29,7 @@ const TEXT_KINDS = new Set(['text', 'textarea', 'richtext']);
 
 /** Textes saisis d'un bloc tels qu'affichés : ce que des données liées remplacent ne compte pas. */
 function blockText(block: Block, vars: Vars): string[] {
+  if (block.inner) return [layoutText(block.inner, vars)];
   const def = getBlock(block.type);
   if (!def || INTERFACE_BLOCKS.has(block.type)) return [];
   const props = fillProps(def, { ...(def.defaults as object), ...block.props }, vars);
@@ -50,7 +51,9 @@ function blockText(block: Block, vars: Vars): string[] {
   return out;
 }
 
-const layoutText = (layout: Layout, vars: Vars) => layout.sections.flatMap((s) => s.blocks.flatMap((b) => blockText(b, vars))).join(' ');
+function layoutText(layout: Layout, vars: Vars): string {
+  return layout.sections.flatMap((s) => s.blocks.flatMap((b) => blockText(b, vars))).join(' ');
+}
 
 /** Passage autour du premier mot trouvé, coupé entre deux mots. */
 export function excerptOf(text: string, terms: string[]): string {
@@ -73,7 +76,7 @@ export function excerptOf(text: string, terms: string[]): string {
   return (start > 0 ? '… ' : '') + clean.slice(start, end) + (end < clean.length ? ' …' : '');
 }
 
-async function candidates(store: Store, { vars, connected, homePageId }: SearchOptions): Promise<Candidate[]> {
+async function candidates(store: Store, { vars, connected, homePageId, templates, language }: SearchOptions): Promise<Candidate[]> {
   const [pages, posts] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }).toArray(),
     store.posts.find({ status: 'published' }).toArray(),
@@ -82,18 +85,21 @@ async function candidates(store: Store, { vars, connected, homePageId }: SearchO
     .filter((p) => !p.published!.seo?.noindex && (connected || p.published!.visibility !== 'members'))
     .map((p): Candidate => {
       // Le contenu réservé est retiré avant la recherche, pour qu'un visiteur ne puisse pas le deviner.
-      const content = connected ? p.published! : publicContent(p.published!);
+      const expanded = { ...p.published!, layout: expandLayout(p.published!.layout, templates, language) };
+      const content = connected ? expanded : publicContent(expanded);
       const title = fillVars(content.title, vars);
       return { title, href: p._id === homePageId ? '/' : `/${p.slug}`, text: layoutText(content.layout, { ...vars, page: title }), date: p.publishedAt ?? '' };
     });
   const fromPosts = posts.map((found): Candidate => {
     const p = fillPost(found, vars);
-    return { title: p.title, href: `/articles/${p.slug}`, text: `${p.excerpt} ${htmlText(p.html)}`, date: p.publishedAt ?? '' };
+    const expanded = expandLayout(p.layout, templates, language);
+    const body = `${htmlText(p.html)} ${layoutText(connected ? expanded : publicLayout(expanded), { ...vars, page: p.title })}`;
+    return { title: p.title, href: `/articles/${p.slug}`, text: `${p.excerpt} ${body}`, date: p.publishedAt ?? '' };
   });
   return [...fromPages, ...fromPosts];
 }
 
-export interface SearchOptions { vars: Vars; connected: boolean; homePageId: string; page: number }
+export interface SearchOptions { templates?: BlockTemplate[]; language: string; vars: Vars; connected: boolean; homePageId: string; page: number }
 
 /** Tous les mots doivent être présents; un mot dans le titre passe devant, puis le plus récent. */
 export async function search(store: Store, query: string, options: SearchOptions): Promise<SearchResults> {

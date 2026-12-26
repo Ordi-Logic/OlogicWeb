@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, type LucideIcon } from 'lucide-react';
+import { Boxes, Component, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, type LucideIcon } from 'lucide-react';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useRouteError } from 'react-router';
@@ -12,6 +12,7 @@ import './styles.css';
 
 const load = <K extends string>(fn: () => Promise<Record<K, React.ComponentType>>, name: K) => lazy(() => fn().then((m) => ({ default: m[name] })));
 const Editor = lazy(() => import('./editor/Editor'));
+const TemplateEditor = lazy(() => import('./editor/TemplateEditor'));
 const posts = () => import('./pages/Posts');
 const forms = () => import('./pages/Forms');
 const themes = () => import('./pages/Themes');
@@ -21,6 +22,7 @@ const Posts = load(posts, 'Posts'), PostEditor = load(posts, 'PostEditor');
 const Media = load(() => import('./pages/Media'), 'Media');
 const menus = () => import('./pages/Menus');
 const Menus = load(menus, 'Menus'), MenuEditor = load(menus, 'MenuEditor');
+const BlockTemplates = load(() => import('./pages/BlockTemplates'), 'BlockTemplates');
 const Categories = load(() => import('./pages/Categories'), 'Categories');
 const Forms = load(forms, 'Forms'), FormEditor = load(forms, 'FormEditor'), FormResponses = load(forms, 'FormResponses');
 const Themes = load(themes, 'Themes'), ThemeEditor = load(themes, 'ThemeEditor');
@@ -29,7 +31,7 @@ const Users = load(system, 'Users'), Account = load(system, 'Account'), Settings
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
   { title: 'Contenu', items: [['/pages', 'Pages', FileText], ['/articles', 'Articles', Newspaper], ['/categories', 'Catégories', Tags], ['/medias', 'Médias', Image], ['/menus', 'Menus', ListTree], ['/formulaires', 'Formulaires', ClipboardList]] },
-  { title: 'Apparence', items: [['/themes', 'Thèmes et CSS', Palette], ['/modeles', 'Modèles de page', LayoutTemplate]] },
+  { title: 'Apparence', items: [['/themes', 'Thèmes et CSS', Palette], ['/modeles', 'Modèles de page', LayoutTemplate], ['/blocs-modeles', 'Blocs modèles', Component]] },
   { title: 'Données', items: [['/collections', 'Collections', Boxes], ['/api', 'API externes', Plug], ['/base', 'Base de données', Database, 'admin']] },
   { title: 'Système', items: [['/reglages', 'Réglages', Cog], ['/utilisateurs', 'Utilisateurs', UsersIcon, 'admin'], ['/transfert', 'Import et export', ArrowLeftRight, 'admin']] },
 ];
@@ -76,10 +78,12 @@ const router = createBrowserRouter([
     { path: '/setup', element: <Setup /> },
     { element: <Guard />, children: [
       { path: '/pages/:id', element: <Editor /> },
+      { path: '/blocs-modeles/:id', element: <TemplateEditor /> },
       { element: <Shell />, children: [
         { index: true, element: <Navigate to="/pages" replace /> },
         { path: '/pages', element: <Pages /> },
         { path: '/modeles', element: <Templates /> },
+        { path: '/blocs-modeles', element: <BlockTemplates /> },
         { path: '/articles', element: <Posts /> },
         { path: '/articles/:id', element: <PostEditor /> },
         { path: '/medias', element: <Media /> },

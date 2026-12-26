@@ -3,10 +3,11 @@ import type { Store } from './store';
 
 /**
  * Convertit les données écrites par une version antérieure (démarrage et importation).
- * La catégorie saisie en texte sur un article devient une vraie catégorie.
+ * La catégorie saisie en texte sur un article devient une vraie catégorie, et les articles reçoivent une mise en page
+ * vide : leur texte reste dans `html` jusqu'à leur prochain enregistrement.
  */
 export async function upgradeData(store: Store): Promise<void> {
-  const posts = await store.posts.find({ $or: [{ categories: { $exists: false } }, { category: { $exists: true } }] }).toArray();
+  const posts = await store.posts.find({ $or: [{ categories: { $exists: false } }, { category: { $exists: true } }, { layout: { $exists: false } }] }).toArray();
   if (!posts.length) return;
   const known = await store.categories.find().toArray();
   for (const post of posts) {
@@ -26,6 +27,6 @@ export async function upgradeData(store: Store): Promise<void> {
       }
       ids.add(found._id);
     }
-    await store.posts.replaceOne({ _id: post._id }, { ...rest, categories: [...ids] });
+    await store.posts.replaceOne({ _id: post._id }, { ...rest, categories: [...ids], layout: post.layout ?? { sections: [] } });
   }
 }

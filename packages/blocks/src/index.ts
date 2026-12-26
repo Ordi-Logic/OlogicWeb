@@ -4,5 +4,6 @@ export * from './LayoutView';
 export * from './baseCss';
 export { formatDate, imageProps, pageHref } from './util';
 export * from './vars';
+export * from './templates';
 export * from './categories';
 export { menuNodes } from './menu';

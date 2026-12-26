@@ -19,6 +19,10 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-grid-contained{max-width:calc(var(--container) + 2*max(var(--space),16px))}
 .ol-b{min-width:0;border:0 solid var(--border)}
 .ol-b>:last-child,.ol-text>:last-child{margin-bottom:0}
+/* Intérieur d'un bloc modèle : sans les marges d'une page; les styles de ses sections gardent la priorité. */
+:where(.ol-b-modele) .ol-section,.ol-site-header :where(.ol-b-modele) .ol-section,.ol-site-footer :where(.ol-b-modele) .ol-section{padding:0}
+:where(.ol-b-modele) .ol-section+.ol-section{margin-top:var(--space)}
+:where(.ol-b-modele) .ol-grid{max-width:none;padding:0}
 .ol-b h1 a,.ol-b h2 a,.ol-b h3 a,.ol-b h4 a{color:inherit;text-decoration:none}
 .ol-b h1 a:hover,.ol-b h2 a:hover,.ol-b h3 a:hover,.ol-b h4 a:hover{text-decoration:underline}
 .ol-subtitle{margin-top:.75em;font-size:1.15em;opacity:.8}
@@ -110,6 +114,7 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-hp{position:absolute;left:-9999px}.ol-form-status{flex:1 1 100%;margin:0;font-weight:600}.ol-form-status:empty{display:none}
 .ol-form-status[data-state=error]{border-inline-start:4px solid #c62828;padding-inline-start:.75em}.ol-form-status[data-state=ok]{border-inline-start:4px solid var(--accent);padding-inline-start:.75em}
 .ol-table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:.6em .8em;border-bottom:1px solid var(--border);vertical-align:top}th{background:var(--ol-th-bg);color:var(--ol-th-text)}
+.ol-post>.ol-section{padding:0}.ol-post>.ol-section .ol-grid{max-width:none;padding:0}
 .ol-post{max-width:46rem;margin:0 auto;padding:calc(var(--space)*3) max(var(--space),16px)}.ol-post header{margin-bottom:calc(var(--space)*2)}.ol-post header p{color:var(--muted);margin:.75em 0 0}.ol-post .ol-cover{width:100%;border-radius:var(--radius);margin-bottom:calc(var(--space)*2)}
 /* La bannière et les vidéos gardent leurs couleurs sur image, quel que soit le thème. */
 .ol-hero{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1rem;overflow:hidden;border-radius:var(--radius);padding:calc(var(--space)*3) calc(var(--space)*2);background:var(--surface);text-align:start}

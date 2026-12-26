@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { newId, slugify, zMenu, zSettings, type Category, type DataSource, type Role } from '@ologic/shared';
+import { allBlocks, newId, slugify, zMenu, zSettings, type Category, type DataSource, type Layout, type Role } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { HttpError, notFound } from '../errors';
@@ -87,6 +87,20 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     beforeDelete: async (id) => void (await store.submissions.deleteMany({ formId: id })),
   });
   resource('templates', { write: 'ecriture' });
+  resource('blockTemplates', {
+    write: 'ecriture',
+    // Les blocs qui suivent le modèle disparaîtraient avec lui; ceux qui sont figés gardent leur copie.
+    beforeDelete: async (id) => {
+      const uses = (layout: Layout) => allBlocks(layout).some((b) => b.type === 'modele' && b.props.templateId === id && !b.props.frozen);
+      const [pages, posts, templates] = await Promise.all([store.pages.find().toArray(), store.posts.find().toArray(), store.templates.find().toArray()]);
+      const where = [
+        ...pages.filter((p) => uses(p.draft.layout) || (p.published && uses(p.published.layout))).map((p) => `page « ${p.draft.title} »`),
+        ...posts.filter((p) => uses(p.layout)).map((p) => `article « ${p.title} »`),
+        ...templates.filter((t) => uses(t.content.layout)).map((t) => `modèle de page « ${t.name} »`),
+      ];
+      if (where.length) throw new HttpError(409, `Ce bloc modèle est utilisé : ${where.slice(0, 5).join(', ')}${where.length > 5 ? ` et ${where.length - 5} autres` : ''}. Retirez-le d’abord.`);
+    },
+  });
   resource('contentTypes', {
     write: 'admin',
     beforeDelete: async (id) => void (await store.entries.deleteMany({ typeId: id })),

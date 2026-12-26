@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { RESERVED_SLUGS, SLUG_RE, zCss, zHref, zId, zImage, zStamps, zVisibility } from './common';
-import { zLayout } from './layout';
+import { allBlocks, zLayout } from './layout';
 import { PART_KEYS } from '../parts';
 
 /** `membre` n'a accès qu'au contenu réservé du site : placé en premier, `hasRole` lui refuse l'administration. */
@@ -58,6 +58,39 @@ export const zTemplate = z.object({
 });
 export type Template = z.infer<typeof zTemplate>;
 
+/* ---------- Blocs modèles ---------- */
+export const TEMPLATE_FIELD_TYPES = ['text', 'textarea', 'date', 'time', 'select'] as const;
+export const zTemplateField = z.object({
+  /** Utilisé dans les textes sous la forme `{{key}}`; prime sur la variable du site de même nom. */
+  key: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/, 'Nom de champ invalide : minuscules, chiffres et _'),
+  label: z.string().trim().min(1, 'Libellé du champ requis').max(200),
+  type: z.enum(TEMPLATE_FIELD_TYPES),
+  default: z.string().max(5000).default(''),
+  options: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+});
+export type TemplateField = z.infer<typeof zTemplateField>;
+
+/** Ce qu'un bloc figé copie de son modèle. */
+export const zTemplateContent = z.object({
+  fields: z
+    .array(zTemplateField)
+    .max(30)
+    .default([])
+    .refine((f) => new Set(f.map((x) => x.key)).size === f.length, 'Deux champs ont le même nom'),
+  layout: zLayout.prefault({}).refine((l) => allBlocks(l).every((b) => b.type !== 'modele'), 'Un bloc modèle ne peut pas en contenir un autre'),
+  css: z.string().max(20000).default(''),
+});
+export type TemplateContent = z.infer<typeof zTemplateContent>;
+export const zBlockTemplate = zTemplateContent.extend({
+  _id: zId,
+  name: zName,
+  description: z.string().max(500).default(''),
+  /** Vrai : les blocs insérés suivent le modèle. Faux : chacun garde la copie faite à son insertion. */
+  sync: z.boolean().default(true),
+  ...zStamps,
+});
+export type BlockTemplate = z.infer<typeof zBlockTemplate>;
+
 /* ---------- Catégories ---------- */
 export const zCategory = z.object({
   _id: zId,
@@ -88,7 +121,9 @@ export const zPost = z.object({
   categories: z.array(zId).max(20).default([]),
   /** Ancien champ unique, encore présent dans les exports antérieurs : converti à l'enregistrement. */
   category: z.string().trim().max(80).optional(),
+  /** Texte des articles antérieurs aux blocs; vide dès que `layout` contient des blocs. */
   html: z.string().max(500000).default(''),
+  layout: zLayout.prefault({}),
   status: z.enum(['draft', 'published']).default('draft'),
   publishedAt: z.string().nullable().default(null),
   author: z.string().max(200).default(''),

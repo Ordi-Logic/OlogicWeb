@@ -28,10 +28,15 @@ export async function exportData(store: Store, scope: 'site' | TransferCollectio
     if (id && !docs.length) throw notFound();
     data[scope] = docs;
     if (scope === 'contentTypes') data.entries = await docsOf(store, 'entries', { typeId: { $in: docs.map((d) => d._id) } });
-    // Une page exportée seule emporte ses formulaires et ses menus.
-    if (scope === 'pages' || scope === 'templates') {
-      const text = JSON.stringify(docs);
+    // Une page ou un article exporté seul emporte ses blocs modèles, formulaires et menus.
+    if (scope === 'pages' || scope === 'templates' || scope === 'posts' || scope === 'blockTemplates') {
+      let text = JSON.stringify(docs);
       const refs = (key: string) => [...text.matchAll(new RegExp(`"${key}":"([^"]+)"`, 'g'))].map((m) => m[1]);
+      if (scope !== 'blockTemplates') {
+        const used = await docsOf(store, 'blockTemplates', { _id: { $in: refs('templateId') } });
+        if (used.length) data.blockTemplates = used;
+        text += JSON.stringify(used);
+      }
       data.forms = await docsOf(store, 'forms', { _id: { $in: refs('formId') } });
       data.menus = await docsOf(store, 'menus', { _id: { $in: refs('menuId') } });
     }

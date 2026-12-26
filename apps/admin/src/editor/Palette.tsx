@@ -1,7 +1,9 @@
 import { Box, ClipboardList, Database, GalleryHorizontal, Heading, Image, LayoutGrid, ListCollapse, ListTree, Menu, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Video, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { BLOCKS, getBlock } from '@ologic/blocks';
-import { GRID_TEMPLATES, readingOrder } from '@ologic/shared';
+import { GRID_TEMPLATES, readingOrder, type BlockTemplate } from '@ologic/shared';
+import { useApi } from '../api';
 import { insertBlock, newSection } from './ops';
 import { edit, select, useEditor, type Drag } from './store';
 
@@ -17,9 +19,15 @@ const draggable = (drag: Drag, name: string) => ({
   onDragEnd: () => useEditor.setState({ drag: null, drop: null }),
 });
 
+/** La section visée : celle de l'emplacement choisi, sinon celle de la sélection. */
+function targetSection() {
+  const { target, selection, content } = useEditor.getState();
+  return target?.sectionId ?? (selection?.kind === 'section' ? selection.id : content.layout.sections.find((s) => s.blocks.some((b) => b.id === selection?.id))?.id) ?? null;
+}
+
 function addBlock(type: string) {
-  const { target, selection, content, device } = useEditor.getState();
-  const inSection = target?.sectionId ?? (selection?.kind === 'section' ? selection.id : content.layout.sections.find((s) => s.blocks.some((b) => b.id === selection?.id))?.id) ?? null;
+  const { target, device } = useEditor.getState();
+  const inSection = targetSection();
   let id = '';
   edit((c) => void (id = insertBlock(c, inSection, type, device, target?.placement)));
   select({ kind: 'block', id });
@@ -27,7 +35,9 @@ function addBlock(type: string) {
 
 export function Palette() {
   const [tab, setTab] = useState<'blocs' | 'grilles' | 'structure'>('blocs');
-  const { content, selection } = useEditor();
+  const { content, selection, template } = useEditor();
+  // Un bloc modèle ne peut pas en contenir un autre.
+  const templates = useApi<BlockTemplate[]>('blockTemplates', !template).data ?? [];
   return (
     <aside className="panel palette" aria-label="Palette">
       <div className="tabs" role="tablist">
@@ -36,11 +46,22 @@ export function Palette() {
       <div className="panel-body">
         {tab === 'blocs' && (
           <div className="palette-list">
-            {BLOCKS.map((b) => {
+            {BLOCKS.filter((b) => b.type !== 'modele').map((b) => {
               const Icon = ICONS[b.icon] ?? Box;
               return <button key={b.type} type="button" className="palette-item" title={b.description} data-type={b.type} onClick={() => addBlock(b.type)} {...draggable({ kind: 'new', type: b.type, span: b.defaultSpan }, b.label)}><Icon size={18} />{b.label}</button>;
             })}
             <p className="hint">Glissez un bloc dans la page, ou cliquez pour l'ajouter à la section choisie.</p>
+            {!template && (
+              <>
+                <h3>Blocs modèles</h3>
+                {templates.map((t) => (
+                  <button key={t._id} type="button" className="palette-item" title={t.description} data-template={t._id}
+                    onClick={() => useEditor.setState({ pending: { templateId: t._id, sectionId: targetSection(), placement: useEditor.getState().target?.placement } })}
+                    {...draggable({ kind: 'new', type: 'modele', span: 12, templateId: t._id }, t.name)}><Box size={18} />{t.name}</button>
+                ))}
+                {!templates.length && <p className="hint">Aucun pour l'instant. <Link to="/blocs-modeles">Créer un bloc modèle</Link></p>}
+              </>
+            )}
           </div>
         )}
         {tab === 'grilles' && (
@@ -67,7 +88,7 @@ export function Palette() {
             {content.layout.sections.map((s) => (
               <li key={s.id}>
                 <button type="button" aria-current={selection?.id === s.id || undefined} onClick={() => select({ kind: 'section', id: s.id })}>{s.name || 'Section'}</button>
-                <ol>{readingOrder(s.blocks).map((b) => <li key={b.id}><button type="button" aria-current={selection?.id === b.id || undefined} onClick={() => select({ kind: 'block', id: b.id })}>{getBlock(b.type)?.label ?? b.type}{typeof b.props.text === 'string' && b.props.text && <small> {b.props.text}</small>}</button></li>)}</ol>
+                <ol>{readingOrder(s.blocks).map((b) => <li key={b.id}><button type="button" aria-current={selection?.id === b.id || undefined} onClick={() => select({ kind: 'block', id: b.id })}>{templates.find((t) => t._id === b.props.templateId)?.name ?? getBlock(b.type)?.label ?? b.type}{typeof b.props.text === 'string' && b.props.text && <small> {b.props.text}</small>}</button></li>)}</ol>
               </li>
             ))}
           </ol>

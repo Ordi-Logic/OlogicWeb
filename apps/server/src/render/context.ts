@@ -1,5 +1,5 @@
-import { collectHeadings, dateVars, fillPost, type RenderContext } from '@ologic/blocks';
-import { zMenu, zSettings, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { collectHeadings, dateVars, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
+import { allBlocks, zMenu, zSettings, type Content, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 
@@ -18,12 +18,13 @@ function menuFor(menu: Menu, connected: boolean): Menu {
 
 /** Tout ce dont les blocs ont besoin, sauf les données liées et les titres propres à une page. */
 export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; role?: Role } | null = null): Promise<RenderContext> {
-  const [pages, menus, forms, posts, categories] = await Promise.all([
+  const [pages, menus, forms, posts, categories, blockTemplates] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
     store.forms.find().toArray(),
-    store.posts.find({ status: 'published' }, { projection: { html: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
+    store.posts.find({ status: 'published' }, { projection: { html: 0, layout: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
     store.categories.find().sort({ name: 1 }).toArray(),
+    store.blockTemplates.find().sort({ name: 1 }).toArray(),
   ]);
   const vars = {
     ...Object.fromEntries(settings.variables.map((v) => [v.name, v.value])),
@@ -40,6 +41,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     // La lecture complète les menus enregistrés avant l'ajout de nouveaux réglages.
     menus: menus.map((m) => zMenu.parse(m)).map((m) => (mode === 'edit' ? m : menuFor(m, Boolean(viewer)))),
     forms,
+    blockTemplates,
     posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => fillPost({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt }, vars)),
     categories: categories.map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
     viewer: mode === 'public' && viewer ? { name: viewer.name, staff: Boolean(viewer.role && viewer.role !== 'membre') } : null,
@@ -57,7 +59,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
 }
 
 export async function withLayouts(ctx: RenderContext, data: DataService, main: Layout, others: Layout[], onError?: (id: string, message: string) => void): Promise<RenderContext> {
-  const blocks = [main, ...others].flatMap((l) => l.sections.flatMap((s) => s.blocks));
+  const blocks = [main, ...others].flatMap(allBlocks);
   const rows = await data.resolveAll(blocks, onError);
   return { ...ctx, data: rows, headings: collectHeadings(main, rows, { ...ctx.vars, page: ctx.title }) };
 }
@@ -66,3 +68,7 @@ export async function getZones(store: Store): Promise<{ header: Page | null; foo
   const [header, footer] = await Promise.all([store.pages.findOne({ kind: 'header' }), store.pages.findOne({ kind: 'footer' })]);
   return { header, footer };
 }
+
+/** Déplie les blocs modèles d'un contenu, avant de retirer ce qui est réservé et de calculer le reste. */
+export const expandContent = <C extends Content | null>(content: C, ctx: Pick<RenderContext, 'blockTemplates' | 'language'>): C =>
+  content && { ...content, layout: expandLayout(content.layout, ctx.blockTemplates, ctx.language) };

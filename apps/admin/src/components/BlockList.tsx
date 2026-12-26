@@ -1,0 +1,77 @@
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { BLOCKS, getBlock, templateProps } from '@ologic/blocks';
+import { newId, type Block, type BlockTemplate, type Layout, type Post } from '@ologic/shared';
+import { useApi } from '../api';
+import { newBlock } from '../editor/ops';
+import { PropFields } from '../editor/PropFields';
+import { Button, moveItem } from '../ui';
+import { TemplateBlockFields } from './TemplateForm';
+
+/** Sans intérêt dans un article (navigation, connexion) ou sans réglage possible hors de l'éditeur visuel (données liées). */
+const EXCLUDED = new Set(['modele', 'menu', 'footer', 'login', 'datalist', 'table']);
+
+const place = (row: number) => ({ desktop: { col: 1, span: 12, row, rowSpan: 1 } });
+const create = (type: string, props: Record<string, unknown> = {}): Block => {
+  const block = newBlock(type, place(1).desktop);
+  return { ...block, props: { ...block.props, ...props } };
+};
+
+/** Les blocs d'un article, dans l'ordre. Un article antérieur aux blocs devient un seul paragraphe. */
+export function postBlocks(post: Pick<Post, 'html' | 'layout'>): Block[] {
+  const blocks = post.layout.sections.flatMap((s) => s.blocks);
+  return blocks.length ? blocks : [create('paragraph', { html: post.html })];
+}
+
+/** Une section unique, les blocs empilés en pleine largeur. */
+export const postLayout = (blocks: Block[], previous: Layout): Layout => {
+  const section = previous.sections[0] ?? { id: newId(), name: '', zones: [], width: 'contained' as const, style: {}, blocks: [] };
+  return { sections: [{ ...section, blocks: blocks.map((b, i) => ({ ...b, layout: place(i + 1) })) }] };
+};
+
+export function BlockList({ blocks, canEdit, onChange }: { blocks: Block[]; canEdit: boolean; onChange: (fn: (blocks: Block[]) => Block[]) => void }) {
+  const templates = useApi<BlockTemplate[]>('blockTemplates').data ?? [];
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setClosed((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
+  const setProps = (id: string, fn: (props: Record<string, unknown>) => Record<string, unknown>) => onChange((list) => list.map((b) => (b.id === id ? { ...b, props: fn(b.props) } : b)));
+  const add = (block: Block) => onChange((list) => [...list, block]);
+
+  return (
+    <div className="block-list">
+      {blocks.map((b, i) => {
+        const def = getBlock(b.type);
+        const label = (b.type === 'modele' && templates.find((t) => t._id === b.props.templateId)?.name) || def?.label || b.type;
+        const open = !closed.has(b.id);
+        const name = `${label} (bloc ${i + 1})`;
+        return (
+          <section key={b.id} className="block-item" aria-label={name} data-type={b.type}>
+            <header>
+              <button type="button" className="block-name" aria-expanded={open} onClick={() => toggle(b.id)}>{open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}{label}</button>
+              {canEdit && (
+                <span className="row">
+                  <Button variant="ghost" icon={<ArrowUp size={15} />} aria-label={`Monter : ${name}`} title="Monter" disabled={!i} onClick={() => onChange((list) => moveItem(list, i, -1))} />
+                  <Button variant="ghost" icon={<ArrowDown size={15} />} aria-label={`Descendre : ${name}`} title="Descendre" disabled={i === blocks.length - 1} onClick={() => onChange((list) => moveItem(list, i, 1))} />
+                  <Button variant="ghost" icon={<Copy size={15} />} aria-label={`Dupliquer : ${name}`} title="Dupliquer" onClick={() => onChange((list) => list.toSpliced(i + 1, 0, { ...structuredClone(b), id: newId() }))} />
+                  <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={`Retirer : ${name}`} title="Retirer" onClick={() => onChange((list) => list.filter((x) => x.id !== b.id))} />
+                </span>
+              )}
+            </header>
+            {open && (
+              <div className="block-body">
+                {b.type === 'modele' ? <TemplateBlockFields props={b.props} onChange={(props) => setProps(b.id, () => props)} />
+                  : def && <PropFields def={def} props={b.props} blockId={b.id} readOnly={!canEdit} onChange={(k, v) => setProps(b.id, (props) => ({ ...props, [k]: v }))} />}
+              </div>
+            )}
+          </section>
+        );
+      })}
+      {canEdit && (
+        <fieldset className="block-add">
+          <legend>Ajouter un bloc</legend>
+          {BLOCKS.filter((d) => !EXCLUDED.has(d.type)).map((d) => <Button key={d.type} title={d.description} onClick={() => add(create(d.type, d.type === 'paragraph' ? { html: '' } : {}))}>{d.label}</Button>)}
+          {templates.map((t) => <Button key={t._id} variant="primary" title={t.description} onClick={() => add(create('modele', templateProps(t, {})))}>{t.name}</Button>)}
+        </fieldset>
+      )}
+    </div>
+  );
+}

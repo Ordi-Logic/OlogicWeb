@@ -4,7 +4,7 @@ export const FORMAT = 'ologicweb';
 export const FORMAT_VERSION = 1;
 
 /** Collections échangeables, dans l'ordre d'importation (les types avant leurs entrées). */
-export const TRANSFER_COLLECTIONS = ['themes', 'categories', 'menus', 'forms', 'contentTypes', 'entries', 'dataSources', 'templates', 'posts', 'pages'] as const;
+export const TRANSFER_COLLECTIONS = ['themes', 'categories', 'menus', 'forms', 'contentTypes', 'entries', 'dataSources', 'blockTemplates', 'templates', 'posts', 'pages'] as const;
 export type TransferCollection = (typeof TRANSFER_COLLECTIONS)[number];
 
 const zDocs = z.array(z.record(z.string(), z.unknown())).max(20000).optional();

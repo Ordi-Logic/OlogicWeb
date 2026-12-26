@@ -1,6 +1,6 @@
 import sanitizeHtml from 'sanitize-html';
 import { getBlock } from '@ologic/blocks';
-import { entryValuesSchema, isSafeHref, type ContentType, type Layout } from '@ologic/shared';
+import { entryValuesSchema, isSafeHref, type ContentType, type Layout, type TemplateContent } from '@ologic/shared';
 import { HttpError } from './errors';
 
 const TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'a', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'hr', 'img', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'sub', 'sup'];
@@ -29,6 +29,9 @@ export function cleanLayout(layout: Layout): Layout {
         const def = getBlock(b.type);
         if (!def) throw new HttpError(400, `Type de bloc inconnu : ${b.type}`);
         const props = def.schema.parse(b.props) as Record<string, unknown>;
+        // La copie qu'un bloc modèle figé transporte vient du navigateur : elle se nettoie comme le reste.
+        const frozen = b.type === 'modele' ? (props.frozen as TemplateContent | null) : null;
+        if (frozen) props.frozen = { ...frozen, layout: cleanLayout(frozen.layout) };
         for (const path of def.htmlProps ?? []) {
           const [key, sub] = path.split('.');
           if (!sub) props[key] = cleanHtml(String(props[key] ?? ''));

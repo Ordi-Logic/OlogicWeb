@@ -42,7 +42,7 @@ test('image, menu, article et formulaire', async ({ admin, ready }) => {
 
   await admin.goto(`${ready.url}/admin/articles/nouveau`);
   await admin.getByLabel('Titre', { exact: true }).fill('Premier billet');
-  await admin.getByRole('textbox', { name: "Texte de l'article" }).fill('Contenu du billet');
+  await admin.getByRole('textbox', { name: 'Texte', exact: true }).fill('Contenu du billet');
   await admin.getByRole('button', { name: 'Choisir une image' }).click();
   await admin.getByRole('button', { name: 'photo.png' }).click();
   await admin.getByRole('button', { name: 'Publier' }).click();

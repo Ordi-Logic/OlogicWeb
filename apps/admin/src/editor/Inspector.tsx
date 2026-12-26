@@ -1,15 +1,18 @@
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { getBlock } from '@ologic/blocks';
 import { effectivePlacements, slugify, zSlug, type Block, type Section, type Style } from '@ologic/shared';
 import { useCan } from '../api';
 import { CodeEditor } from '../components/CodeEditor';
 import { ImageInput } from '../components/MediaPicker';
+import { TemplateBlockFields } from '../components/TemplateForm';
 import { Button, Empty, Field, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
 import { DataPanel } from './DataPanel';
 import { findBlock, placeBlock } from './ops';
 import { PropFields } from './PropFields';
-import { edit, useEditor } from './store';
+import { edit, select, useEditor } from './store';
 import { StylePanel } from './StylePanel';
+import { TemplateInspector } from './TemplateInspector';
 
 const DEVICE_LABEL = { desktop: 'ordinateur', tablet: 'tablette', mobile: 'mobile' };
 /** « Tout le monde » n'enregistre rien : c'est la valeur par défaut. */
@@ -36,7 +39,8 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
       <h2 className="panel-title">{def?.label ?? block.type}</h2>
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[['contenu', 'Contenu'], ['disposition', 'Disposition'], ['style', 'Style'], ...(def?.bindable ? [['donnees', 'Données'] as [Tab, string]] : []), ['css', 'CSS']]} />
       <div className="panel-body" key={block.id}>
-        {tab === 'contenu' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>Bloc inconnu</Empty>)}
+        {tab === 'contenu' && block.type === 'modele' && <TemplateBlockFields props={block.props} onChange={(props, key) => update((b) => void (b.props = props), key)} />}
+        {tab === 'contenu' && block.type !== 'modele' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>Bloc inconnu</Empty>)}
         {tab === 'disposition' && (
           <>
             <VisibilityField value={block.visibility} onChange={(v) => update((b) => void (b.visibility = v), 'visibility')} />
@@ -87,6 +91,12 @@ function SectionInspector({ section }: { section: Section }) {
   );
 }
 
+/** Réglages affichés quand rien n'est sélectionné. */
+function DocumentInspector() {
+  const template = useEditor((s) => s.template);
+  return template ? <TemplateInspector /> : <PageInspector />;
+}
+
 function PageInspector() {
   const { content, slug, page } = useEditor();
   const [tab, setTab] = useState<'page' | 'css'>('page');
@@ -122,14 +132,20 @@ function PageInspector() {
 }
 
 export function Inspector({ errors }: { errors: Record<string, string> }) {
-  const { content, selection } = useEditor();
+  const { content, selection, page, template } = useEditor();
   const canEdit = useCan('ecriture');
   const found = selection?.kind === 'block' ? findBlock(content, selection.id) : null;
   const section = selection?.kind === 'section' ? content.layout.sections.find((s) => s.id === selection.id) : null;
   return (
     <aside className="panel inspector" aria-label="Propriétés">
+      {/* Hors du fieldset : la navigation reste possible en lecture seule. */}
+      {(found || section) && (
+        <button type="button" className="inspector-back" onClick={() => select(null)}>
+          <ArrowLeft size={15} />{template ? 'Réglages du modèle' : page?.kind === 'page' ? 'Réglages de la page' : 'Réglages de la zone'}
+        </button>
+      )}
       <fieldset className="plain" disabled={!canEdit}>
-        {found ? <BlockInspector block={found.block} section={found.section} error={errors[found.block.id]} /> : section ? <SectionInspector section={section} /> : <PageInspector />}
+        {found ? <BlockInspector block={found.block} section={found.section} error={errors[found.block.id]} /> : section ? <SectionInspector section={section} /> : <DocumentInspector />}
       </fieldset>
     </aside>
   );

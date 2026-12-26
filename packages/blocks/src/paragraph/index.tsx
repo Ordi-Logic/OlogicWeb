@@ -9,7 +9,7 @@ export const paragraph = defineBlock({
   icon: 'Pilcrow',
   description: 'Texte mis en forme, avec bouton optionnel',
   schema: z.object({
-    html: z.string().max(200000).default(''),
+    html: z.string().max(500000).default(''),
     buttonLabel: z.string().max(100).default(''),
     buttonHref: zHref.default(''),
     buttonStyle: z.enum(['solid', 'outline']).default('solid'),

@@ -21,6 +21,7 @@ export interface EditorHooks {
 const BlockContent = memo(function BlockContent({ block, ctx }: { block: Block; ctx: RenderContext }) {
   const def = getBlock(block.type);
   if (!def) return <Placeholder ctx={ctx}>Type de bloc inconnu : {block.type}</Placeholder>;
+  if (block.type === 'modele') return block.inner ? <LayoutView layout={block.inner} ctx={ctx} /> : <Placeholder ctx={ctx}>Bloc modèle introuvable</Placeholder>;
   // Les variables portent sur les textes saisis, avant que les données liées les remplacent.
   const own = fillProps(def, { ...def.defaults, ...block.props }, { ...ctx.vars, page: ctx.title });
   const row = block.binding && !def.bindsList ? ctx.data[block.id]?.[0] : undefined;
@@ -49,17 +50,21 @@ export function LayoutView({ layout, ctx, editor }: { layout: Layout; ctx: Rende
 export function collectHeadings(layout: Layout, data: RenderContext['data'] = {}, vars: Vars = {}): Heading[] {
   const used = new Set<string>();
   const out: Heading[] = [];
-  for (const s of layout.sections)
-    for (const b of readingOrder(s.blocks)) {
-      if (b.type !== 'title' && b.type !== 'hero') continue;
-      const text = String((b.binding && data[b.id]?.[0]?.text) || fillVars(String(b.props.text || ''), vars)).trim();
-      if (!text) continue;
-      const base = slugify(text) || 'section';
-      let anchor = base;
-      for (let n = 2; used.has(anchor); n++) anchor = `${base}-${n}`;
-      used.add(anchor);
-      out.push({ blockId: b.id, anchor, level: Number(b.props.level ?? (b.type === 'hero' ? 1 : 2)), text });
-    }
+  const walk = (inside: Layout) => {
+    for (const s of inside.sections)
+      for (const b of readingOrder(s.blocks)) {
+        if (b.inner) walk(b.inner);
+        if (b.type !== 'title' && b.type !== 'hero') continue;
+        const text = String((b.binding && data[b.id]?.[0]?.text) || fillVars(String(b.props.text || ''), vars)).trim();
+        if (!text) continue;
+        const base = slugify(text) || 'section';
+        let anchor = base;
+        for (let n = 2; used.has(anchor); n++) anchor = `${base}-${n}`;
+        used.add(anchor);
+        out.push({ blockId: b.id, anchor, level: Number(b.props.level ?? (b.type === 'hero' ? 1 : 2)), text });
+      }
+  };
+  walk(layout);
   return out;
 }
 

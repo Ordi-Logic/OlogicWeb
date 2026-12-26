@@ -6,7 +6,7 @@ const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 
 /** Remplace `{{nom}}`. Une variable inconnue reste telle quelle, pour que la faute de frappe se voie. */
 export const fillVars = (text: string, vars: Vars, html = false): string =>
-  text.replace(/\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/g, (found, name: string) => (Object.hasOwn(vars, name) ? (html ? escape(vars[name]) : vars[name]) : found));
+  text.replace(/\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/g, (found, name: string) => (Object.hasOwn(vars, name) ? (html ? escape(vars[name]).replace(/\r?\n/g, '<br>') : vars[name]) : found));
 
 /** Valeurs des variables de date; `timeZone` vide : fuseau de la machine qui affiche. */
 export function dateVars(language: string, timeZone: string, now = new Date()): Vars {

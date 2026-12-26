@@ -1,4 +1,4 @@
-import { zCategory, zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPost, zTemplate, zTheme, type Category, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Post, type Template, type Theme, type TransferCollection } from '@ologic/shared';
+import { zBlockTemplate, zCategory, zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPost, zTemplate, zTheme, type BlockTemplate, type Category, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Post, type Template, type Theme, type TransferCollection } from '@ologic/shared';
 import { cleanEntryValues, cleanHtml, cleanLayout } from './sanitize';
 import { HttpError } from './errors';
 import type { Store } from './store';
@@ -8,7 +8,7 @@ export const cleanContent = (c: Content): Content => ({ ...c, layout: cleanLayou
 type TypeLookup = (id: string) => Promise<ContentType | null | undefined>;
 
 export interface Docs {
-  categories: Category; pages: Page; templates: Template; posts: Post; entries: Entry; themes: Theme; menus: Menu; forms: Form; contentTypes: ContentType; dataSources: DataSource;
+  categories: Category; pages: Page; templates: Template; posts: Post; entries: Entry; themes: Theme; menus: Menu; forms: Form; contentTypes: ContentType; dataSources: DataSource; blockTemplates: BlockTemplate;
 }
 
 /** Seul chemin d'écriture des contenus : API, import et navigateur de données passent tous ici. */
@@ -26,7 +26,11 @@ async function normalizeAny(collection: TransferCollection, doc: unknown, findTy
     }
     case 'posts': {
       const p = zPost.parse(doc);
-      return { ...p, html: cleanHtml(p.html) };
+      return { ...p, html: cleanHtml(p.html), layout: cleanLayout(p.layout) };
+    }
+    case 'blockTemplates': {
+      const t = zBlockTemplate.parse(doc);
+      return { ...t, layout: cleanLayout(t.layout) };
     }
     case 'entries': {
       const e = zEntry.parse(doc);

@@ -70,7 +70,8 @@ export const zBlock = z.object({
   visibility: zVisibility,
   layout: z.object({ desktop: zPlacement, tablet: zPlacement.optional(), mobile: zPlacement.optional() }),
 });
-export type Block = z.infer<typeof zBlock>;
+/** `inner` : contenu déplié d'un bloc modèle, calculé à l'affichage et jamais enregistré. */
+export type Block = z.infer<typeof zBlock> & { inner?: Layout };
 
 export const zSection = z.object({
   id: zId,
@@ -82,7 +83,7 @@ export const zSection = z.object({
   style: zResponsiveStyle.default({}),
   blocks: z.array(zBlock).max(200).default([]),
 });
-export type Section = z.infer<typeof zSection>;
+export type Section = Omit<z.infer<typeof zSection>, 'blocks'> & { blocks: Block[] };
 
 export const zLayout = z.object({ sections: z.array(zSection).max(100).default([]) }).superRefine((l, ctx) => {
   const seen = new Set<string>();
@@ -92,4 +93,7 @@ export const zLayout = z.object({ sections: z.array(zSection).max(100).default([
       seen.add(id);
     }
 });
-export type Layout = z.infer<typeof zLayout>;
+export type Layout = { sections: Section[] };
+
+/** Tous les blocs d'une mise en page, y compris ceux des blocs modèles dépliés. */
+export const allBlocks = (layout: Layout): Block[] => layout.sections.flatMap((s) => s.blocks.flatMap((b) => (b.inner ? [b, ...allBlocks(b.inner)] : [b])));

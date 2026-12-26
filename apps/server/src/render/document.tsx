@@ -12,12 +12,14 @@ interface DocumentArgs {
   footer: Content | null;
   content: Content | null;
   children?: ReactNode;
+  /** Mises en page affichées par `children`, pour leur CSS. */
+  extra?: Pick<Content, 'layout' | 'css'>[];
   head: { title: string; description?: string; image?: string; noindex?: boolean; canonical?: string; type?: string };
   notice?: string;
 }
 
-export function renderDocument({ settings, theme, ctx, header, footer, content, children, head, notice }: DocumentArgs): string {
-  const css = pageCss(theme, [header, footer, content].filter((c) => c !== null));
+export function renderDocument({ settings, theme, ctx, header, footer, content, children, extra = [], head, notice }: DocumentArgs): string {
+  const css = pageCss(theme, [header, footer, content, ...extra].filter((c) => c !== null));
   const title = head.title === settings.siteName ? head.title : `${head.title} · ${settings.siteName}`;
   const absolute = (u: string) => (u.startsWith('/') && head.canonical ? new URL(u, head.canonical).href : u);
   return (
@@ -63,7 +65,7 @@ export function PostView({ post, ctx }: { post: Post; ctx: RenderContext }) {
         </p>
       </header>
       {post.cover && <img className="ol-cover" {...imageProps(ctx, post.cover, '(max-width: 46rem) 100vw, 46rem')} alt="" />}
-      <div className="ol-text" dangerouslySetInnerHTML={{ __html: post.html }} />
+      {post.layout.sections.some((s) => s.blocks.length) ? <LayoutView layout={post.layout} ctx={ctx} /> : <div className="ol-text" dangerouslySetInnerHTML={{ __html: post.html }} />}
     </article>
   );
 }

@@ -97,6 +97,18 @@ Le bloc Tableau affiche jusqu'à 1000 lignes d'une collection ou d'une API. La r
 
 Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. Le lecteur YouTube ou Vimeo n'est chargé qu'au clic du visiteur ; ces deux domaines sont les seuls autorisés en cadre par la politique de sécurité (`apps/server/src/app.ts`).
 
+### Blocs modèles
+
+Un bloc modèle est un format réutilisable, fait de un ou plusieurs blocs, avec des champs à remplir : par exemple une activité dont seuls la date, l'heure et le lieu changent. Dans « Blocs modèles », créez-le, ajoutez ses champs (texte, texte long, date, heure ou liste de choix), composez-le dans l'éditeur visuel et écrivez `{{nom}}` là où la valeur doit paraître, puis « Enregistrer ». Le nom d'un champ prime sur la variable du site de même nom.
+
+Dans une page, choisissez le bloc modèle dans la palette : son formulaire s'ouvre à l'insertion, et les valeurs restent modifiables ensuite. Dans un article, ajoutez-le à la liste des blocs.
+
+La case « Mettre à jour les blocs déjà insérés » décide du sort des blocs : cochée, ils suivent le modèle ; décochée, chacun garde le format du moment de son insertion, et « Reprendre le format actuel » le met à jour à la demande. Changer la case ne touche pas les blocs déjà insérés. Un modèle suivi par des blocs ne peut pas être supprimé. Un bloc modèle ne peut pas en contenir un autre, et les champs ne remplacent pas les liens ni les images.
+
+### Articles
+
+Le texte d'un article est une liste de blocs placés l'un sous l'autre. « Aperçu » enregistre le brouillon et l'affiche avant publication. Un article écrit avec une version antérieure s'ouvre comme un seul paragraphe.
+
 ### Menus et catégories
 
 « Menus » présente la liste des menus ; chacun s'ouvre pour être configuré. Un élément pointe vers une page, une catégorie d'articles ou une adresse libre, et peut avoir des sous-éléments sur deux étages. Le sous-menu s'affiche en liste déroulante ou en panneau, ouvert sous son élément : chaque sous-élément qui a des liens y forme une colonne titrée. Dans un panneau, chaque lien peut avoir une description, et la description de l'élément principal sert de titre au panneau. Un élément « Catégorie » peut aussi placer ses sous-catégories en sous-menu (« Sous-catégories en sous-menu »), avec leurs descriptions. « Visible par » montre un élément à tout le monde, aux seules personnes connectées ou aux seuls visiteurs. Dans l'éditeur, le chevron d'un élément le réduit à une ligne ; « Tout réduire » donne le plan du menu entier. Au toucher et au clavier, les sous-menus s'ouvrent avec le chevron ; sur mobile, tout est déplié.

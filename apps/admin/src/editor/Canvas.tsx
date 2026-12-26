@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { getBlock, type EditorHooks, type RenderContext } from '@ologic/blocks';
+import { expandLayout, getBlock, type EditorHooks, type RenderContext } from '@ologic/blocks';
 import { effectivePlacements, freeZones, GRID_TEMPLATES, overlaps, type Block, type Box, type Content, type Device, type Placement, type Section, type Theme } from '@ologic/shared';
 import { clampPlacement, duplicateBlock, duplicateSection, findBlock, insertBlock, moveBlock, moveSection, newSection, nudge, placeBlock, removeBlock } from './ops';
 import { SiteFrame } from './SiteFrame';
@@ -47,6 +47,7 @@ export function finishDrop(sectionId: string | null, drop: Drop) {
   }
   if (!sectionId || !('placement' in drop)) return;
   if (drag.kind === 'move') return edit((c) => moveBlock(c, drag.id, sectionId, device, drop.placement));
+  if (drag.templateId) return void useEditor.setState({ pending: { templateId: drag.templateId, sectionId, placement: drop.placement } });
   let id = '';
   edit((c) => void (id = insertBlock(c, sectionId, drag.type, device, drop.placement)));
   select({ kind: 'block', id });
@@ -164,6 +165,12 @@ export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; 
 export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null; canEdit: boolean }) {
   const { content, page, device, selection, drag, drop, target } = useEditor();
 
+  // Les blocs modèles s'affichent dépliés; les modifications portent sur la mise en page brute.
+  const shown = useMemo(() => {
+    const expand = <C extends Content | null>(c: C): C => c && { ...c, layout: expandLayout(c.layout, ctx.blockTemplates, ctx.language) };
+    return { content: expand(content), header: expand(header), footer: expand(footer) };
+  }, [content, header, footer, ctx.blockTemplates, ctx.language]);
+
   const hooks = useMemo<EditorHooks>(() => {
     const selected = (id: string) => (selection?.id === id ? 'true' : undefined);
     return {
@@ -183,7 +190,7 @@ export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderCon
       }),
       sectionExtra: (s) => {
         const list = content.layout.sections;
-        const i = list.indexOf(s);
+        const i = list.findIndex((x) => x.id === s.id);
         const line = drop && 'sectionIndex' in drop ? drop.sectionIndex : -1;
         return (
           <>
@@ -253,13 +260,14 @@ export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderCon
   }, [selection, content, drag, drop, target, device, canEdit]);
 
   return (
-    <SiteFrame content={content} kind={page?.kind} ctx={ctx} theme={theme} header={header} footer={footer} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>
+    <SiteFrame content={shown.content} kind={page?.kind} ctx={ctx} theme={theme} header={shown.header} footer={shown.footer} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>
       {!content.layout.sections.length && (
         <div className="ed-empty" onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => {
           e.preventDefault();
           const d = useEditor.getState().drag;
           if (d?.kind === 'grid') return finishDrop(null, { sectionIndex: 0 });
-          if (d?.kind === 'new') edit((c) => void insertBlock(c, null, d.type, 'desktop'));
+          if (d?.kind === 'new' && d.templateId) useEditor.setState({ pending: { templateId: d.templateId, sectionId: null } });
+          else if (d?.kind === 'new') edit((c) => void insertBlock(c, null, d.type, 'desktop'));
           useEditor.setState({ drag: null, drop: null });
         }}>La page est vide. Glissez une grille ou un bloc ici.</div>
       )}

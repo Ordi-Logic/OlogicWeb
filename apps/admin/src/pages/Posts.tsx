@@ -1,10 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { categoryTree, slugify, type Category, type Post } from '@ologic/shared';
+import { categoryTree, slugify, type Block, type Category, type Post } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
 import { ImageInput } from '../components/MediaPicker';
-import { RichText } from '../components/RichText';
+import { BlockList, postBlocks, postLayout } from '../components/BlockList';
 import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, showError, TextArea, TextField, toast } from '../ui';
 
 export function Posts() {
@@ -37,8 +37,8 @@ export function Posts() {
   );
 }
 
-type Draft = Pick<Post, 'title' | 'slug' | 'excerpt' | 'cover' | 'categories' | 'html' | 'author' | 'status' | 'publishedAt'>;
-const BLANK: Draft = { title: '', slug: '', excerpt: '', cover: '', categories: [], html: '', author: '', status: 'draft', publishedAt: null };
+type Draft = Pick<Post, 'title' | 'slug' | 'excerpt' | 'cover' | 'categories' | 'html' | 'layout' | 'author' | 'status' | 'publishedAt'>;
+const BLANK: Draft = { title: '', slug: '', excerpt: '', cover: '', categories: [], html: '', layout: { sections: [] }, author: '', status: 'draft', publishedAt: null };
 
 function CategoryPicker({ value, canEdit, onChange }: { value: string[]; canEdit: boolean; onChange: (v: string[]) => void }) {
   const categories = useApi<Category[]>('categories');
@@ -71,23 +71,30 @@ export function PostEditor() {
   const canEdit = useCan('ecriture');
   const navigate = useNavigate();
   const [d, setD] = useState<Draft | null>(isNew ? BLANK : null);
-  useEffect(() => { if (post.data && !d) setD(post.data); }, [post.data, d]);
+  const [blocks, setBlocks] = useState<Block[]>(() => postBlocks(BLANK));
+  useEffect(() => { if (post.data && !d) { setD(post.data); setBlocks(postBlocks(post.data)); } }, [post.data, d]);
   const save = useAction((next: Draft) => (isNew ? api.post<Post>('/api/posts', next) : api.put<Post>(`/api/posts/${id}`, next)), 'posts');
   if (!d) return <Loader query={post}>{() => null}</Loader>;
   const set = (patch: Partial<Draft>) => setD({ ...d, ...patch });
-  const submit = (status: Post['status']) =>
-    save.mutate({ ...d, status, slug: d.slug || slugify(d.title) || 'article' }, { onSuccess: (p) => { setD(p); toast(status === 'published' ? 'Article publié' : 'Brouillon enregistré'); if (isNew) navigate(`/articles/${p._id}`, { replace: true }); }, onError: showError });
+  const submit = (status: Post['status'], done?: (p: Post) => void, failed?: () => void) =>
+    save.mutate({ ...d, status, html: '', layout: postLayout(blocks, d.layout), slug: d.slug || slugify(d.title) || 'article' }, { onSuccess: (p) => { setD(p); setBlocks(postBlocks(p)); toast(status === 'published' ? 'Article publié' : 'Brouillon enregistré'); done?.(p); if (isNew) navigate(`/articles/${p._id}`, { replace: true }); }, onError: (e) => { failed?.(); showError(e); } });
+  // L'onglet s'ouvre tout de suite : après l'enregistrement, le navigateur le bloquerait.
+  const preview = () => {
+    const tab = window.open('', '_blank');
+    submit('draft', (p) => { if (tab) tab.location.href = `/api/posts/${p._id}/preview`; }, () => tab?.close());
+  };
   return (
     <>
       <PageHead title={isNew ? 'Nouvel article' : d.title || 'Article'}>
         {d.status === 'published' && !isNew && <a className="btn" href={`/articles/${d.slug}`} target="_blank" rel="noreferrer">Voir</a>}
+        {d.status === 'draft' && canEdit && <Button disabled={!d.title.trim() || save.isPending} onClick={preview}>Aperçu</Button>}
         {canEdit && <Button busy={save.isPending} disabled={!d.title.trim()} onClick={() => submit('draft')}>{d.status === 'published' ? 'Repasser en brouillon' : 'Enregistrer le brouillon'}</Button>}
         {canEdit && <Button variant="primary" busy={save.isPending} disabled={!d.title.trim()} onClick={() => submit('published')}>{d.status === 'published' ? 'Mettre à jour' : 'Publier'}</Button>}
       </PageHead>
       <fieldset className="plain split" disabled={!canEdit}>
         <div>
           <TextField label="Titre" value={d.title} help="Le titre, le résumé et le texte acceptent les variables, comme {{site}}." onChange={(title) => set({ title })} />
-          <div className="field"><label>Texte</label><RichText label="Texte de l'article" images variables readOnly={!canEdit} value={d.html} onChange={(html) => setD((x) => ({ ...x!, html }))} /></div>
+          <BlockList blocks={blocks} canEdit={canEdit} onChange={(fn) => setBlocks(fn)} />
         </div>
         <div>
           <TextField label="Adresse" value={d.slug} placeholder={slugify(d.title)} help="Sous /articles/" onChange={(slug) => set({ slug })} />

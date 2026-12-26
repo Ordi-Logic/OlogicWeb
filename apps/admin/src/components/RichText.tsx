@@ -8,9 +8,11 @@ import { LinkInput } from './LinkInput';
 import { Button, Modal } from '../ui';
 import { BUILTIN_VARS, isSafeHref, type Settings } from '@ologic/shared';
 import { useApi } from '../api';
+import { useEditor as useDocument } from '../editor/store';
 
 export function RichText({ value, onChange, label, images, variables, readOnly }: { value: string; onChange: (html: string) => void; label: string; images?: boolean; variables?: boolean; readOnly?: boolean }) {
   const settings = useApi<Settings>('settings', Boolean(variables));
+  const fields = useDocument((s) => s.template?.fields);
   const last = useRef(value);
   const change = useRef(onChange);
   useEffect(() => { change.current = onChange; });
@@ -60,7 +62,8 @@ export function RichText({ value, onChange, label, images, variables, readOnly }
           {variables && (
             <select className="rich-vars" aria-label="Insérer une variable" value="" onChange={(e) => chain().insertContent(`{{${e.target.value}}}`).run()}>
               <option value="" disabled>{'{{ }} Variable'}</option>
-              {Object.entries(BUILTIN_VARS).map(([name, text]) => <option key={name} value={name}>{text}</option>)}
+              {fields?.length ? <optgroup label="Champs du modèle">{fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</optgroup> : null}
+              {Object.entries(BUILTIN_VARS).filter(([name]) => !fields?.some((f) => f.key === name)).map(([name, text]) => <option key={name} value={name}>{text}</option>)}
               {settings.data?.variables?.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
             </select>
           )}

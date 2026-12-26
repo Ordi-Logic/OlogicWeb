@@ -67,7 +67,7 @@ function ItemsField({ f, value, onChange }: { f: Extract<BlockField, { kind: 'it
   );
 }
 
-function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unknown; onChange: (v: unknown) => void; blockId: string }) {
+function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; value: unknown; onChange: (v: unknown) => void; blockId: string; readOnly?: boolean }) {
   const menus = useApi<Menu[]>('menus', f.kind === 'menu');
   const forms = useApi<Form[]>('forms', f.kind === 'form');
   const categories = useApi<Category[]>('categories', f.kind === 'category');
@@ -76,7 +76,7 @@ function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unkn
   switch (f.kind) {
     case 'text': return <TextField label={f.label} help={f.help} value={text} onChange={onChange} />;
     case 'textarea': return <TextArea label={f.label} help={f.help} rows={2} value={text} onChange={onChange} />;
-    case 'richtext': return <Field label={f.label} help={f.help}>{() => <RichText key={blockId} variables label={f.label} value={text} onChange={onChange} />}</Field>;
+    case 'richtext': return <Field label={f.label} help={f.help}>{() => <RichText key={blockId} variables images readOnly={readOnly} label={f.label} value={text} onChange={onChange} />}</Field>;
     case 'number': return <NumberField label={f.label} help={f.help} min={f.min} max={f.max} value={Number(value)} onChange={onChange} />;
     case 'toggle': return <Toggle label={f.label} checked={Boolean(value)} onChange={onChange} />;
     case 'select': return <SelectField label={f.label} help={f.help} value={text} options={f.options} onChange={onChange} />;
@@ -96,7 +96,7 @@ function PropField({ f, value, onChange, blockId }: { f: BlockField; value: unkn
   }
 }
 
-export function PropFields({ def, props, blockId, onChange }: { def: BlockDefinition; props: Record<string, unknown>; blockId: string; onChange: (key: string, value: unknown) => void }) {
+export function PropFields({ def, props, blockId, readOnly, onChange }: { def: BlockDefinition; props: Record<string, unknown>; blockId: string; readOnly?: boolean; onChange: (key: string, value: unknown) => void }) {
   const all = { ...def.defaults, ...props };
-  return def.fields.filter((f) => !f.when || all[f.when.key] === f.when.is).map((f) => <PropField key={`${blockId}-${f.key}`} blockId={blockId} f={f} value={all[f.key]} onChange={(v) => onChange(f.key, v)} />);
+  return def.fields.filter((f) => !f.when || all[f.when.key] === f.when.is).map((f) => <PropField key={`${blockId}-${f.key}`} blockId={blockId} readOnly={readOnly} f={f} value={all[f.key]} onChange={(v) => onChange(f.key, v)} />);
 }

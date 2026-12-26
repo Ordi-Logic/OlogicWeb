@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { Category, Form, Menu } from '@ologic/shared';
+import type { BlockTemplate, Category, Form, Menu } from '@ologic/shared';
 
 export type BlockFieldKind =
   | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' }
@@ -43,6 +43,8 @@ export interface RenderContext {
   forms: Form[];
   posts: PostSummary[];
   categories: CategoryRef[];
+  /** Sert à déplier les blocs modèles. */
+  blockTemplates?: BlockTemplate[];
   /** Personne connectée sur le site; null dans l'éditeur et pour un visiteur anonyme. */
   viewer: { name: string; staff?: boolean } | null;
   /** Inscription libre ouverte. */

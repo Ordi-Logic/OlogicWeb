@@ -1,18 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Eye, History, LayoutTemplate, Monitor, MoreHorizontal, Redo2, Smartphone, Tablet, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Eye, History, LayoutTemplate, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
-import { collectHeadings, type RenderContext } from '@ologic/blocks';
-import { zSlug, type Content, type Page, type Theme } from '@ologic/shared';
+import { zSlug, type Content, type Page } from '@ologic/shared';
 import { api, ApiError, useApi, useCan } from '../api';
 import { Button, confirmAction, download, Empty, fmtDate, Loader, Modal, showError, TextField, toast } from '../ui';
 import { Canvas, handleKey } from './Canvas';
+import { InsertTemplate } from './InsertTemplate';
 import { Inspector } from './Inspector';
 import { Palette } from './Palette';
 import { Resizer, usePanelWidth } from './Resizer';
+import { DeviceSwitch, useRenderContext, type EditorContext } from './shared';
 import { isDirty, loadPage, redo, undo, useEditor } from './store';
 
-interface EditorContext { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null }
 type SaveState = { status: 'saved' | 'dirty' | 'saving' } | { status: 'error'; message: string } | { status: 'conflict'; message: string; version: number };
 
 /** Enregistrement automatique, une requête à la fois. */
@@ -59,26 +59,6 @@ function useAutosave(id: string, enabled: boolean) {
   return { state, setState, save };
 }
 
-/** Données liées et sommaire, recalculés seulement quand ce qui les détermine change. */
-function useRenderContext(base: EditorContext | undefined, content: Content) {
-  const [resolved, setResolved] = useState<{ data: RenderContext['data']; errors: Record<string, string> }>({ data: {}, errors: {} });
-  const bound = useMemo(() => {
-    const blocks = [content, base?.header, base?.footer].flatMap((c) => c?.layout.sections.flatMap((s) => s.blocks) ?? []).filter((b) => b.binding);
-    return JSON.stringify(blocks.map(({ id, type, binding }) => ({ id, type, binding })));
-  }, [content, base]);
-  useEffect(() => {
-    if (bound === '[]') return setResolved({ data: {}, errors: {} });
-    let current = true;
-    const timer = setTimeout(() => {
-      api.post<typeof resolved>('/api/editor/data', { blocks: JSON.parse(bound) }).then((r) => current && setResolved(r)).catch(showError);
-    }, 300);
-    return () => { current = false; clearTimeout(timer); };
-  }, [bound]);
-  const headings = JSON.stringify(collectHeadings(content.layout, resolved.data, { ...base?.ctx.vars, page: content.title }));
-  const ctx = useMemo(() => base && { ...base.ctx, title: content.title, data: resolved.data, headings: JSON.parse(headings) as RenderContext['headings'] }, [base, content.title, resolved.data, headings]);
-  return { ctx, errors: resolved.errors };
-}
-
 function Revisions({ id, onClose, onRestore }: { id: string; onClose: () => void; onRestore: (rev: string) => void }) {
   const list = useApi<{ _id: string; publishedAt: string; by: string }[]>(`pages/${id}/revisions`);
   const canEdit = useCan('ecriture');
@@ -106,7 +86,7 @@ export default function Editor() {
   const client = useQueryClient();
   const canEdit = useCan('ecriture');
   const base = useApi<EditorContext>('editor/context');
-  const { page, content, device, past, future } = useEditor();
+  const { page, content, past, future } = useEditor();
   const [error, setError] = useState<Error | null>(null);
   const [modal, setModal] = useState<'revisions' | 'template' | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -163,9 +143,7 @@ export default function Editor() {
         <Button variant="ghost" icon={<ArrowLeft size={18} />} aria-label="Retour aux pages" title="Retour aux pages" onClick={() => navigate('/pages')} />
         <strong className="editor-title">{content.title}</strong>
         <span className={`save save-${state.status}`} role="status" title={'message' in state ? state.message : undefined}>{canEdit ? label : 'Lecture seule'}</span>
-        <div className="segmented" role="group" aria-label="Taille d'écran">
-          {([['desktop', 'Ordinateur', Monitor], ['tablet', 'Tablette', Tablet], ['mobile', 'Mobile', Smartphone]] as const).map(([d, l, Icon]) => <button key={d} type="button" title={l} aria-label={l} aria-pressed={device === d} onClick={() => useEditor.setState({ device: d })}><Icon size={17} /></button>)}
-        </div>
+        <DeviceSwitch />
         <div className="editor-actions">
           {canEdit && <><Button variant="ghost" icon={<Undo2 size={17} />} aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled={!past.length} onClick={undo} /><Button variant="ghost" icon={<Redo2 size={17} />} aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)" disabled={!future.length} onClick={redo} /></>}
           <Button variant="ghost" icon={<Eye size={17} />} aria-label="Aperçu" title="Aperçu dans un nouvel onglet" onClick={async () => { const tab = window.open('', '_blank'); if (canEdit) await save(); if (tab) tab.location.href = `/api/pages/${id}/preview`; }} />
@@ -197,6 +175,7 @@ export default function Editor() {
         <Inspector errors={errors} />
       </div>
       {modal === 'revisions' && <Revisions id={id} onClose={() => setModal(null)} onRestore={async (rev) => { setModal(null); await act(`restore/${rev}`, 'Version reprise comme brouillon'); }} />}
+      <InsertTemplate />
       {modal === 'template' && <SaveTemplate content={content} onClose={() => setModal(null)} />}
     </div>
   );
