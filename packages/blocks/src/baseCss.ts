@@ -84,7 +84,7 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-links-boxed>nav>ul>li>:is(a,span):hover,.ol-links-boxed>nav>ul>li>.ol-menu-item>:first-child:hover,.ol-links-boxed>nav>ul>li>:is(a,span)[aria-current],.ol-links-boxed>nav>ul>li>.ol-menu-item>:first-child[aria-current]{background:var(--surface);text-decoration:none}
 .ol-links-divided>nav>ul{column-gap:0}.ol-links-divided>nav>ul>li{padding-inline:1rem}.ol-links-divided>nav>ul>li+li{border-inline-start:1px solid var(--border)}
 .ol-links-divided.ol-menu-vertical>nav>ul>li{padding-inline:0}.ol-links-divided.ol-menu-vertical>nav>ul>li+li{border-inline-start:0;border-top:1px solid var(--border)}
-.ol-menu-toggle{display:none;font:inherit;padding:.4rem .9rem;background:transparent;color:inherit;border:1px solid currentColor;border-radius:var(--ol-button-radius,var(--radius));cursor:pointer}
+.ol-menu-toggle{display:none;font:inherit;padding:.5rem;background:transparent;color:inherit;border:1px solid currentColor;border-radius:var(--ol-button-radius,var(--radius));cursor:pointer}.ol-menu-toggle svg{display:block;width:1.5rem;height:1.5rem}
 .ol-account{position:relative}.ol-menu:has(>.ol-account)>.ol-brand~nav{margin-inline-start:auto}
 .ol-account>summary{display:grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid currentColor;border-radius:50%;cursor:pointer;list-style:none}
 .ol-account>summary::-webkit-details-marker{display:none}.ol-account svg{width:1.25rem;height:1.25rem}

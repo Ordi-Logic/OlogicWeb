@@ -150,7 +150,9 @@ export const menu = defineBlock({
             {props.showSiteName && ctx.siteName}
           </a>
         )}
-        {props.collapse && <button type="button" className="ol-menu-toggle" aria-expanded="false" aria-controls={`nav-${blockId}`}>Menu</button>}
+        {props.collapse && <button type="button" className="ol-menu-toggle" aria-expanded="false" aria-controls={`nav-${blockId}`} aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>}
         <nav id={`nav-${blockId}`} aria-label={ctx.menus.find((m) => m._id === props.menuId)?.name ?? 'Menu'}>
           <MenuLinks menuId={props.menuId} ctx={ctx} toggles accordion={vertical && props.submenu === 'accordion'} idPrefix={blockId} />
           {!ctx.menus.some((m) => m._id === props.menuId) && <Placeholder ctx={ctx}>Choisissez un menu dans le panneau Contenu</Placeholder>}
