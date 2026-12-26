@@ -45,14 +45,11 @@ a{color:var(--primary);text-underline-offset:.18em}
 .ol-menu-horizontal li li .ol-sub-toggle::before{transform:rotate(-45deg)}
 .ol-menu-horizontal li:hover>ul,.ol-menu-horizontal li:focus-within>ul,.ol-menu-horizontal li.is-open>ul{display:flex}
 .ol-menu-horizontal li.is-closed>ul{display:none}
-/* Panneau : sur toute la largeur de la section, une colonne par élément. Sa position verticale suit l'élément. */
-.ol-menu:has(.ol-panel){position:static}
+/* Panneau : sous son élément, une colonne de largeur fixe par sous-élément; au-delà de la largeur permise, les colonnes passent à la ligne. */
 .ol-menu-desc{display:none}
-.ol-menu-horizontal>nav>ul>li.ol-panel{position:static}
-.ol-menu-horizontal>nav>ul>li.ol-panel>ul{top:auto;left:0;right:0;flex-direction:row;flex-wrap:wrap;align-items:stretch;gap:1.5rem 0;padding:1.25rem max(var(--space),16px,(100% - var(--container))/2) 1.75rem;border-width:1px 0;border-radius:0}
-.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li{flex:1 1 13rem;min-width:0;padding:0 1.5rem;border-inline-start:1px solid var(--border)}
-.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li:first-child,.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li.ol-panel-head+li{padding-inline-start:0;border:0}
-.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li.ol-panel-head{flex:0 0 100%;padding:0 0 .9rem;border:0 solid var(--border);border-bottom-width:1px;font-family:var(--font-heading);font-weight:var(--heading-weight)}
+.ol-menu-horizontal>nav>ul>li.ol-panel>ul{flex-direction:row;flex-wrap:wrap;align-items:stretch;width:max-content;max-width:min(50rem,100vw - 2rem);overflow:hidden;gap:1rem 0;padding:.9rem 0 1.1rem}
+.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li{flex:0 0 12rem;max-width:100%;margin-inline-start:-1px;padding:0 1rem;border-inline-start:1px solid var(--border)}
+.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li.ol-panel-head{flex:0 0 100%;contain:inline-size;padding:0 1rem .6rem;border:0 solid var(--border);border-bottom-width:1px;font-family:var(--font-heading);font-weight:var(--heading-weight)}
 .ol-menu-horizontal li.ol-panel li>ul{display:flex;position:static;min-width:0;padding:0;margin-top:.5rem;gap:.9rem;border:0;box-shadow:none;background:none}
 .ol-menu-horizontal li.ol-panel li a,.ol-menu-horizontal li.ol-panel li span{padding:0}
 .ol-menu-horizontal li.ol-panel li:not(.ol-panel-head)>a,.ol-menu-horizontal li.ol-panel li li>.ol-menu-item>:first-child{color:var(--primary);font-weight:700}
@@ -164,8 +161,9 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .js .ol-menu-collapse .ol-menu-toggle{display:block}.js .ol-menu-collapse nav{display:none;flex-basis:100%}.js .ol-menu-collapse nav.is-open{display:block}
 .ol-menu-collapse{column-gap:1rem}
 .ol-menu-collapse nav ul{flex-direction:column}
-.ol-menu-horizontal li ul,.ol-menu-horizontal>nav>ul>li.ol-panel>ul,.ol-menu-horizontal>nav>ul>li.ol-panel.is-closed>ul{display:flex;flex-direction:column;flex-wrap:nowrap;position:static;min-width:0;gap:0;border:0;box-shadow:none;padding:0 0 0 1rem;background:none;color:inherit}
-.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li{flex:0 0 auto;padding:.35rem 0;border:0}
+.ol-menu-horizontal li ul,.ol-menu-horizontal>nav>ul>li.ol-panel>ul,.ol-menu-horizontal>nav>ul>li.ol-panel.is-closed>ul{display:flex;flex-direction:column;flex-wrap:nowrap;position:static;width:auto;max-width:none;min-width:0;gap:0;border:0;box-shadow:none;padding:0 0 0 1rem;background:none;color:inherit}
+.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li{flex:0 0 auto;margin:0;padding:.35rem 0;border:0}
+.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li.ol-panel-head{padding-inline:0}
 .ol-menu-collapse>.ol-account{order:1;margin-inline-start:auto}.ol-menu-collapse>nav{order:2}
 .ol-menu .ol-sub-toggle,.js .ol-menu .ol-sub-toggle{display:none}
 }

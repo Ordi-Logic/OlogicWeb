@@ -17,10 +17,17 @@ const closeSubmenus = (keep) => {
     li.querySelector('.ol-sub-toggle')?.setAttribute('aria-expanded', 'false');
   }
 };
-// Un sous-menu qui sortirait de l'écran à droite s'ouvre de l'autre côté.
+// Un sous-menu qui sortirait de l'écran à droite s'ouvre de l'autre côté; un panneau, plus large, est seulement décalé.
 const placeSubmenu = (li) => {
   const list = li.querySelector(':scope > ul');
-  if (!list || li.classList.contains('ol-panel')) return;
+  if (!list) return;
+  if (li.classList.contains('ol-panel')) {
+    list.style.marginLeft = '';
+    const { left, right } = list.getBoundingClientRect();
+    const over = right - document.documentElement.clientWidth + 8;
+    if (over > 0 && getComputedStyle(list).position === 'absolute') list.style.marginLeft = `${-Math.min(over, left - 8)}px`;
+    return;
+  }
   li.classList.remove('ol-flip');
   if (list.getBoundingClientRect().right > document.documentElement.clientWidth) li.classList.add('ol-flip');
 };

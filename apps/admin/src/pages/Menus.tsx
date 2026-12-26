@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CornerDownRight, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CornerDownRight, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { categoryTree, MENU_VISIBILITY, newId, type Category, type Menu, type MenuGroup, type MenuItem, type MenuLeaf } from '@ologic/shared';
@@ -12,8 +12,11 @@ interface Choices { pages: PageSummary[]; categories: Category[] }
 
 const leaf = (): MenuLeaf => ({ id: newId(), label: '', pageId: '', categoryId: '', href: '', visibility: 'all', description: '', subcategories: false, articles: 0 });
 const LEVELS = 3;
+/** Identifiants des éléments, à tous les niveaux. */
+const allIds = (list: Node[]): string[] => list.flatMap((n) => [n.id, ...allIds(n.children ?? [])]);
+interface Folding { closed: ReadonlySet<string>; toggle: (id: string) => void }
 
-function ItemRow({ node, level, choices, onChange, onMove, onRemove }: { node: Node; level: number; choices: Choices; onChange: (n: Node) => void; onMove: (by: number) => void; onRemove: () => void }) {
+function ItemRow({ node, level, choices, folding, onChange, onMove, onRemove }: { node: Node; level: number; choices: Choices; folding: Folding; onChange: (n: Node) => void; onMove: (by: number) => void; onRemove: () => void }) {
   const { pages, categories } = choices;
   const page = pages.find((p) => p._id === node.pageId);
   const target = node.pageId ? `page:${node.pageId}` : node.categoryId ? `cat:${node.categoryId}` : '';
@@ -30,31 +33,49 @@ function ItemRow({ node, level, choices, onChange, onMove, onRemove }: { node: N
   const children = node.children ?? [];
   const setChildren = (list: Node[]) => onChange({ ...node, children: list });
   const name = node.label || 'élément';
+  const open = !folding.closed.has(node.id);
+  const fold = <Button variant="ghost" icon={open ? <ChevronDown size={15} /> : <ChevronRight size={15} />} aria-expanded={open} aria-label={`${open ? 'Réduire' : 'Déplier'} ${name}`} title={open ? 'Réduire' : 'Déplier'} onClick={() => folding.toggle(node.id)} />;
+  const actions = (
+    <div className="row">
+      <Button variant="ghost" icon={<ArrowUp size={15} />} aria-label={`Monter ${name}`} onClick={() => onMove(-1)} />
+      <Button variant="ghost" icon={<ArrowDown size={15} />} aria-label={`Descendre ${name}`} onClick={() => onMove(1)} />
+      {level < LEVELS && <Button variant="ghost" icon={<CornerDownRight size={15} />} aria-label={`Ajouter un sous-élément à ${name}`} title="Ajouter un sous-élément" onClick={() => setChildren([...children, level + 1 < LEVELS ? { ...leaf(), children: [] } : leaf()])} />}
+      <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={`Retirer ${name}`} onClick={onRemove} />
+    </div>
+  );
+  const destination = target ? (options.find((o) => o.value === target)?.label ?? 'Destination introuvable') : node.href;
   return (
     <div className="menu-item">
-      <div className="menu-row">
-        <TextField label="Libellé" value={node.label} onChange={(label) => onChange({ ...node, label })} />
-        <SelectField label="Destination" value={target} options={options} help={page && !page.published ? 'Cette page n’est pas publiée : le lien reste caché.' : undefined} onChange={choose} />
-        {node.pageId || node.categoryId ? <span /> : <LinkInput label="Adresse" value={node.href} onChange={(href) => onChange({ ...node, href })} />}
-        <div className="row">
-          <Button variant="ghost" icon={<ArrowUp size={15} />} aria-label={`Monter ${name}`} onClick={() => onMove(-1)} />
-          <Button variant="ghost" icon={<ArrowDown size={15} />} aria-label={`Descendre ${name}`} onClick={() => onMove(1)} />
-          {level < LEVELS && <Button variant="ghost" icon={<CornerDownRight size={15} />} aria-label={`Ajouter un sous-élément à ${name}`} title="Ajouter un sous-élément" onClick={() => setChildren([...children, level + 1 < LEVELS ? { ...leaf(), children: [] } : leaf()])} />}
-          <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={`Retirer ${name}`} onClick={onRemove} />
+      {open ? (
+        <>
+          <div className="menu-row">
+            <div className="row">{fold}</div>
+            <TextField label="Libellé" value={node.label} onChange={(label) => onChange({ ...node, label })} />
+            <SelectField label="Destination" value={target} options={options} help={page && !page.published ? 'Cette page n’est pas publiée : le lien reste caché.' : undefined} onChange={choose} />
+            {node.pageId || node.categoryId ? <span /> : <LinkInput label="Adresse" value={node.href} onChange={(href) => onChange({ ...node, href })} />}
+            {actions}
+          </div>
+          <div className="menu-options">
+            <SelectField label="Visible par" value={node.visibility} options={Object.entries(MENU_VISIBILITY).map(([value, label]) => ({ value, label }))} onChange={(v) => onChange({ ...node, visibility: v as MenuLeaf['visibility'] })} />
+            {node.categoryId && level < LEVELS && <Toggle label="Sous-catégories en sous-menu" checked={Boolean(node.subcategories)} onChange={(subcategories) => onChange({ ...node, subcategories })} />}
+            {node.categoryId && <NumberField label="Articles en sous-menu" help="0 : simple lien vers la catégorie." min={0} max={20} value={node.articles} onChange={(articles) => onChange({ ...node, articles })} />}
+            {level === 1 && (children.length > 0 || (node.categoryId && (node.articles > 0 || node.subcategories))) && (
+              <SelectField label="Présentation du sous-menu" value={node.display ?? 'dropdown'} options={[{ value: 'dropdown', label: 'Liste déroulante' }, { value: 'panel', label: 'Panneau en colonnes' }]} onChange={(v) => onChange({ ...node, display: v as MenuItem['display'] })} />
+            )}
+            <TextField label="Description" value={node.description ?? ''} help={level === 1 ? 'Titre affiché en haut du panneau.' : node.categoryId ? 'Affichée dans un panneau; vide : celle de la catégorie.' : 'Affichée sous le lien dans un panneau.'} onChange={(description) => onChange({ ...node, description })} />
+          </div>
+        </>
+      ) : (
+        <div className="menu-summary">
+          {fold}
+          <strong>{node.label || 'Sans libellé'}</strong>
+          <span>{[destination, node.visibility !== 'all' && MENU_VISIBILITY[node.visibility], node.display === 'panel' && 'Panneau'].filter(Boolean).join(' · ')}</span>
+          {actions}
         </div>
-      </div>
-      <div className="menu-options">
-        <SelectField label="Visible par" value={node.visibility} options={Object.entries(MENU_VISIBILITY).map(([value, label]) => ({ value, label }))} onChange={(v) => onChange({ ...node, visibility: v as MenuLeaf['visibility'] })} />
-        {node.categoryId && level < LEVELS && <Toggle label="Sous-catégories en sous-menu" checked={Boolean(node.subcategories)} onChange={(subcategories) => onChange({ ...node, subcategories })} />}
-        {node.categoryId && <NumberField label="Articles en sous-menu" help="0 : simple lien vers la catégorie." min={0} max={20} value={node.articles} onChange={(articles) => onChange({ ...node, articles })} />}
-        {level === 1 && (children.length > 0 || (node.categoryId && (node.articles > 0 || node.subcategories))) && (
-          <SelectField label="Présentation du sous-menu" value={node.display ?? 'dropdown'} options={[{ value: 'dropdown', label: 'Liste déroulante' }, { value: 'panel', label: 'Panneau en colonnes' }]} onChange={(v) => onChange({ ...node, display: v as MenuItem['display'] })} />
-        )}
-        <TextField label="Description" value={node.description ?? ''} help={level === 1 ? 'Titre affiché en haut du panneau.' : node.categoryId ? 'Affichée dans un panneau; vide : celle de la catégorie.' : 'Affichée sous le lien dans un panneau.'} onChange={(description) => onChange({ ...node, description })} />
-      </div>
+      )}
       {children.length > 0 && (
         <div className="menu-children">
-          {children.map((c, n) => <ItemRow key={c.id} node={c} level={level + 1} choices={choices} onChange={(x) => setChildren(children.map((y) => (y.id === x.id ? x : y)))} onMove={(by) => setChildren(moveItem(children, n, by))} onRemove={() => setChildren(children.filter((y) => y.id !== c.id))} />)}
+          {children.map((c, n) => <ItemRow key={c.id} node={c} level={level + 1} choices={choices} folding={folding} onChange={(x) => setChildren(children.map((y) => (y.id === x.id ? x : y)))} onMove={(by) => setChildren(moveItem(children, n, by))} onRemove={() => setChildren(children.filter((y) => y.id !== c.id))} />)}
         </div>
       )}
     </div>
@@ -75,6 +96,15 @@ function MenuForm({ menu, choices, canEdit }: { menu: Menu; choices: Choices; ca
   const remove = useRemoveMenu();
   const items = (list: Node[]) => setD({ ...d, items: list as MenuItem[] });
   const changed = JSON.stringify(d) !== JSON.stringify(menu);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const folding: Folding = {
+    closed,
+    toggle: (id) => setClosed((set) => {
+      const next = new Set(set);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    }),
+  };
   return (
     <>
       <PageHead title={d.name || 'Menu'} intro="Les changements enregistrés apparaissent tout de suite sur le site.">
@@ -85,7 +115,16 @@ function MenuForm({ menu, choices, canEdit }: { menu: Menu; choices: Choices; ca
       <section className="card">
         <fieldset className="plain" disabled={!canEdit}>
           <TextField label="Nom du menu" value={d.name} onChange={(name) => setD({ ...d, name })} />
-          {d.items.map((item, i) => <ItemRow key={item.id} node={item} level={1} choices={choices} onChange={(x) => items(d.items.map((y) => (y.id === x.id ? x : y) as Node))} onMove={(by) => items(moveItem(d.items, i, by))} onRemove={() => items(d.items.filter((y) => y.id !== item.id))} />)}
+        </fieldset>
+        {/* Hors du fieldset : replier reste possible en lecture seule. */}
+        {d.items.length > 0 && (
+          <div className="row menu-folding">
+            <Button variant="ghost" icon={<ChevronsDownUp size={15} />} onClick={() => setClosed(new Set(allIds(d.items as Node[])))}>Tout réduire</Button>
+            <Button variant="ghost" icon={<ChevronsUpDown size={15} />} onClick={() => setClosed(new Set())}>Tout déplier</Button>
+          </div>
+        )}
+        <fieldset className="plain" disabled={!canEdit}>
+          {d.items.map((item, i) => <ItemRow key={item.id} node={item} level={1} choices={choices} folding={folding} onChange={(x) => items(d.items.map((y) => (y.id === x.id ? x : y) as Node))} onMove={(by) => items(moveItem(d.items, i, by))} onRemove={() => items(d.items.filter((y) => y.id !== item.id))} />)}
           {canEdit && <Button icon={<Plus size={15} />} onClick={() => items([...d.items, { ...leaf(), display: 'dropdown', children: [] as MenuGroup[] }])}>Ajouter un élément</Button>}
         </fieldset>
       </section>
