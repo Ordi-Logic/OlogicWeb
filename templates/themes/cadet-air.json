@@ -1,0 +1,34 @@
+{
+  "format": "ologicweb",
+  "formatVersion": 1,
+  "scope": "themes",
+  "exportedAt": "2026-12-27T00:00:00.000Z",
+  "data": {
+    "themes": [
+      {
+        "_id": "theme-cadet-air",
+        "name": "Cadet de l'air",
+        "description": "Marine et bleu ciel, chevrons dorés, traînées d'avions",
+        "tokens": {
+          "colors": {
+            "background": "#f8fbfe",
+            "surface": "#e9f2fb",
+            "text": "#10233f",
+            "muted": "#4a5d79",
+            "primary": "#0b4f8a",
+            "onPrimary": "#ffffff",
+            "accent": "#b7791f",
+            "border": "#c6d9ee"
+          },
+          "fontHeading": "work-sans",
+          "fontBody": "inter",
+          "headingWeight": "750",
+          "baseSize": "17px",
+          "scale": 1.26,
+          "radius": "8px"
+        },
+        "css": "/* Cadet de l'air : ciel marine, traînées d'avions et chevrons dorés. */\n:root {\n  --cadet-navy: #0a2245;\n  --cadet-sky: #1b6fb8;\n  --cadet-gold: #f5c344;\n}\nh1, h2 {\n  letter-spacing: -0.015em;\n}\n.ol-site-header {\n  border-top: 6px solid var(--cadet-navy);\n  box-shadow: 0 3px 0 var(--cadet-gold);\n}\n\n/* Pied de page et bannière : fond sombre, les couleurs y sont inversées. */\n.ol-site-footer, .ol-hero:not(.ol-hero-image) {\n  --text: #f2f7fd;\n  --muted: #c3d6ec;\n  --primary: var(--cadet-gold);\n  --on-primary: var(--cadet-navy);\n  --surface: #153761;\n  --border: #31557f;\n  color: var(--text);\n}\n.ol-site-footer {\n  background: var(--cadet-navy);\n  border-top: 4px solid var(--cadet-gold);\n}\n/* Les sous-menus gardent les couleurs claires. */\n.ol-site-footer .ol-menu li ul {\n  color: #10233f;\n  --primary: #0b4f8a;\n  --text: #10233f;\n}\n\n.ol-hero:not(.ol-hero-image) {\n  background: linear-gradient(160deg, var(--cadet-navy), #0d3a6e 55%, var(--cadet-sky));\n  border-bottom: 5px solid var(--cadet-gold);\n}\n.ol-hero:not(.ol-hero-image)::before {\n  content: \"\";\n  position: absolute;\n  inset: 0 0 0 auto;\n  width: min(22rem, 36%);\n  background: #fff;\n  -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 300'%3E%3Cg transform='translate%28250 70%29 rotate%28-22%29'%3E%3Cpath d='M34 0L14 4L2 16H-4L3 4L-10 3L-15 8H-19L-16 0L-19 -8H-15L-10 -3L3 -4L-4 -16H2L14 -4Z'/%3E%3Cpath d='M-24 0H-190' stroke='black' stroke-width='3' stroke-linecap='round' stroke-dasharray='90 8 40 8 16 8 6'/%3E%3C/g%3E%3Cg transform='translate%28270 160%29 rotate%28-22%29'%3E%3Cpath d='M34 0L14 4L2 16H-4L3 4L-10 3L-15 8H-19L-16 0L-19 -8H-15L-10 -3L3 -4L-4 -16H2L14 -4Z'/%3E%3Cpath d='M-24 0H-190' stroke='black' stroke-width='3' stroke-linecap='round' stroke-dasharray='90 8 40 8 16 8 6'/%3E%3C/g%3E%3Cg transform='translate%28180 238%29 rotate%28-22%29'%3E%3Cpath d='M34 0L14 4L2 16H-4L3 4L-10 3L-15 8H-19L-16 0L-19 -8H-15L-10 -3L3 -4L-4 -16H2L14 -4Z'/%3E%3Cpath d='M-24 0H-190' stroke='black' stroke-width='3' stroke-linecap='round' stroke-dasharray='90 8 40 8 16 8 6'/%3E%3C/g%3E%3C/svg%3E\") right center / contain no-repeat;\n  mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 300'%3E%3Cg transform='translate%28250 70%29 rotate%28-22%29'%3E%3Cpath d='M34 0L14 4L2 16H-4L3 4L-10 3L-15 8H-19L-16 0L-19 -8H-15L-10 -3L3 -4L-4 -16H2L14 -4Z'/%3E%3Cpath d='M-24 0H-190' stroke='black' stroke-width='3' stroke-linecap='round' stroke-dasharray='90 8 40 8 16 8 6'/%3E%3C/g%3E%3Cg transform='translate%28270 160%29 rotate%28-22%29'%3E%3Cpath d='M34 0L14 4L2 16H-4L3 4L-10 3L-15 8H-19L-16 0L-19 -8H-15L-10 -3L3 -4L-4 -16H2L14 -4Z'/%3E%3Cpath d='M-24 0H-190' stroke='black' stroke-width='3' stroke-linecap='round' stroke-dasharray='90 8 40 8 16 8 6'/%3E%3C/g%3E%3Cg transform='translate%28180 238%29 rotate%28-22%29'%3E%3Cpath d='M34 0L14 4L2 16H-4L3 4L-10 3L-15 8H-19L-16 0L-19 -8H-15L-10 -3L3 -4L-4 -16H2L14 -4Z'/%3E%3Cpath d='M-24 0H-190' stroke='black' stroke-width='3' stroke-linecap='round' stroke-dasharray='90 8 40 8 16 8 6'/%3E%3C/g%3E%3C/svg%3E\") right center / contain no-repeat;\n  opacity: 0.4;\n  pointer-events: none;\n}\n.ol-hero-center:not(.ol-hero-image)::before {\n  width: min(20rem, 26%);\n  opacity: 0.25;\n}\n\n.ol-button {\n  text-transform: var(--ol-button-transform, uppercase);\n  letter-spacing: 0.04em;\n}\n.ol-card {\n  border: 1px solid var(--border);\n  border-top: 4px solid var(--cadet-sky);\n}\n.ol-card:has(a):hover {\n  border-top-color: var(--cadet-gold);\n  box-shadow: 0 10px 24px #0a22451f;\n}\n/* Séparateur : chevrons entre deux filets. */\n.ol-separator::before, .ol-separator::after {\n  content: \"\";\n  flex: 1;\n  height: 2px;\n  background: var(--border);\n}\n.ol-separator hr {\n  flex: 0 0 3.5rem;\n  height: 1.5rem;\n  margin: 0 1rem;\n  background: var(--cadet-gold);\n  -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 26'%3E%3Cpath d='M2 2L30 14L58 2V8L30 20L2 8Z'/%3E%3Cpath d='M2 12L30 24L58 12V14L30 26L2 14Z'/%3E%3C/svg%3E\") center / contain no-repeat;\n  mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 26'%3E%3Cpath d='M2 2L30 14L58 2V8L30 20L2 8Z'/%3E%3Cpath d='M2 12L30 24L58 12V14L30 26L2 14Z'/%3E%3C/svg%3E\") center / contain no-repeat;\n}\nth {\n  color: var(--primary);\n}\n\n@media (max-width: 639px) {\n  .ol-hero:not(.ol-hero-image)::before { display: none; }\n}\n"
+      }
+    ]
+  }
+}

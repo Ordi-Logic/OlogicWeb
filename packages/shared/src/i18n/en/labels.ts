@@ -314,6 +314,8 @@ export const labels = {
   "Chaleureux, titres élégants": "Warm, elegant headings",
   "Circuit": "Circuit",
   "Marine profond, lueurs cyan et ambre, pistes de circuit": "Deep navy, cyan and amber glows, circuit traces",
+  "Cadet de l'air": "Air cadet",
+  "Marine et bleu ciel, chevrons dorés, traînées d'avions": "Navy and sky blue, gold chevrons, contrails",
   "Clair et structuré, pour services et PME": "Clear and structured, for services and small businesses",
   "Grand contraste, images au premier plan": "High contrast, images up front",
   "Techno sombre": "Dark tech",

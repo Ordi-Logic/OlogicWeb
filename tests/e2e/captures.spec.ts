@@ -11,7 +11,7 @@ test('captures visuelles', async ({ admin, ready }) => {
   await admin.getByRole('tab', { name: 'Style' }).click();
   await admin.waitForTimeout(400);
   await shot('editeur-mobile');
-  for (const theme of ['entreprise', 'blog', 'portfolio', 'boutique', 'association', 'techno', 'circuit']) {
+  for (const theme of ['entreprise', 'blog', 'portfolio', 'boutique', 'association', 'techno', 'circuit', 'cadet-air']) {
     await admin.request.put(`${ready.url}/api/settings`, { data: { activeThemeId: `theme-${theme}` } });
     await admin.goto(ready.url);
     await admin.waitForLoadState('networkidle');
