@@ -28,10 +28,13 @@ function ThemeSample({ t }: { t: Tokens }) {
 export function Themes() {
   const themes = useApi<Theme[]>('themes');
   const settings = useApi<Settings>('settings');
+  const library = useApi<Theme[]>('theme-library');
   const admin = useCan('admin');
   const navigate = useNavigate();
   const activate = useAction((activeThemeId: string) => api.put('/api/settings', { activeThemeId }), 'settings', 'editor');
   const copy = useAction((t: Partial<Theme>) => api.post<Theme>('/api/themes', { name: tr('{name} (copie)', { name: t.name ?? '' }), description: t.description, tokens: t.tokens, css: t.css }), 'themes');
+  const add = useAction((id: string) => api.post<Theme>(`/api/theme-library/${id}`, {}), 'themes');
+  const available = library.data?.filter((t) => !themes.data?.some((x) => x._id === t._id)) ?? [];
   const remove = useAction((id: string) => api.del(`/api/themes/${id}`), 'themes');
   return (
     <>
@@ -48,12 +51,14 @@ export function Themes() {
                   <h2>{trx(t.name)}{active && <span className="tag tag-ok">{tr('Actif')}</span>}</h2>
                   <p>{trx(t.description)}</p>
                   {admin && (
-                    <div className="row">
+                    <div className="row theme-actions">
                       {!active && <Button variant="primary" onClick={() => activate.mutate(t._id, { onSuccess: () => toast(tr('Thème « {name} » activé', { name: t.name })), onError: showError })}>{tr('Activer')}</Button>}
                       <Link className="btn" to={`/themes/${t._id}`}><Pencil size={15} />{tr('Modifier')}</Link>
+                      <span className="row theme-icons">
                       <Button variant="ghost" icon={<Copy size={15} />} title={tr('Dupliquer')} aria-label={tr('Dupliquer {name}', { name: t.name })} onClick={() => copy.mutate(t, { onError: showError })} />
                       <Button variant="ghost" icon={<Download size={15} />} title={tr('Exporter')} aria-label={tr('Exporter {name}', { name: t.name })} onClick={() => download(`/api/export?scope=themes&id=${t._id}`)} />
                       {!active && <Button variant="ghost" icon={<Trash2 size={15} />} title={tr('Supprimer')} aria-label={tr('Supprimer {name}', { name: t.name })} onClick={async () => { if (await confirmAction({ title: tr('Supprimer « {name} »?', { name: t.name }), text: tr('Le thème sera supprimé définitivement. Vous pouvez d’abord l’exporter.'), action: tr('Supprimer'), danger: true })) remove.mutate(t._id, { onError: showError }); }} />}
+                      </span>
                     </div>
                   )}
                 </article>
@@ -62,6 +67,22 @@ export function Themes() {
           </div>
         )}
       </Loader>
+      {themes.data && available.length > 0 && (
+        <section className="theme-library">
+          <h2>{tr('Thèmes disponibles')}</h2>
+          <p className="hint">{tr('Ces thèmes sont fournis avec OlogicWeb. Ajoutez-en un au site pour l’activer ou le modifier.')}</p>
+          <div className="theme-grid">
+            {available.map((t) => (
+              <article key={t._id} className="theme-card">
+                <ThemeSample t={t.tokens} />
+                <h2>{trx(t.name)}</h2>
+                <p>{trx(t.description)}</p>
+                {admin && <Button icon={<Plus size={15} />} aria-label={tr('Ajouter {name}', { name: t.name })} onClick={() => add.mutate(t._id, { onSuccess: () => toast(tr('Thème « {name} » ajouté', { name: t.name })), onError: showError })}>{tr('Ajouter')}</Button>}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

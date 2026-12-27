@@ -223,7 +223,7 @@ L'onglet « Réglages » d'un thème fixe les couleurs, les polices et les mesur
 
 ### Ajouter un modèle de page ou un thème fourni
 
-Exportez-le depuis l'administration, déposez le fichier dans `templates/pages` ou `templates/themes`, puis ajoutez-le aux listes de `apps/server/src/templates.ts`. Un nouveau thème fourni est ajouté aux sites déjà installés à leur prochain démarrage, une seule fois : s'il est supprimé, il ne revient pas.
+Exportez-le depuis l'administration, déposez le fichier dans `templates/pages` ou `templates/themes`, puis ajoutez-le aux listes de `apps/server/src/templates.ts`. Les thèmes fournis ne sont pas copiés dans le site à l'installation (sauf celui qui est actif) : ils apparaissent sous « Thèmes disponibles » dans l'administration, d'où on les ajoute pour les activer ou les modifier.
 
 ## Langues
 

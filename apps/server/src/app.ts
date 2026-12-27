@@ -26,8 +26,7 @@ import { registerTrash } from './trash';
 import { registerRedirects } from './redirects';
 import { registerStats } from './stats';
 import { registerTranslations } from './translations';
-import { upgradeData } from './upgrade';
-import { addNewThemes } from './seed';
+import { removeUnusedThemes, upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
 import { prefixed, secondLang, translate } from '@ologic/shared';
 import { requestLang, stripLang, translateIssue } from './i18n';
@@ -77,7 +76,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   });
 
   await upgradeData(store);
-  await addNewThemes(store);
+  await removeUnusedThemes(store);
   if (await store.pages.findOne({ kind: 'page', slug: { $in: ['fr', 'en'] } }, { projection: { _id: 1 } })) app.log.warn('Une page porte l’adresse « fr » ou « en », réservée aux langues : changez son adresse.');
   registerAuth(app, store, env);
   const mailer = await createMailService(store, sendMail);

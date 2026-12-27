@@ -7,7 +7,7 @@ import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../normalize';
 import { getSettings } from '../render/context';
 import { toTrash } from '../trash';
-import { builtinTemplates } from '../templates';
+import { builtinTemplates, builtinThemes } from '../templates';
 import { createT, type T } from '@ologic/shared';
 import { headerLang } from '../i18n';
 import { assertNoTranslation, hasTranslations, isLinked } from '../translations';
@@ -85,6 +85,16 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     beforeDelete: async (id) => {
       if ((await getSettings(store)).activeThemeId === id) throw new HttpError(409, 'Ce thème est utilisé par le site. Activez-en un autre avant de le supprimer.');
     },
+  });
+  // Thèmes fournis avec OlogicWeb : un site n'en reçoit une copie, modifiable, qu'à la demande.
+  app.get('/api/theme-library', { config: { access: 'lecture' } }, async () => builtinThemes);
+  app.post<{ Params: { id: string } }>('/api/theme-library/:id', { config: { access: 'admin' } }, async (req) => {
+    const theme = (await builtinThemes).find((t) => t._id === req.params.id);
+    if (!theme) throw notFound();
+    const now = new Date().toISOString();
+    // Un thème déjà présent, peut-être modifié, est conservé tel quel.
+    await store.themes.updateOne({ _id: theme._id }, { $setOnInsert: { ...theme, createdAt: now, updatedAt: now } }, { upsert: true });
+    return store.themes.findOne({ _id: theme._id });
   });
   resource('menus', { write: 'ecriture', view: (m) => zMenu.parse(m) });
   resource('categories', {

@@ -1,5 +1,8 @@
-import { newId, slugify } from '@ologic/shared';
+import { isDeepStrictEqual } from 'node:util';
+import { newId, slugify, type Theme } from '@ologic/shared';
+import { normalize } from './normalize';
 import type { Store } from './store';
+import { builtinThemes } from './templates';
 
 /**
  * Convertit les données écrites par une version antérieure (démarrage et importation).
@@ -29,4 +32,21 @@ export async function upgradeData(store: Store): Promise<void> {
     }
     await store.posts.replaceOne({ _id: post._id }, { ...rest, categories: [...ids], layout: post.layout ?? { sections: [] } });
   }
+}
+
+/**
+ * Une seule fois : retire d'un site installé les thèmes fournis que les versions précédentes y copiaient d'office.
+ * Seuls partent les thèmes inactifs et identiques à l'original, qu'on peut donc ajouter de nouveau sans rien perdre.
+ */
+export async function removeUnusedThemes(store: Store): Promise<void> {
+  const settings = await store.settings.findOne({ _id: 'site' });
+  if (!settings) return;
+  const done = store.collection<{ _id: string }>('upgrades');
+  if (await done.findOne({ _id: 'unused-themes' })) return;
+  const content = ({ name, description, tokens, css }: Theme) => ({ name, description, tokens, css });
+  for (const original of await builtinThemes) {
+    const theme = await store.themes.findOne({ _id: original._id });
+    if (theme && theme._id !== settings.activeThemeId && isDeepStrictEqual(content(await normalize('themes', theme, async () => null)), content(original))) await store.themes.deleteOne({ _id: theme._id });
+  }
+  await done.insertOne({ _id: 'unused-themes' });
 }

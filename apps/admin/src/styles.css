@@ -172,7 +172,12 @@ button.media-tile:hover { border-color: var(--grid); }
 .tpl-section i[data-type='title'] { background: var(--ink); max-height: 9px; }
 .tpl-section i[data-type='image'] { background: var(--grid); min-height: 26px; }
 .tpl-section i[data-type='articles'], .tpl-section i[data-type='form'] { min-height: 32px; background: repeating-linear-gradient(90deg, #a8c0ca 0 30%, transparent 30% 35%); }
-.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 24px; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 24px; }
+.theme-actions { flex-wrap: wrap; }
+.theme-icons { gap: 2px; margin-left: auto; }
+.theme-icons .btn { padding: 6px; min-width: 36px; }
+.theme-library { margin-top: 40px; }
+.theme-library > .hint { margin: 4px 0 16px; }
 .theme-card p { color: var(--ink-2); margin: 2px 0 10px; }
 .theme-sample { display: flex; flex-direction: column; justify-content: center; gap: 10px; height: 180px; padding: 22px; margin-bottom: 12px; border: 1px solid; border-radius: 6px; }
 .theme-card[data-active] .theme-sample { box-shadow: 0 0 0 3px var(--grid); }

@@ -53,6 +53,7 @@ test('changer de thème, exporter puis importer', async ({ admin, ready }) => {
   await expect(admin.getByRole('link', { name: 'Voir la Release sur GitHub' })).toHaveAttribute('href', /tag\/v0\.2\.0$/);
 
   await admin.goto(`${ready.url}/admin/themes`);
+  await admin.getByRole('button', { name: 'Ajouter Techno sombre' }).click();
   await admin.locator('.theme-card', { hasText: 'Techno sombre' }).getByRole('button', { name: 'Activer' }).click();
   await expect(admin.getByText('Thème « Techno sombre » activé')).toBeVisible();
   const home = await admin.request.get(ready.url);

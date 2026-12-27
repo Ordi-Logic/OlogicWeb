@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 test.use({ isolate: 'themes' });
 
 test('réglages des composants d’un thème : aperçu puis site public', async ({ admin, ready, problems }) => {
+  await admin.request.post(`${ready.url}/api/theme-library/theme-blog`, { data: {} });
   const { name, tokens } = await (await admin.request.get(`${ready.url}/api/themes/theme-blog`)).json();
   // Le CSS du site redéfinit des composants : les réglages choisis doivent l'emporter.
   const css = '.ol-form .ol-field input { border-radius: 3px; border: 1px solid red; } .ol-form .ol-button { text-transform: none; }';
