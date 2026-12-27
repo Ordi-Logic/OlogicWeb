@@ -105,6 +105,47 @@ describe('inscription d’un membre', () => {
   });
 });
 
+describe('téléphone, note et nombre de personnes', () => {
+  const join = async (id: string, name: string, extra: Record<string, string>) => visit(`/activite/${id}`, { name, email: `${name}@exemple.test`, _captcha: await answer(id), ...extra });
+  const statuses = async (id: string) => (await list(id)).map((r) => r.status);
+
+  it('compte les personnes et ne divise pas un groupe', async () => {
+    const id = await create({ capacity: 5, maxPersons: 4 });
+    expect((await t.anon('GET', `/activite/${id}`)).body).toContain('name="persons"');
+    await join(id, 'a', { persons: '3', phone: '450 555-1234', note: 'Allergie' });
+    // Deux places libres : le groupe de trois attend, celui de deux passe.
+    await join(id, 'b', { persons: '3' });
+    await join(id, 'c', { persons: '2' });
+    expect(await statuses(id)).toEqual(['confirmed', 'waiting', 'confirmed']);
+    expect((await list(id))[0]).toMatchObject({ persons: 3, phone: '450 555-1234', note: 'Allergie' });
+    expect((await t.admin('GET', '/api/registrations/counts')).body[id]).toEqual({ confirmed: 5, waiting: 3 });
+    expect((await t.admin('GET', `/api/activities/${id}/registrations.csv`)).body).toContain('"450 555-1234";"3";"Allergie"');
+    // Deux places libérées ne suffisent pas au groupe en attente; trois, oui.
+    await t.admin('DELETE', `/api/registrations/${(await list(id))[2]._id}`);
+    expect(await statuses(id)).toEqual(['confirmed', 'waiting']);
+    await t.admin('DELETE', `/api/registrations/${(await list(id))[0]._id}`);
+    expect(await statuses(id)).toEqual(['confirmed']);
+  });
+
+  it('refuse un nombre hors limite ou un téléphone invalide', async () => {
+    const id = await create({ capacity: 2, maxPersons: 4 });
+    for (const extra of [{ persons: '3' }, { persons: '0' }, { persons: '1.5' }, { phone: 'abc' }, { note: 'x'.repeat(1001) }] as Record<string, string>[]) expect((await join(id, 'a', extra)).status).toBe(400);
+    const single = await create();
+    expect((await t.anon('GET', `/activite/${single}`)).body).not.toContain('name="persons"');
+    expect((await join(single, 'a', { persons: '2' })).status).toBe(400);
+    expect(await list(id)).toEqual([]);
+  });
+
+  it('les demande aussi à un membre', async () => {
+    const id = await create({ access: 'members', maxPersons: 3 });
+    expect((await member('GET', `/activite/${id}`)).body).toContain('name="note"');
+    expect((await member('POST', `/activite/${id}`, { persons: '9' })).status).toBe(400);
+    expect((await member('POST', `/activite/${id}`, { persons: '3', phone: '819 555-0000', note: 'Végétarien' })).status).toBe(303);
+    expect(await list(id)).toMatchObject([{ email: 'membre@test.ca', persons: 3, phone: '819 555-0000', note: 'Végétarien' }]);
+    expect((await member('GET', `/activite/${id}`)).body).toContain('Nombre de personnes : 3');
+  });
+});
+
 describe('administration', () => {
   it('promeut quand des places sont ajoutées ou un inscrit retiré', async () => {
     const id = await create({ capacity: 1 });
@@ -120,7 +161,7 @@ describe('administration', () => {
     const id = await create();
     await visit(`/activite/${id}`, { name: '=1+1', email: 'f@exemple.test', _captcha: await answer(id) });
     const csv = (await t.admin('GET', `/api/activities/${id}/registrations.csv`)).body;
-    expect(csv).toContain(`"'=1+1";"f@exemple.test";"Confirmée"`);
+    expect(csv).toContain(`"'=1+1";"f@exemple.test";"";"1";"";"Confirmée"`);
     expect((await t.admin('DELETE', `/api/activities/${id}`)).status).toBe(200);
     expect(await t.store.registrations.countDocuments({ activityId: id })).toBe(0);
   });

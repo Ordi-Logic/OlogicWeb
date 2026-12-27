@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import { formatDate } from '@ologic/blocks';
-import { createT, dayIn, localActivity, prefixed, secondLang, signupOpen, zEmail, type RegistrationStatus } from '@ologic/shared';
+import { createT, dayIn, groupLimit, localActivity, prefixed, secondLang, signupOpen, zEmail, zPhone, type RegistrationStatus, type T } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { LOGIN_PATH, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
@@ -15,6 +15,29 @@ import type { Store } from '../store';
 import { getSettings } from './context';
 
 const zVisitor = z.object({ name: z.string().trim().min(1, 'Nom requis').max(200), email: zEmail });
+/** Demandé à tous, membres compris. */
+const zDetails = (max: number) =>
+  z.object({
+    phone: zPhone.default(''),
+    note: z.string().trim().max(1000, 'Note trop longue').default(''),
+    persons: z.coerce.number('Nombre de personnes invalide').int('Nombre de personnes invalide').min(1, 'Nombre de personnes invalide').max(max, 'Nombre de personnes invalide').default(1),
+  });
+
+function Details({ t, max, capacity, phone }: { t: T; max: number; capacity: number; phone?: string }) {
+  return (
+    <>
+      <div className="ol-field"><label htmlFor="a-phone">{t('Téléphone (facultatif)')}</label><input id="a-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} defaultValue={phone} /></div>
+      {max > 1 && (
+        <div className="ol-field">
+          <label htmlFor="a-persons">{t('Nombre de personnes')}</label>
+          <input id="a-persons" name="persons" type="number" min={1} max={max} defaultValue={1} required />
+          {capacity > 0 && <small>{t('Un groupe qui dépasse les places disponibles va au complet sur la liste d’attente.')}</small>}
+        </div>
+      )}
+      <div className="ol-field"><label htmlFor="a-note">{t('Note (facultative)')}</label><textarea id="a-note" name="note" rows={3} maxLength={1000} /></div>
+    </>
+  );
+}
 
 export function registerSignup(app: FastifyInstance, { store, activities, view }: { store: Store; activities: Activities; view: SendView }) {
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 16 * 1024 });
@@ -48,11 +71,18 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
       form = (
         <>
           <p className="ol-form-status" role="status" data-state="ok">{statusText(loaded, mine.status)}</p>
+          {(mine.persons ?? 1) > 1 && <p>{t('Nombre de personnes : {n}', { n: mine.persons! })}</p>}
           {!over && <form className="ol-member" method="post" action={`${action}/annuler`}><button type="submit" className="ol-button ol-button-outline">{t('Annuler mon inscription')}</button></form>}
         </>
       );
     } else if (!open) form = <p>{t('Les inscriptions sont fermées.')}</p>;
-    else if (user) form = <form className="ol-member" method="post" action={action}><button type="submit" className="ol-button ol-button-solid">{submit}</button></form>;
+    else if (user)
+      form = (
+        <form className="ol-member" method="post" action={action}>
+          <Details t={t} max={groupLimit(original)} capacity={original.capacity} phone={user.phone} />
+          <button type="submit" className="ol-button ol-button-solid">{submit}</button>
+        </form>
+      );
     else if (a.access === 'members') form = <p><a href={`${at(req, LOGIN_PATH)}?suite=${encodeURIComponent(action)}`}>{t('Connectez-vous pour vous inscrire.')}</a></p>;
     else
       form = (
@@ -60,6 +90,7 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
           <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
           <div className="ol-field"><label htmlFor="a-name">{t('Nom')}</label><input id="a-name" name="name" autoComplete="name" maxLength={200} required /></div>
           <div className="ol-field"><label htmlFor="a-email">{t('Courriel')}</label><input id="a-email" name="email" type="email" autoComplete="email" required /></div>
+          <Details t={t} max={groupLimit(original)} capacity={original.capacity} />
           <p className="ol-field ol-nojs">{t('Ce formulaire nécessite JavaScript.')}</p>
           <p className="ol-form-status" role="status"></p>
           <button type="submit" className="ol-button ol-button-solid">{submit}</button>
@@ -104,15 +135,19 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
       return wantsJson(req) ? { error: message } : show(req, reply, loaded, { text: message, error: true });
     };
     if (!signupOpen(original, today)) return refuse(409, t('Les inscriptions sont fermées.'));
+    const b = body(req);
     if (user) {
-      if (!(await activities.of(original._id, user))) await activities.register(original, { name: user.name, email: user.email, userId: user._id }, lang);
+      if (!(await activities.of(original._id, user))) {
+        const details = zDetails(groupLimit(original)).safeParse(b);
+        if (!details.success) return refuse(400, translateIssue(lang, details.error.issues[0].message));
+        await activities.register(original, { ...details.data, name: user.name, email: user.email, userId: user._id }, lang);
+      }
       return reply.redirect(`/activite/${original._id}`, 303);
     }
     if (original.access === 'members') throw new HttpError(401, 'Connectez-vous pour vous inscrire à cette activité');
-    const b = body(req);
     // Champ piège rempli : on répond comme si tout allait bien, sans rien enregistrer.
     if (b._site_web) return done('confirmed');
-    const parsed = zVisitor.safeParse(b);
+    const parsed = zVisitor.extend(zDetails(groupLimit(original)).shape).safeParse(b);
     if (!parsed.success) return refuse(400, translateIssue(lang, parsed.error.issues[0].message));
     if (!(await checkCaptcha(store, original._id, b._captcha))) return refuse(400, t('La vérification anti-robot a échoué. Réessayez.'));
     return done(await activities.register(original, parsed.data, lang));

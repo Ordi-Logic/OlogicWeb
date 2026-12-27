@@ -248,6 +248,8 @@ export const zActivity = z
     description: z.string().max(2000).default(''),
     /** 0 : places illimitées. */
     capacity: z.number().int().min(0).max(100000).default(0),
+    /** Personnes permises par inscription; 1 : le nombre n'est pas demandé. */
+    maxPersons: z.number().int().min(1).max(50).default(1),
     /** Dernier jour pour s'inscrire; vide : le jour de l'activité. */
     deadline: z.union([z.literal(''), z.iso.date('Date invalide')]).default(''),
     access: z.enum(ACTIVITY_ACCESS).default('members'),
@@ -262,8 +264,12 @@ export type Activity = z.infer<typeof zActivity>;
 export const signupOpen = (a: Pick<Activity, 'open' | 'deadline' | 'date'>, today: string) => a.open && today <= (a.deadline || a.date);
 
 export type RegistrationStatus = 'confirmed' | 'waiting';
+/** Plus grand groupe qu'une inscription peut annoncer : jamais plus que les places de l'activité. */
+export const groupLimit = (a: { maxPersons?: number; capacity: number }) => Math.min(a.maxPersons ?? 1, a.capacity || Infinity);
+/** Personnes comptées par ces inscriptions; les anciennes en valent une. */
+export const headCount = (list: { persons?: number }[]) => list.reduce((total, r) => total + (r.persons ?? 1), 0);
 /** Inscription vue par l'administration, sans le jeton d'annulation. */
-export interface Registration { _id: string; activityId: string; name: string; email: string; userId?: string; status: RegistrationStatus; createdAt: string }
+export interface Registration { _id: string; activityId: string; name: string; email: string; phone?: string; note?: string; persons?: number; userId?: string; status: RegistrationStatus; createdAt: string }
 
 /* ---------- Courriels aux membres ---------- */
 export type MailingStatus = 'sending' | 'stopped' | 'done';

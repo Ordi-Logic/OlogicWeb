@@ -161,7 +161,9 @@ Dans l'éditeur d'un formulaire, « Captcha anti-robot » ajoute une vérificati
 
 Les activités se créent dans « Activités » : date, lieu, nombre de places (0 : illimité), dernier jour pour s'inscrire, et qui peut s'inscrire (les membres seulement, ou tout le monde avec un nom et un courriel). Pour les afficher, réglez « Origine des événements » d'un bloc Agenda sur « Activités ». Chaque activité a sa page `/activite/identifiant`. Les activités réservées aux membres sont visibles de tous ; seule l'inscription est réservée.
 
-Quand les places sont prises, les inscriptions suivantes vont sur la liste d'attente. Une annulation, le retrait d'un inscrit ou l'ajout de places fait monter les plus anciennes, tant que l'activité n'est pas terminée. L'administration liste les inscrits et les exporte en CSV. Supprimer une activité efface ses inscriptions.
+Chaque inscription peut porter un numéro de téléphone et une note, tous deux facultatifs. « Personnes par inscription (maximum) » permet d'inscrire un groupe (1 par défaut : le nombre n'est pas demandé). Les places se comptent en personnes ; un groupe n'est jamais divisé : s'il n'entre pas au complet, il attend, et un groupe plus petit inscrit après lui peut passer devant. Pour modifier son inscription, il faut l'annuler et s'inscrire de nouveau.
+
+Quand les places sont prises, les inscriptions suivantes vont sur la liste d'attente. Une annulation, le retrait d'un inscrit ou l'ajout de places fait monter les plus anciennes qui y entrent, tant que l'activité n'est pas terminée. L'administration liste les inscrits et les exporte en CSV. Supprimer une activité efface ses inscriptions.
 
 Avec un serveur SMTP et `PUBLIC_URL`, chaque personne reçoit une confirmation avec un lien d'annulation. Sans eux, seul un compte connecté peut annuler lui-même. Un visiteur sans compte a besoin de JavaScript (vérification anti-robot). Son adresse n'est pas confirmée avant l'inscription : quelqu'un peut inscrire l'adresse d'autrui, qui peut annuler avec le lien reçu.
 

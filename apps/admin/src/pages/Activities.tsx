@@ -84,6 +84,7 @@ function ActivityForm({ activity }: { activity: Activity }) {
           <Toggle label={tr('Inscriptions ouvertes')} checked={d.open} onChange={(open) => setD({ ...d, open })} />
           <SelectField label={tr('Qui peut s’inscrire')} value={d.access} options={[{ value: 'members', label: tr('Les membres seulement') }, { value: 'public', label: tr('Tout le monde (nom et courriel)') }]} onChange={(access) => setD({ ...d, access: access as Activity['access'] })} />
           <NumberField label={tr('Nombre de places')} min={0} max={100000} value={d.capacity} help={tr('0 : illimité. Les personnes en trop vont sur la liste d’attente.')} onChange={(capacity) => setD({ ...d, capacity })} />
+          <NumberField label={tr('Personnes par inscription (maximum)')} min={1} max={50} value={d.maxPersons ?? 1} help={tr('Au-delà de 1, le formulaire demande le nombre de personnes.')} onChange={(maxPersons) => setD({ ...d, maxPersons })} />
           <TextField label={tr('Dernier jour pour s’inscrire')} type="date" value={d.deadline} help={tr('Vide : le jour de l’activité.')} onChange={(deadline) => setD({ ...d, deadline })} />
           {mail.data && !(mail.data.configured && mail.data.links) && <p className="hint">{tr('Aucun courriel de confirmation ne sera envoyé : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
         </div>
@@ -111,8 +112,8 @@ export function ActivityRegistrations() {
       <Loader query={list}>
         {() => !list.data!.length ? <Empty>{tr('Aucune inscription pour l’instant.')}</Empty> : (
           <div className="scroll"><table>
-            <thead><tr><th>{tr('Reçue')}</th><th>{tr('Nom')}</th><th>{tr('Courriel')}</th><th>{tr('Statut')}</th><th><span className="sr">{tr('Actions')}</span></th></tr></thead>
-            <tbody>{list.data!.map((r) => <tr key={r._id}><td>{fmtDate(r.createdAt)}</td><td>{r.name}</td><td>{r.email}</td><td>{r.status === 'confirmed' ? tr('Confirmée') : tr('En attente')}</td><td className="row-actions"><Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {name}', { name: r.name })} onClick={async () => { if (await confirmAction({ title: tr('Retirer « {name} »?', { name: r.name }), text: tr('La place libérée va à la liste d’attente.'), action: tr('Retirer'), danger: true })) remove.mutate(r._id, { onError: showError }); }} /></td></tr>)}</tbody>
+            <thead><tr><th>{tr('Reçue')}</th><th>{tr('Nom')}</th><th>{tr('Courriel')}</th><th>{tr('Téléphone')}</th><th>{tr('Personnes')}</th><th>{tr('Note')}</th><th>{tr('Statut')}</th><th><span className="sr">{tr('Actions')}</span></th></tr></thead>
+            <tbody>{list.data!.map((r) => <tr key={r._id}><td>{fmtDate(r.createdAt)}</td><td>{r.name}</td><td>{r.email}</td><td>{r.phone || '—'}</td><td>{r.persons ?? 1}</td><td>{r.note || '—'}</td><td>{r.status === 'confirmed' ? tr('Confirmée') : tr('En attente')}</td><td className="row-actions"><Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {name}', { name: r.name })} onClick={async () => { if (await confirmAction({ title: tr('Retirer « {name} »?', { name: r.name }), text: tr('La place libérée va à la liste d’attente.'), action: tr('Retirer'), danger: true })) remove.mutate(r._id, { onError: showError }); }} /></td></tr>)}</tbody>
           </table></div>
         )}
       </Loader>

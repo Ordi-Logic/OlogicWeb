@@ -1,5 +1,5 @@
 import { collectHeadings, dateVars, expandLayout, fillPost, type ActivitySummary, type PageRef, type RenderContext } from '@ologic/blocks';
-import { allBlocks, dayIn, langOf, localCategory, localActivity, localForm, localSettings, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localSettings, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -56,7 +56,7 @@ async function activitiesFor(store: Store, second: Lang | null, today: string): 
     found.map(async (a) => {
       const { _id, title, date, endDate, time, place, description } = localActivity(a, second);
       const signup = signupOpen(a, today);
-      const full = signup && a.capacity > 0 && (await store.registrations.countDocuments({ activityId: _id, status: 'confirmed' })) >= a.capacity;
+      const full = signup && a.capacity > 0 && headCount(await store.registrations.find({ activityId: _id, status: 'confirmed' }, { projection: { persons: 1 } }).toArray()) >= a.capacity;
       return { _id, title, date, endDate, time, place, description, signup, full };
     }),
   );
