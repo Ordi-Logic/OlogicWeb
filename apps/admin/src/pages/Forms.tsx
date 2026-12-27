@@ -124,6 +124,8 @@ function Builder({ form }: { form: Form }) {
           <TextField label={tr('Nom du formulaire')} value={d.name} onChange={(name) => setD({ ...d, name })} />
           <TextField label={tr('Texte du bouton d\'envoi')} value={d.submitLabel} onChange={(submitLabel) => setD({ ...d, submitLabel })} />
           <TextArea label={tr('Message après l\'envoi')} value={d.successMessage} onChange={(successMessage) => setD({ ...d, successMessage })} />
+          <Toggle label={tr('Captcha anti-robot')} checked={d.captcha ?? false} onChange={(captcha) => setD({ ...d, captcha })} />
+          <p className="hint">{tr('Vérification invisible, sans service tiers. Les visiteurs sans JavaScript ne pourront pas envoyer ce formulaire.')}</p>
           <TextField label={tr('Avertir par courriel')} type="email" value={d.notifyEmail ?? ''} help={mail.data?.configured === false ? tr('L\'envoi de courriels n\'est pas configuré : voir « Réglages ».') : tr('Adresse qui reçoit chaque réponse. Laissez vide pour ne rien envoyer.')} onChange={(notifyEmail) => setD({ ...d, notifyEmail })} />
           {admin && mail.data?.configured && <Button busy={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: (r) => toast(tr('Courriel d’essai envoyé à {to}', { to: r.to })), onError: showError })}>{tr('Envoyer un essai à mon adresse')}</Button>}
         </div>

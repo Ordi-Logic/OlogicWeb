@@ -63,10 +63,11 @@ export const form = defineBlock({
     if (!def) return <Placeholder ctx={ctx} text={msg('Choisissez un formulaire dans le panneau Contenu')} />;
     const sent = ctx.formSent === def._id;
     const content = (
-      <form className="ol-form" id={`form-${def._id}`} method="post" action={localHref(ctx, `/forms/${def._id}`)}>
+      <form className="ol-form" id={`form-${def._id}`} method="post" action={localHref(ctx, `/forms/${def._id}`)} data-captcha={def.captcha ? localHref(ctx, `/forms/${def._id}/captcha`) : undefined}>
         <input type="hidden" name="_page" value={ctx.path} />
         <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
         {def.fields.map((f) => <Field t={t} key={f.id} f={f} id={`${blockId}-${f.name}`} />)}
+        {def.captcha && ctx.mode === 'public' && <p className="ol-field ol-nojs">{t('Ce formulaire nécessite JavaScript.')}</p>}
         <p className="ol-form-status" role="status" data-state={sent ? 'ok' : ctx.formError === def._id ? 'error' : undefined}>
           {sent ? def.successMessage : ctx.formError === def._id ? t("Le formulaire n'a pas été envoyé. Vérifiez les champs et réessayez.") : ''}
         </p>

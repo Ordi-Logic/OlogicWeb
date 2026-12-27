@@ -10,6 +10,8 @@ export const server = {
   "Vous recevrez un courriel pour confirmer votre adresse et choisir un mot de passe. Un administrateur devra ensuite approuver votre compte.": "You will receive an email to confirm your address and choose a password. An administrator will then have to approve your account.",
   "Un administrateur devra approuver votre compte avant votre première connexion.": "An administrator will have to approve your account before your first sign-in.",
   "Ne pas remplir": "Do not fill in",
+  "Ce formulaire nécessite JavaScript.": "This form requires JavaScript.",
+  "La vérification anti-robot a échoué. Réessayez.": "The anti-robot check failed. Please try again.",
   "Répéter le mot de passe": "Repeat the password",
   "Créer mon compte": "Create my account",
   "Consultez vos courriels": "Check your email",

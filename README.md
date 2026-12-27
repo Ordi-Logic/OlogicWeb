@@ -155,6 +155,8 @@ Pour ces deux blocs, les jours sont ceux du fuseau du site.
 
 Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un lien qui l'ouvre dans une fenêtre (réglage « Affichage »). Sans JavaScript, le formulaire reste affiché dans la page.
 
+Dans l'éditeur d'un formulaire, « Captcha anti-robot » ajoute une vérification invisible : à l'envoi, le navigateur résout un petit calcul que le serveur contrôle, sans service tiers ni clé. Elle arrête les robots simples, pas une attaque qui vise le site, et demande JavaScript. Elle s'ajoute au champ piège et à la limite de 8 envois par minute.
+
 ### Blocs modèles
 
 Un bloc modèle est un format réutilisable, fait de un ou plusieurs blocs, avec des champs à remplir : par exemple une activité dont seuls la date, l'heure et le lieu changent. Dans « Blocs modèles », créez-le, ajoutez ses champs (texte, texte long, date, heure, liste de choix ou image), composez-le dans l'éditeur visuel et écrivez `{{nom}}` là où la valeur doit paraître, puis « Enregistrer ». Le nom d'un champ prime sur la variable du site de même nom.

@@ -508,6 +508,8 @@ export const admin = {
   "Texte du bouton d'envoi": "Submit button text",
   "Message après l'envoi": "Message after sending",
   "Avertir par courriel": "Notify by email",
+  "Captcha anti-robot": "Anti-robot captcha",
+  "Vérification invisible, sans service tiers. Les visiteurs sans JavaScript ne pourront pas envoyer ce formulaire.": "Invisible check, with no third-party service. Visitors without JavaScript will not be able to send this form.",
   "L'envoi de courriels n'est pas configuré : voir « Réglages ».": "Sending email is not configured: see “Settings”.",
   "Adresse qui reçoit chaque réponse. Laissez vide pour ne rien envoyer.": "Address that receives each response. Leave empty to send nothing.",
   "Réponses : {n}": "Responses: {n}",

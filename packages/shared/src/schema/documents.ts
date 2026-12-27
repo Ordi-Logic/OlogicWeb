@@ -218,6 +218,8 @@ export const zForm = z.object({
   successMessage: z.string().max(500).default('Merci, votre message a bien été envoyé.'),
   /** Destinataire de l'avis envoyé à chaque réponse; vide : aucun avis. */
   notifyEmail: z.union([z.literal(''), z.string().trim().pipe(z.email('Adresse courriel invalide'))]).optional(),
+  /** Vérification anti-robot (preuve de travail) exigée à l'envoi. */
+  captcha: z.boolean().optional(),
   translations: byLang(
     z.object({
       name: z.string().max(200).default(''),

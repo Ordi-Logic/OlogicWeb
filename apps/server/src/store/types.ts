@@ -21,6 +21,9 @@ export interface RevisionDoc { _id: string; pageId: string; content: Page['draft
 export type TrashDoc = { _id: string; deletedAt: string; by: string } & ({ collection: 'pages'; doc: Page } | { collection: 'posts'; doc: Post });
 export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }
 
+/** Défi anti-robot en attente de réponse; `expiresAt` en millisecondes. */
+export interface CaptchaDoc { _id: string; formId: string; expiresAt: number }
+
 export type Doc = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
 export type Sort = Record<string, 1 | -1>;
@@ -83,6 +86,7 @@ export interface Store {
   categories: Collection<Category>;
   forms: Collection<Form>;
   submissions: Collection<SubmissionDoc>;
+  captchas: Collection<CaptchaDoc>;
   contentTypes: Collection<ContentType>;
   entries: Collection<Entry>;
   dataSources: Collection<DataSource>;
@@ -110,6 +114,7 @@ export function withCollections(core: Core): Store {
     categories: core.collection('categories'),
     forms: core.collection('forms'),
     submissions: core.collection('submissions'),
+    captchas: core.collection('captchas'),
     contentTypes: core.collection('contentTypes'),
     entries: core.collection('entries'),
     dataSources: core.collection('dataSources'),

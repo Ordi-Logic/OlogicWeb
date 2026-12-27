@@ -3,6 +3,7 @@ import { currentLayout, expandLayout, fillPost, type RenderContext } from '@olog
 import { createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Lang, type Page, type Post, type Settings } from '@ologic/shared';
 import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
+import { checkCaptcha, newChallenge } from '../captcha';
 import type { Authenticate } from '../auth/routes';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
@@ -229,6 +230,13 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     );
   }
 
+  app.get<{ Params: { id: string } }>('/forms/:id/captcha', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const form = await store.forms.findOne({ _id: req.params.id });
+    if (!form?.captcha) throw notFound('Formulaire');
+    reply.header('cache-control', 'no-store');
+    return newChallenge(store, form._id);
+  });
+
   app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/forms/:id', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } }, bodyLimit: 256 * 1024 }, async (req, reply) => {
     const form = await store.forms.findOne({ _id: req.params.id });
     if (!form) throw notFound('Formulaire');
@@ -243,6 +251,10 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const trapped = Boolean(body._site_web);
     if (!trapped && !result.ok) {
       if (wantsJson) return reply.code(400).send({ error: translate(lang, 'Vérifiez les champs indiqués.'), fields: Object.fromEntries(Object.entries(result.errors).map(([k, v]) => [k, translate(lang, v)])) });
+      return reply.redirect(`${page}?erreur=${form._id}#form-${form._id}`, 303);
+    }
+    if (!trapped && form.captcha && !(await checkCaptcha(store, form._id, body._captcha))) {
+      if (wantsJson) return reply.code(400).send({ error: translate(lang, 'La vérification anti-robot a échoué. Réessayez.') });
       return reply.redirect(`${page}?erreur=${form._id}#form-${form._id}`, 303);
     }
     if (!trapped) {

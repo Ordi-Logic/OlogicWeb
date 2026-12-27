@@ -1,4 +1,4 @@
-// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement et fenêtres de formulaire.
+// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
 document.documentElement.classList.add('js');
 // Les quelques textes du script suivent la langue de la page.
 const english = document.documentElement.lang.startsWith('en');
@@ -270,6 +270,45 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+// SHA-256, premier mot de l'empreinte. `crypto.subtle` n'existe pas sur un site servi en HTTP.
+const primes = [];
+for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+const fraction = (x) => ((x % 1) * 2 ** 32) | 0;
+const K = primes.map((p) => fraction(Math.cbrt(p)));
+const H = primes.slice(0, 8).map((p) => fraction(Math.sqrt(p)));
+const rotate = (x, n) => (x >>> n) | (x << (32 - n));
+// Le texte est court et en ASCII : un caractère par octet.
+function firstWord(text) {
+  const words = new Int32Array((((text.length + 8) >> 6) + 1) * 16);
+  for (let i = 0; i < text.length; i++) words[i >> 2] |= text.charCodeAt(i) << (24 - (i % 4) * 8);
+  words[text.length >> 2] |= 0x80 << (24 - (text.length % 4) * 8);
+  words[words.length - 1] = text.length * 8;
+  const state = [...H];
+  const w = new Int32Array(64);
+  for (let block = 0; block < words.length; block += 16) {
+    let [a, b, c, d, e, f, g, h] = state;
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) w[i] = words[block + i];
+      else {
+        const x = w[i - 15], y = w[i - 2];
+        w[i] = w[i - 16] + (rotate(x, 7) ^ rotate(x, 18) ^ (x >>> 3)) + w[i - 7] + (rotate(y, 17) ^ rotate(y, 19) ^ (y >>> 10));
+      }
+      const t1 = (h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      [h, g, f, e, d, c, b, a] = [g, f, e, (d + t1) | 0, c, b, a, (t1 + t2) | 0];
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => (state[i] = (state[i] + v) | 0));
+  }
+  return state[0] >>> 0;
+}
+// Calcul par tranches : la page reste utilisable.
+async function solve({ id, bits }) {
+  for (let n = 0; ; n++) {
+    if (firstWord(`${id}:${n}`) >>> (32 - bits) === 0) return `${id}:${n}`;
+    if (n % 2000 === 1999) await new Promise((done) => setTimeout(done));
+  }
+}
+
 document.addEventListener('submit', async (e) => {
   const form = e.target.closest?.('.ol-form');
   if (!form) return;
@@ -282,7 +321,15 @@ document.addEventListener('submit', async (e) => {
   };
   button.disabled = true;
   try {
-    const res = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(new FormData(form)) });
+    const data = new URLSearchParams(new FormData(form));
+    if (form.dataset.captcha) {
+      show('', say('Vérification anti-robot…', 'Anti-robot check…'));
+      const challenge = await fetch(form.dataset.captcha, { headers: { accept: 'application/json' } });
+      const task = await challenge.json();
+      if (!challenge.ok) return show('error', task.error);
+      data.set('_captcha', await solve(task));
+    }
+    const res = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body: data });
     const body = await res.json();
     if (res.ok) {
       form.reset();

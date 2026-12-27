@@ -133,7 +133,7 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-modal::backdrop{background:#0009}.ol-modal>h2{margin:0 2.5rem var(--space) 0}
 .ol-modal-close{position:absolute;top:.5rem;right:.5rem;width:2.5rem;height:2.5rem;padding:0;font:inherit;font-size:1.6rem;line-height:1;background:transparent;color:inherit;border:0;border-radius:var(--radius);cursor:pointer}
 .ol-modal-link{display:inline;padding:0;font:inherit;background:none;border:0;cursor:pointer;color:var(--ol-link-color,var(--primary));text-decoration-line:var(--ol-link-decoration,underline);text-underline-offset:.18em}.ol-modal-link:hover{color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
-html:not(.js) .ol-form-modal>[data-modal],html:not(.js) .ol-modal-close{display:none}html:not(.js) .ol-modal{display:block;position:static;width:auto;max-height:none;margin:0}
+html:not(.js) .ol-form-modal>[data-modal],html:not(.js) .ol-modal-close{display:none}html.js .ol-nojs{display:none}html:not(.js) .ol-modal{display:block;position:static;width:auto;max-height:none;margin:0}
 .ol-table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:.6em .8em;border-bottom:1px solid var(--border);vertical-align:top}th{background:var(--ol-th-bg);color:var(--ol-th-text)}
 .ol-post>.ol-section{padding:0}.ol-post>.ol-section .ol-grid{max-width:none;padding:0}
 .ol-post{max-width:46rem;margin:0 auto;padding:calc(var(--space)*3) max(var(--space),16px)}.ol-post header{margin-bottom:calc(var(--space)*2)}.ol-post header p{color:var(--muted);margin:.75em 0 0}.ol-post .ol-cover{width:100%;border-radius:var(--radius);margin-bottom:calc(var(--space)*2)}
