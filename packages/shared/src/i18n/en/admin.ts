@@ -536,6 +536,8 @@ export const admin = {
   "Adresse copiée": "Address copied",
   "Images (JPEG, PNG, GIF, WebP, AVIF) et documents (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, ZIP), 15 Mo au maximum.": "Images (JPEG, PNG, GIF, WebP, AVIF) and documents (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, ZIP), 15 MB maximum.",
   "Aucun fichier pour l'instant.": "No file yet.",
+  "Agrandir": "Enlarge",
+  "Agrandir {filename}": "Enlarge {filename}",
   "Copier l'adresse": "Copy address",
   "Copier l'adresse de {filename}": "Copy the address of {filename}",
   "Supprimer {filename}": "Delete {filename}",

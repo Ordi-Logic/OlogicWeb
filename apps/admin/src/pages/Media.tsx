@@ -1,8 +1,9 @@
 import { Copy, FileText, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import type { MediaItem } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
 import { DropZone, isImage, UploadButton } from '../components/MediaPicker';
-import { Button, confirmAction, Empty, fmtSize, Loader, PageHead, showError, toast } from '../ui';
+import { Button, confirmAction, Empty, fmtSize, Loader, Modal, PageHead, showError, toast } from '../ui';
 import { tr } from '../i18n';
 
 const added = (items: MediaItem[]) => {
@@ -13,6 +14,7 @@ const added = (items: MediaItem[]) => {
 export function Media() {
   const media = useApi<MediaItem[]>('media');
   const canEdit = useCan('ecriture');
+  const [viewed, setViewed] = useState<MediaItem | null>(null);
   const remove = useAction((id: string) => api.del(`/api/media/${id}`), 'media');
   const copy = async (url: string) => {
     try {
@@ -31,7 +33,11 @@ export function Media() {
             <div className="media-grid">
               {media.data!.map((m) => (
                 <figure key={m._id} className="media-tile">
-                  {isImage(m) ? <img src={m.url} alt="" loading="lazy" /> : <FileText size={40} aria-hidden />}
+                  {isImage(m) ? (
+                    <button type="button" className="media-zoom" title={tr('Agrandir')} aria-label={tr('Agrandir {filename}', { filename: m.filename })} onClick={() => setViewed(m)}>
+                      <img src={m.url} alt="" loading="lazy" />
+                    </button>
+                  ) : <FileText size={40} aria-hidden />}
                   <figcaption>{m.filename}<small>{fmtSize(m.size)}</small></figcaption>
                   <div className="row">
                     <Button variant="ghost" icon={<Copy size={15} />} title={tr('Copier l\'adresse')} aria-label={tr('Copier l\'adresse de {filename}', { filename: m.filename })} onClick={() => void copy(m.url)} />
@@ -43,6 +49,11 @@ export function Media() {
           )}
         </Loader>
       </DropZone>
+      {viewed && (
+        <Modal title={viewed.filename} wide onClose={() => setViewed(null)}>
+          <img className="media-view" src={viewed.url} alt={viewed.filename} />
+        </Modal>
+      )}
     </>
   );
 }

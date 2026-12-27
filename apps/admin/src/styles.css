@@ -156,6 +156,10 @@ td a { font-weight: 550; }
 button.media-tile { cursor: pointer; }
 button.media-tile:hover { border-color: var(--grid); }
 .media-tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--field); }
+.media-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.media-zoom:focus-visible { outline-offset: -2px; }
+.modal-wide:has(.media-view) { width: min(1400px, calc(100vw - 32px)); }
+.media-view { display: block; max-width: 100%; max-height: calc(100vh - 160px); margin: 0 auto; }
 .media-tile > svg { width: 100%; height: auto; aspect-ratio: 4 / 3; padding: 18%; display: block; background: var(--field); }
 .media-tile span, .media-tile figcaption { display: block; padding: 8px 10px; overflow-wrap: anywhere; }
 .media-tile figcaption small { display: block; }
