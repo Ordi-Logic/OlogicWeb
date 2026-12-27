@@ -145,6 +145,12 @@ Le bloc Carte et coordonnées affiche une adresse, un téléphone, un courriel, 
 
 Le bloc Documents à télécharger propose des fichiers de la médiathèque (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP ou ZIP, 15 Mo au maximum), avec leur type et leur taille. Ils peuvent aussi venir d'une collection ou d'une API. L'adresse d'un fichier est publique, comme celle d'une image : réserver le bloc aux membres masque le lien, pas le fichier.
 
+Le bloc Annonce affiche un bandeau (information, avertissement ou urgent), avec un lien facultatif. « Afficher à partir du » et « Jusqu'au (inclus) » sont facultatifs. Hors période, le bloc est retiré du site et de la recherche ; il reste visible dans l'éditeur, avec une mention. Placé dans l'en-tête, il apparaît sur tout le site.
+
+Le bloc Agenda liste des événements par date. Un événement reste affiché jusqu'à sa date de fin (ou sa date) incluse ; sans titre ou sans date, il n'est pas affiché. « Montrer les événements passés » les ajoute à la suite, du plus récent au plus ancien. « Ajouter au calendrier » fournit un fichier `.ics`, en heure locale sans fuseau. Les événements peuvent venir d'une collection ou d'une API : les passés sont écartés avant la limite de la source, parmi 1000 lignes au plus.
+
+Pour ces deux blocs, les jours sont ceux du fuseau du site.
+
 ### Formulaires
 
 Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un lien qui l'ouvre dans une fenêtre (réglage « Affichage »). Sans JavaScript, le formulaire reste affiché dans la page.

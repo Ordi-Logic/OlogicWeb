@@ -1,7 +1,7 @@
 // Recherche du site : parcours des pages et des articles publiés, à chaque demande et sans index. Même code pour les deux modes de stockage.
 import sanitizeHtml from 'sanitize-html';
-import { expandLayout, fillPost, fillProps, fillVars, getBlock, type Vars } from '@ologic/blocks';
-import { prefixed, type Block, type BlockTemplate, type Lang, type Layout } from '@ologic/shared';
+import { currentLayout, expandLayout, fillPost, fillProps, fillVars, getBlock, type Vars } from '@ologic/blocks';
+import { dayIn, prefixed, type Block, type BlockTemplate, type Lang, type Layout } from '@ologic/shared';
 import { onlinePosts, publicContent, publicLayout } from './render/visibility';
 import type { Store } from './store';
 
@@ -82,6 +82,7 @@ async function candidates(store: Store, { vars, connected, homePageId, templates
     store.posts.find({ ...onlinePosts({ timeZone }), lang }).toArray(),
   ]);
   const base = lang ? `/${lang}` : '';
+  const today = dayIn(timeZone);
   const fromPages = pages
     .filter((p) => !p.published!.seo?.noindex && (connected || p.published!.visibility !== 'members'))
     .map((p): Candidate => {
@@ -89,12 +90,12 @@ async function candidates(store: Store, { vars, connected, homePageId, templates
       const expanded = { ...p.published!, layout: expandLayout(p.published!.layout, templates, language) };
       const content = connected ? expanded : publicContent(expanded);
       const title = fillVars(content.title, vars);
-      return { title, href: prefixed(base, (p.translationOf ?? p._id) === homePageId ? '/' : `/${p.slug}`), text: layoutText(content.layout, { ...vars, page: title }), date: p.publishedAt ?? '' };
+      return { title, href: prefixed(base, (p.translationOf ?? p._id) === homePageId ? '/' : `/${p.slug}`), text: layoutText(currentLayout(content.layout, today), { ...vars, page: title }), date: p.publishedAt ?? '' };
     });
   const fromPosts = posts.map((found): Candidate => {
     const p = fillPost(found, vars);
     const expanded = expandLayout(p.layout, templates, language);
-    const body = `${htmlText(p.html)} ${layoutText(connected ? expanded : publicLayout(expanded), { ...vars, page: p.title })}`;
+    const body = `${htmlText(p.html)} ${layoutText(currentLayout(connected ? expanded : publicLayout(expanded), today), { ...vars, page: p.title })}`;
     return { title: p.title, href: prefixed(base, `/articles/${p.slug}`), text: `${p.excerpt} ${body}`, date: p.publishedAt ?? '' };
   });
   return [...fromPages, ...fromPosts];

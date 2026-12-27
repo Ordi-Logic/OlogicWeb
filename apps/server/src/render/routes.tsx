@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
+import { currentLayout, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
 import { createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Lang, type Page, type Post, type Settings } from '@ologic/shared';
 import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
@@ -40,7 +40,10 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const second = secondOf(stored, lang);
     const settings = second ? localSettings(stored, second) : stored;
     const [theme, zones, ctx] = await Promise.all([getTheme(store, stored), getZones(store, second), siteContext(store, stored, 'public', viewer, second ?? undefined)]);
-    const shown = <C extends Page['published']>(content: C) => (viewer ? expandContent(content, ctx) : publicContent(expandContent(content, ctx)));
+    const shown = <C extends Page['published']>(content: C) => {
+      const visible = viewer ? expandContent(content, ctx) : publicContent(expandContent(content, ctx));
+      return visible && { ...visible, layout: currentLayout(visible.layout, ctx.today) };
+    };
     const q = req.query as Record<string, unknown>;
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     return {
@@ -63,7 +66,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const full = page.kind !== 'page' ? null : preview ? page.draft : page.published!;
     if (!preview && full?.visibility === 'members' && !s.viewer) return reply.redirect(`${LOGIN_PATH}?suite=${encodeURIComponent(safePath(req.url, '/'))}`, 302);
     const expanded = expandContent(full, s.ctx);
-    const content = s.viewer ? expanded : publicContent(expanded);
+    const visible = s.viewer ? expanded : publicContent(expanded);
+    const content = visible && { ...visible, layout: currentLayout(visible.layout, s.ctx.today) };
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const originalId = page.translationOf ?? page._id;
     const isHome = originalId === s.settings.homePageId;
@@ -147,7 +151,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const s = await shell(req, undefined, preview ? found.lang : req.raw.olLang);
     const post = fillPost(found, s.ctx.vars);
     const expanded = expandLayout(post.layout, s.ctx.blockTemplates, s.ctx.language);
-    const layout = s.viewer ? expanded : publicLayout(expanded);
+    const layout = currentLayout(s.viewer ? expanded : publicLayout(expanded), s.ctx.today);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const address = base(req) + prefixed(s.ctx.base, `/articles/${post.slug}`);
     const shared = { ...s.ctx, title: post.title, url: address };
@@ -169,7 +173,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       extra: [{ layout, css: '' }],
       notice: !preview ? undefined : createT(s.ctx.lang)(post.status === 'published' && postPeriod(post, dayIn(s.settings.timeZone)) !== 'en-ligne' ? 'Aperçu : cet article n’est pas en ligne actuellement.' : 'Aperçu du brouillon : cette version n’est pas visible du public.'),
       head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', noindex: preview, canonical: preview ? undefined : address },
-      children: <PostView post={{ ...post, layout }} ctx={ctx} />,
+      // Un article dont tous les blocs sont hors période ne reprend pas son ancien texte.
+      children: <PostView post={{ ...post, layout, html: post.layout.sections.some((x) => x.blocks.length) ? '' : post.html }} ctx={ctx} />,
     }));
   }
 

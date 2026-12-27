@@ -1,12 +1,13 @@
 import type { Lang } from '@ologic/shared';
 import { getBlock } from '@ologic/blocks';
-import { isSafeHref, isSafeImage, type Binding, type Block, type ContentType, type DataSource } from '@ologic/shared';
+import { dayIn, isSafeHref, isSafeImage, type Binding, type Block, type ContentType, type DataSource } from '@ologic/shared';
 import type { Filter, Store } from '../store';
 import { escapeHtml } from '../sanitize';
 import { fetchJson } from './fetchJson';
 import { HttpError } from '../errors';
 
 type Row = Record<string, unknown>;
+type ResolvedBlock = Pick<Block, 'type' | 'binding'> & Partial<Pick<Block, 'props'>>;
 
 export const getPath = (value: unknown, path: string): unknown =>
   path ? path.split('.').reduce<unknown>((v, k) => (v !== null && typeof v === 'object' && Object.hasOwn(v, k) ? (v as Row)[k] : undefined), value) : value;
@@ -96,12 +97,15 @@ export function createDataService(store: Store, allowedPrivateHosts: string[]) {
   }
 
   /** Lignes prêtes à afficher : seules les propriétés associées sortent, chacune nettoyée selon son usage. */
-  async function resolve(block: Pick<Block, 'type' | 'binding'>, lang: Lang | null): Promise<Record<string, string>[]> {
-    const bindable = getBlock(block.type)?.bindable;
+  async function resolve(block: ResolvedBlock, lang: Lang | null, today: string): Promise<Record<string, string>[]> {
+    const def = getBlock(block.type);
+    const bindable = def?.bindable;
     if (!block.binding || !bindable) return [];
-    const { rows, richFields } = await rowsFor(block.binding, lang);
+    const select = def!.selectRows;
+    // Le bloc choisit ses lignes avant la limite : on en lit autant que le permet une source.
+    const { rows, richFields } = await rowsFor(select ? { ...block.binding, limit: 1000 } : block.binding, lang);
     const mapped = bindable.filter((p) => block.binding!.map[p.key]);
-    return rows.map((row) =>
+    const out = rows.map((row) =>
       Object.fromEntries(
         mapped.map((p) => {
           const path = block.binding!.map[p.key];
@@ -113,14 +117,15 @@ export function createDataService(store: Store, allowedPrivateHosts: string[]) {
         }),
       ),
     );
+    return select ? select({ ...(def!.defaults as object), ...block.props }, out, today).slice(0, block.binding.limit) : out;
   }
 
-  async function resolveAll(blocks: Pick<Block, 'id' | 'type' | 'binding'>[], onError?: (blockId: string, message: string) => void, lang: Lang | null = null) {
+  async function resolveAll(blocks: (ResolvedBlock & Pick<Block, 'id'>)[], onError?: (blockId: string, message: string) => void, lang: Lang | null = null, today = dayIn('')) {
     const data: Record<string, Record<string, string>[]> = {};
     await Promise.all(
       blocks.filter((b) => b.binding).map(async (b) => {
         try {
-          data[b.id] = await resolve(b, lang);
+          data[b.id] = await resolve(b, lang, today);
         } catch (e) {
           data[b.id] = [];
           onError?.(b.id, e instanceof Error ? e.message : String(e));

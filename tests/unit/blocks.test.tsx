@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { collectHeadings, fillVars, getBlock, LayoutView, type RenderContext } from '@ologic/blocks';
-import { zLayout } from '@ologic/shared';
+import { collectHeadings, currentLayout, fillVars, getBlock, LayoutView, type RenderContext } from '@ologic/blocks';
+import { zLayout, type Block } from '@ologic/shared';
 import { parseVideo } from '../../packages/blocks/src/video/parse';
 import { parsePosition } from '../../packages/blocks/src/map/parse';
 
-const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', lang: 'fr', base: '', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, headings: [], vars: {}, data: {}, path: '/', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
+const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', lang: 'fr', base: '', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, headings: [], vars: {}, data: {}, path: '/', today: '2026-06-15', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
 const html = (type: string, props: Record<string, unknown> = {}, extra: Partial<RenderContext> = {}, rows?: Record<string, string>[]) => {
   const def = getBlock(type)!;
   return renderToStaticMarkup(<>{def.render({ props: { ...def.defaults, ...props }, ctx: { ...ctx, ...extra }, blockId: 'b1', rows })}</>);
@@ -204,5 +204,60 @@ describe('documents à télécharger', () => {
     expect(html('downloads', {}, {}, [{ file: 'https://exemple.ca/a.zip', title: 'Archive' }])).toContain('Archive');
     expect(html('downloads')).toBe('');
     expect(html('downloads', {}, { mode: 'edit' })).toContain('ol-placeholder');
+  });
+});
+
+describe('annonce', () => {
+  it('ne s’affiche que dans sa période, bornes incluses', () => {
+    for (const period of [{}, { startDate: '2026-06-15' }, { endDate: '2026-06-15' }]) expect(html('announcement', period), JSON.stringify(period)).toContain('Votre annonce ici.');
+    for (const period of [{ startDate: '2026-06-16' }, { endDate: '2026-06-14' }]) expect(html('announcement', period), JSON.stringify(period)).toBe('');
+  });
+  it('reste visible dans l’éditeur, avec la mention', () => {
+    const out = html('announcement', { endDate: '2000-01-01' }, { mode: 'edit' });
+    expect(out).toContain('Hors période');
+    expect(out).toContain('Votre annonce ici.');
+  });
+  it('dit son niveau en texte', () => {
+    expect(html('announcement', { level: 'urgent' })).toContain('<span class="ol-sr-only">Urgent : </span>');
+  });
+});
+
+describe('agenda', () => {
+  const event = (title: string, date: string, more: Record<string, string> = {}) => ({ title, date, endDate: '', time: '', place: '', description: '', href: '', ...more });
+  const items = [event('Loin', '2026-09-01'), event('Passé', '2026-01-01'), event('Proche', '2026-06-20'), event('En cours', '2026-06-01', { endDate: '2026-06-15' }), event('Ancien', '2025-01-01'), event('Sans date', ''), event('Impossible', '2026-02-30')];
+  const titles = (out: string) => [...out.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
+
+  it('trie et masque les événements passés ou sans date valide', () => {
+    expect(titles(html('events', { items }))).toEqual(['En cours', 'Proche', 'Loin']);
+    expect(titles(html('events', { items, limit: 2 }))).toEqual(['En cours', 'Proche']);
+    expect(titles(html('events', { items, showPast: true }))).toEqual(['En cours', 'Proche', 'Loin', 'Passé', 'Ancien']);
+  });
+  it('affiche le message quand il ne reste rien', () => {
+    expect(html('events', { items: [event('Passé', '2026-01-01')] })).toBe('<p>Aucun événement à venir.</p>');
+  });
+  it('remplit depuis une source, où la date peut porter une heure', () => {
+    expect(titles(html('events', {}, {}, [{ title: 'Lié', date: '2026-07-01T19:00:00Z' }]))).toEqual(['Lié']);
+  });
+  it('fournit un fichier calendrier', () => {
+    const ics = (more: Record<string, string>) => decodeURIComponent(/href="data:text\/calendar;charset=utf-8,([^"]+)"/.exec(html('events', { items: [event('Souper, fête', '2026-12-31', more)] }))![1]);
+    const day = ics({ place: 'Salle A; bloc B' });
+    expect(day).toContain('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n');
+    expect(day).toContain('SUMMARY:Souper\\, fête\r\nLOCATION:Salle A\\; bloc B\r\n');
+    expect(ics({ time: '18:30' })).toContain('DTSTART:20261231T183000\r\n');
+    expect(ics({ time: '18:30' })).not.toContain('DTEND');
+    expect(html('events', { items, calendar: false })).not.toContain('text/calendar');
+  });
+});
+
+describe('mise en page du jour', () => {
+  const block = (id: string, type: string, props: Record<string, unknown>) => ({ id, type, props, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } });
+  it('retire le hors période, y compris dans un bloc modèle, et les sections vidées', () => {
+    const old = block('a', 'announcement', { endDate: '2000-01-01' });
+    const layout = zLayout.parse({ sections: [{ id: 's1', blocks: [old] }, { id: 's2', blocks: [block('b', 'modele', {}), block('c', 'events', { items: [{ title: 'Passé', date: '2000-01-01' }] })] }, { id: 's3', blocks: [] }] });
+    (layout.sections[1].blocks[0] as Block).inner = zLayout.parse({ sections: [{ id: 'i1', blocks: [old] }] });
+    const out = currentLayout(layout, '2026-06-15');
+    expect(out.sections.map((s) => s.id)).toEqual(['s2', 's3']);
+    expect(out.sections[0].blocks.map((b) => b.id)).toEqual(['c']);
+    expect(out.sections[0].blocks[0].props.items).toEqual([]);
   });
 });

@@ -44,6 +44,8 @@ function ItemInput({ f, value, onChange }: { f: ItemField; value: string; onChan
     case 'image': return <ImageInput label={f.label} value={value} onChange={onChange} />;
     case 'link': return <LinkInput label={f.label} value={value} onChange={onChange} />;
     case 'file': return <FileInput label={f.label} value={value} onChange={onChange} />;
+    case 'date':
+    case 'time': return <TextField type={f.kind} label={f.label} value={value} onChange={onChange} />;
   }
 }
 
@@ -86,6 +88,7 @@ function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; v
     case 'images': return <ImagesField value={(value as ImageItem[]) ?? []} onChange={onChange} />;
     case 'items': return <ItemsField f={f} value={(value as Item[]) ?? []} onChange={onChange} />;
     case 'link': return <LinkInput label={f.label} value={text} onChange={onChange} />;
+    case 'date': return <TextField type="date" label={f.label} help={f.help} value={text} onChange={onChange} />;
     case 'color': return <ColorInput label={f.label} value={text} onChange={onChange} />;
     case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data?.filter((m) => !m.translationOf))} onChange={onChange} />;
     case 'form': return <SelectField label={f.label} value={text} options={named(forms.data)} onChange={onChange} />;

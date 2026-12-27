@@ -1,0 +1,124 @@
+import { createT, msg, zHref } from '@ologic/shared';
+import { z } from 'zod';
+import { defineBlock } from '../types';
+import { formatDate, Placeholder } from '../util';
+import { toIcs } from './ics';
+
+const zItem = z.object({
+  title: z.string().max(200).default(''),
+  date: z.string().max(40).default(''),
+  endDate: z.string().max(40).default(''),
+  time: z.string().max(10).default(''),
+  place: z.string().max(200).default(''),
+  description: z.string().max(1000).default(''),
+  href: zHref.default(''),
+});
+type Event = z.output<typeof zItem>;
+const empty: Event = { title: '', date: '', endDate: '', time: '', place: '', description: '', href: '' };
+
+/** Jour `AAAA-MM-JJ` au début d'une date saisie ou reçue d'une source; vide si elle n'existe pas. */
+function day(value: string): string {
+  const found = /^\d{4}-\d{2}-\d{2}(?![\d])/.exec(value)?.[0];
+  if (!found) return '';
+  const date = new Date(`${found}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(found) ? found : '';
+}
+
+/**
+ * Événements à montrer, complets seulement : ceux à venir ou en cours, du plus proche au plus lointain, puis, sur
+ * demande, les passés du plus récent au plus ancien.
+ */
+function listed<R extends Partial<Event>>(items: R[], today: string, showPast: boolean): (R & Event)[] {
+  const all = items.flatMap((item) => {
+    const e = { ...empty, ...item };
+    const date = day(e.date);
+    const end = day(e.endDate);
+    return e.title && date ? [{ ...e, date, endDate: end > date ? end : '' }] : [];
+  });
+  const over = (e: Event) => (e.endDate || e.date) < today;
+  const order = (a: Event, b: Event) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
+  const coming = all.filter((e) => !over(e)).sort(order);
+  return showPast ? [...coming, ...all.filter(over).sort((a, b) => order(b, a))] : coming;
+}
+
+const formatTime = (time: string, language: string) => {
+  const date = new Date(`1970-01-01T${time}:00Z`);
+  return Number.isNaN(date.getTime()) ? time : date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+};
+
+export const events = defineBlock({
+  type: 'events',
+  label: 'Agenda',
+  icon: 'CalendarDays',
+  description: 'Événements triés par date, les passés masqués',
+  schema: z.object({
+    items: z.array(zItem).max(200).default([]),
+    limit: z.number().int().min(1).max(100).default(10),
+    showPast: z.boolean().default(false),
+    calendar: z.boolean().default(true),
+    emptyText: z.string().max(500).default('Aucun événement à venir.'),
+  }),
+  defaults: { items: [], limit: 10, showPast: false, calendar: true, emptyText: 'Aucun événement à venir.' },
+  defaultSpan: 12,
+  bindsList: true,
+  defaultLimit: 100,
+  maxLimit: 500,
+  bindable: [
+    { key: 'title', label: 'Titre', kind: 'text' },
+    { key: 'date', label: 'Date', kind: 'text' },
+    { key: 'endDate', label: 'Date de fin', kind: 'text' },
+    { key: 'time', label: 'Heure', kind: 'text' },
+    { key: 'place', label: 'Lieu', kind: 'text' },
+    { key: 'description', label: 'Description', kind: 'text' },
+    { key: 'href', label: 'Lien', kind: 'link' },
+  ],
+  fields: [
+    {
+      key: 'items', label: 'Événements', help: 'Ignorés quand le bloc est relié à une source (onglet Données). Le titre et la date sont nécessaires.', kind: 'items', itemLabel: 'Événement', empty,
+      fields: [
+        { key: 'title', label: 'Titre', kind: 'text' },
+        { key: 'date', label: 'Date', kind: 'date' },
+        { key: 'endDate', label: 'Date de fin', kind: 'date' },
+        { key: 'time', label: 'Heure', kind: 'time' },
+        { key: 'place', label: 'Lieu', kind: 'text' },
+        { key: 'description', label: 'Description', kind: 'textarea' },
+        { key: 'href', label: 'Lien', kind: 'link' },
+      ],
+    },
+    { key: 'limit', label: "Nombre d'événements affichés", kind: 'number', min: 1, max: 100 },
+    { key: 'showPast', label: 'Montrer les événements passés', kind: 'toggle' },
+    { key: 'calendar', label: 'Proposer « Ajouter au calendrier »', kind: 'toggle' },
+    { key: 'emptyText', label: 'Message si vide', kind: 'text' },
+  ],
+  atDate: (props, today) => ({ ...props, items: listed(props.items, today, props.showPast) }),
+  selectRows: (props, rows, today) => listed(rows, today, props.showPast),
+  render: ({ props, ctx, blockId, rows }) => {
+    const source = rows ?? props.items;
+    const items = listed<Partial<Event>>(source, ctx.today, props.showPast).slice(0, props.limit);
+    if (!items.length) {
+      if (ctx.mode === 'edit' && !source.length) return <Placeholder ctx={ctx} text={rows ? msg('Aucun événement à venir : vérifiez la source et les champs Titre et Date') : msg('Ajoutez un événement dans le panneau Contenu')} />;
+      return props.emptyText ? <p>{props.emptyText}</p> : null;
+    }
+    const t = createT(ctx.lang);
+    return (
+      <ul className="ol-events">
+        {items.map((e, n) => (
+          <li key={n}>
+            <p className="ol-events-date">
+              <time dateTime={e.date}>{formatDate(e.date, ctx.language)}</time>
+              {e.endDate && <> – <time dateTime={e.endDate}>{formatDate(e.endDate, ctx.language)}</time></>}
+            </p>
+            <h3>{e.href ? <a href={e.href}>{e.title}</a> : e.title}</h3>
+            {(e.time || e.place) && <p className="ol-meta">{[e.time && formatTime(e.time, ctx.language), e.place].filter(Boolean).join(' · ')}</p>}
+            {e.description && <p className="ol-events-text">{e.description}</p>}
+            {props.calendar && (
+              <a className="ol-events-add" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(toIcs(e, `${blockId}-${e.date}-${n}`, ctx.today))}`} download={`${e.date}.ics`}>
+                {t('Ajouter au calendrier')}<span className="ol-sr-only"> : {e.title}</span>
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  },
+});

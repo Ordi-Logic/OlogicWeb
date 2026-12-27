@@ -1,5 +1,5 @@
 import { collectHeadings, dateVars, expandLayout, fillPost, type PageRef, type RenderContext } from '@ologic/blocks';
-import { allBlocks, langOf, localCategory, localForm, localSettings, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { allBlocks, dayIn, langOf, localCategory, localForm, localSettings, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -88,6 +88,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     vars,
     data: {},
     path: '/',
+    today: dayIn(local.timeZone),
     url: '',
     title: local.siteName,
     pageNumber: 1,
@@ -98,7 +99,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
 
 export async function withLayouts(ctx: RenderContext, data: DataService, main: Layout, others: Layout[], onError?: (id: string, message: string) => void): Promise<RenderContext> {
   const blocks = [main, ...others].flatMap(allBlocks);
-  const rows = await data.resolveAll(blocks, onError, ctx.base ? ctx.lang : null);
+  const rows = await data.resolveAll(blocks, onError, ctx.base ? ctx.lang : null, ctx.today);
   return { ...ctx, data: rows, headings: collectHeadings(main, rows, { ...ctx.vars, page: ctx.title }) };
 }
 

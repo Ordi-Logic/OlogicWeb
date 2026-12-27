@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { BlockTemplate, Category, Form, Lang, Menu } from '@ologic/shared';
 
 export type BlockFieldKind =
-  | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' }
+  | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' | 'date' }
   | { kind: 'number'; min: number; max: number }
   | { kind: 'select'; options: { value: string; label: string }[] }
   | { kind: 'images' }
@@ -12,7 +12,7 @@ export type BlockFieldKind =
 export interface ItemField {
   key: string;
   label: string;
-  kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link' | 'file';
+  kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link' | 'file' | 'date' | 'time';
 }
 export type BlockField = BlockFieldKind & {
   key: string;
@@ -64,6 +64,8 @@ export interface RenderContext {
   /** Données liées, déjà associées aux propriétés et nettoyées, par identifiant de bloc. */
   data: Record<string, Record<string, string>[]>;
   path: string;
+  /** Jour `AAAA-MM-JJ` dans le fuseau du site. */
+  today: string;
   /** Adresse publique complète et titre de ce qui est affiché; l'adresse est vide dans l'éditeur. */
   url: string;
   title: string;
@@ -100,6 +102,10 @@ export interface BlockDefinition<P = Record<string, unknown>> {
   tableColumns?: number;
   /** Applique une ligne de données aux propriétés (par défaut : copie clé à clé). */
   applyRow?: (props: P, row: Record<string, string>) => P;
+  /** Propriétés telles qu'elles valent ce jour-là; null : le bloc est absent du site. */
+  atDate?: (props: P, today: string) => P | null;
+  /** Trie et écarte les lignes liées avant d'appliquer la limite de la source. */
+  selectRows?: (props: P, rows: Record<string, string>[], today: string) => Record<string, string>[];
   render: (args: RenderArgs<P>) => ReactNode;
 }
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { LANGS, newId, secondLang, slugify, type Lang, zBinding, zContent, zId, zSlug, type Page } from '@ologic/shared';
+import { dayIn, LANGS, newId, secondLang, slugify, type Lang, zBinding, zContent, zId, zSlug, type Page } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { numberedSlug, toTrash } from '../trash';
@@ -118,8 +118,9 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     return { ctx, theme, header: zones.header?.published ?? null, footer: zones.footer?.published ?? null };
   });
   app.post('/api/editor/data', { config: { access: 'lecture' }, bodyLimit: 1024 * 1024 }, async (req) => {
-    const { blocks, lang } = z.object({ lang: z.enum(LANGS).optional(), blocks: z.array(z.object({ id: zId, type: z.string(), binding: zBinding.nullable() })).max(500) }).parse(req.body);
+    const { blocks, lang } = z.object({ lang: z.enum(LANGS).optional(), blocks: z.array(z.object({ id: zId, type: z.string(), binding: zBinding.nullable(), props: z.record(z.string(), z.unknown()).optional() })).max(500) }).parse(req.body);
     const errors: Record<string, string> = {};
-    return { data: await data.resolveAll(blocks, (id, message) => (errors[id] = translate(headerLang(req), message)), lang), errors };
+    const { timeZone } = await getSettings(store);
+    return { data: await data.resolveAll(blocks, (id, message) => (errors[id] = translate(headerLang(req), message)), lang, dayIn(timeZone)), errors };
   });
 }

@@ -1,6 +1,6 @@
 import { Monitor, Smartphone, Tablet } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { collectHeadings, expandLayout, type RenderContext } from '@ologic/blocks';
+import { collectHeadings, expandLayout, getBlock, type RenderContext } from '@ologic/blocks';
 import { allBlocks, type Content, type Theme } from '@ologic/shared';
 import { api } from '../api';
 import { showError } from '../ui';
@@ -16,7 +16,7 @@ export function useRenderContext(base: EditorContext | undefined, content: Conte
   const main = expand(content);
   const bound = useMemo(() => {
     const blocks = [content, base?.header, base?.footer].flatMap((c) => (c ? allBlocks(expandLayout(c.layout, base?.ctx.blockTemplates, base?.ctx.language)) : [])).filter((b) => b.binding);
-    return JSON.stringify(blocks.map(({ id, type, binding }) => ({ id, type, binding })));
+    return JSON.stringify(blocks.map(({ id, type, binding, props }) => ({ id, type, binding, ...(getBlock(type)?.selectRows && { props }) })));
   }, [content, base]);
   useEffect(() => {
     if (bound === '[]') return setResolved({ data: {}, errors: {} });
