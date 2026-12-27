@@ -125,6 +125,8 @@ Au téléversement, la position GPS et les autres métadonnées (appareil, date,
 
 Les variantes ne sont ni sauvegardées ni migrées : elles sont recréées au besoin.
 
+« Médias » > « Remplacer » met un nouveau fichier du même type sous la même adresse, avec le même nom : tout ce qui le cite suit. L'ancien contenu est perdu. Les pages du site ajoutent `?v=…` à l'adresse d'un fichier remplacé, et les navigateurs gardent un média une heure avant de vérifier s'il a changé. Exception : un lien direct ouvert avant cette version du CMS a pu être mis en cache pour un an; ce navigateur peut montrer l'ancien fichier jusque-là.
+
 Le même composant React affiche un bloc dans l'éditeur et sur le site. Les visiteurs reçoivent du HTML et du CSS, sans React.
 
 ### Ajouter un bloc
@@ -176,6 +178,8 @@ Quand les places sont prises, les inscriptions suivantes vont sur la liste d'att
 Avec un serveur SMTP et `PUBLIC_URL`, chaque personne reçoit une confirmation avec un lien d'annulation. Sans eux, seul un compte connecté peut annuler lui-même. Un visiteur sans compte a besoin de JavaScript (vérification anti-robot). Son adresse n'est pas confirmée avant l'inscription : quelqu'un peut inscrire l'adresse d'autrui, qui peut annuler avec le lien reçu.
 
 L'adresse `activite` est réservée.
+
+« Rappel par courriel » (aucun, la veille, 2 ou 7 jours avant) rappelle l'activité aux inscrits confirmés, à partir de 8 h dans le fuseau du site : titre, date, heure, lieu et lien d'annulation. Il faut un serveur SMTP et `PUBLIC_URL`. Qui s'inscrit, ou monte de la liste d'attente, une fois le jour du rappel arrivé n'en reçoit pas. Chaque personne le reçoit une fois, et de nouveau si la date de l'activité change. Un désabonnement ne l'arrête pas. Les rappels partagent la file des courriels groupés et passent avant eux; après 5 échecs de suite, ils attendent 15 minutes (les messages en échec ne sont pas renvoyés).
 
 ### Courriels aux membres
 

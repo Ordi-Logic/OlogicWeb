@@ -17,7 +17,9 @@ const accepts = (kind: MediaKind, f: File) =>
 const ACCEPT: Record<MediaKind, string> = { image: TYPES.join(','), file: EXTENSIONS.join(','), all: [...TYPES, ...EXTENSIONS].join(',') };
 const NOUNS: Record<MediaKind, string> = { image: tr('images'), file: tr('documents'), all: tr('fichiers') };
 export const isImage = (m: MediaItem) => m.contentType.startsWith('image/');
-const MAX_SIZE = 15 * 1024 * 1024;
+/** Adresse d'affichage dans l'administration : sans le numéro, le navigateur montrerait l'ancien contenu. */
+export const freshUrl = (m: { url: string; version?: number }) => (m.version ? `${m.url}?v=${m.version}` : m.url);
+export const ACCEPTED_SIZE = 15 * 1024 * 1024;
 /** Nombre de fichiers que le serveur accepte par envoi. */
 const BATCH = 20;
 
@@ -38,7 +40,7 @@ function useUpload(kind: MediaKind, onDone?: (items: MediaItem[]) => void) {
     onSettled: () => client.invalidateQueries({ queryKey: ['media'] }),
   });
   const send = (files: File[]) => {
-    const ok = files.filter((f) => accepts(kind, f) && f.size <= MAX_SIZE);
+    const ok = files.filter((f) => accepts(kind, f) && f.size <= ACCEPTED_SIZE);
     const refused = files.filter((f) => !ok.includes(f));
     if (refused.length) showError(tr('Fichiers ignorés (format ou taille non acceptés) : {n}', { n: refused.map((f) => f.name).join(', ') }));
     if (ok.length) upload.mutate(ok, { onSuccess: onDone, onError: showError });
@@ -90,8 +92,8 @@ export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKin
 export function MediaPicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
   const media = useApi<MediaItem[]>('media');
   const canUpload = useCan('ecriture');
-  const tile = (m: { _id: string; url: string; filename: string }) => (
-    <button key={m._id} type="button" className="media-tile" onClick={() => onPick(m.url)}><img src={m.url} alt="" loading="lazy" /><span>{m.filename}</span></button>
+  const tile = (m: { _id: string; url: string; filename: string; version?: number }) => (
+    <button key={m._id} type="button" className="media-tile" onClick={() => onPick(m.url)}><img src={freshUrl(m)} alt="" loading="lazy" /><span>{m.filename}</span></button>
   );
   return (
     <Modal title={tr('Choisir une image')} wide onClose={onClose} footer={canUpload && <UploadButton onDone={(items) => onPick(items[0].url)} />}>

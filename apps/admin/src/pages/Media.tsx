@@ -1,9 +1,9 @@
-import { Copy, FileText, Trash2 } from 'lucide-react';
+import { Copy, FileText, RefreshCw, Trash2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { FullBackupStatus, MediaItem, MediaUse } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
-import { DropZone, isImage, UploadButton } from '../components/MediaPicker';
+import { ACCEPTED_SIZE, DropZone, freshUrl, isImage, UploadButton } from '../components/MediaPicker';
 import { describeUse, MediaUses } from '../components/MediaUses';
 import { Button, confirmAction, Empty, fmtSize, Loader, Modal, PageHead, showError, toast } from '../ui';
 import { tr } from '../i18n';
@@ -26,18 +26,49 @@ export function Media() {
   const [unused, setUnused] = useState(false);
   const usesOf = (m: MediaItem) => usage.data?.[m._id] ?? [];
 
+  /** Utilisations relues au moment de confirmer, et les cinq premières nommées. */
+  const currentUses = async (m: MediaItem) => {
+    const uses = (await api.get<Record<string, MediaUse[]>>('/api/media/usage'))[m._id] ?? [];
+    const named = uses.slice(0, 5).map(describeUse).join(', ') + (uses.length > 5 ? ` ${tr('et {n} autres', { n: uses.length - 5 })}` : '');
+    return { uses, named };
+  };
   const confirmRemove = async (m: MediaItem) => {
-    let uses: MediaUse[];
+    let found: Awaited<ReturnType<typeof currentUses>>;
     try {
-      uses = (await api.get<Record<string, MediaUse[]>>('/api/media/usage'))[m._id] ?? [];
+      found = await currentUses(m);
     } catch (e) {
       return showError(e);
     }
-    const named = uses.slice(0, 5).map(describeUse).join(', ') + (uses.length > 5 ? ` ${tr('et {n} autres', { n: uses.length - 5 })}` : '');
+    const { uses, named } = found;
     const text = uses.length ? tr('Ce fichier est utilisé ici : {list}. Il n\'y sera plus disponible.', { list: named }) : tr('Aucune utilisation trouvée dans le contenu du site.');
     if (await confirmAction({ title: tr('Supprimer « {filename} »?', { filename: m.filename }), text, action: tr('Supprimer'), danger: true })) remove.mutate(m._id, { onError: showError });
   };
   const remove = useAction((id: string) => api.del(`/api/media/${id}`), 'media');
+  const replace = useAction(({ id, file }: { id: string; file: File }) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.put<MediaItem>(`/api/media/${id}/content`, form);
+  }, 'media');
+  const confirmReplace = async (m: MediaItem, file: File) => {
+    if (file.size > ACCEPTED_SIZE) return showError(tr('Fichiers ignorés (format ou taille non acceptés) : {n}', { n: file.name }));
+    try {
+      const { uses, named } = await currentUses(m);
+      const where = uses.length ? tr('Le nouveau contenu paraîtra ici : {list}.', { list: named }) : tr('Aucune utilisation trouvée dans le contenu du site.');
+      const text = `${where} ${tr('L’adresse et le nom du fichier sont conservés. L’ancien contenu sera perdu.')}`;
+      if (!(await confirmAction({ title: tr('Remplacer « {filename} »?', { filename: m.filename }), text, action: tr('Remplacer'), danger: true }))) return;
+      replace.mutate({ id: m._id, file }, { onSuccess: () => toast(tr('Fichier remplacé')), onError: showError });
+    } catch (e) {
+      showError(e);
+    }
+  };
+  /** Champ créé au clic : seuls les fichiers du même type sont proposés. */
+  const pickReplacement = (m: MediaItem) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = `.${m.filename.split('.').pop()},${m.contentType}`;
+    input.onchange = () => { const file = input.files?.[0]; if (file) void confirmReplace(m, file); };
+    input.click();
+  };
   const clean = async () => {
     try {
       const { enabled } = await api.get<FullBackupStatus>('/api/full-backup');
@@ -76,7 +107,7 @@ export function Media() {
                 <figure key={m._id} className="media-tile">
                   {isImage(m) ? (
                     <button type="button" className="media-zoom" title={tr('Agrandir')} aria-label={tr('Agrandir {filename}', { filename: m.filename })} onClick={() => setViewed(m)}>
-                      <img src={m.url} alt="" loading="lazy" />
+                      <img src={freshUrl(m)} alt="" loading="lazy" />
                     </button>
                   ) : <FileText size={40} aria-hidden />}
                   <figcaption>{m.filename}<small>{fmtSize(m.size)}</small></figcaption>
@@ -85,6 +116,7 @@ export function Media() {
                     : <span className="media-uses">{tr('Inutilisé')}</span>)}
                   <div className="row">
                     <Button variant="ghost" icon={<Copy size={15} />} title={tr('Copier l\'adresse')} aria-label={tr('Copier l\'adresse de {filename}', { filename: m.filename })} onClick={() => void copy(m.url)} />
+                    {canEdit && <Button variant="ghost" icon={<RefreshCw size={15} />} title={tr('Remplacer')} aria-label={tr('Remplacer {filename}', { filename: m.filename })} busy={replace.isPending && replace.variables?.id === m._id} onClick={() => pickReplacement(m)} />}
                     {canEdit && <Button variant="ghost" icon={<Trash2 size={15} />} title={tr('Supprimer')} aria-label={tr('Supprimer {filename}', { filename: m.filename })} onClick={() => void confirmRemove(m)} />}
                   </div>
                 </figure>
@@ -101,7 +133,7 @@ export function Media() {
       )}
       {viewed && (
         <Modal title={viewed.filename} wide onClose={() => setViewed(null)}>
-          <img className="media-view" src={viewed.url} alt={viewed.filename} />
+          <img className="media-view" src={freshUrl(viewed)} alt={viewed.filename} />
         </Modal>
       )}
     </>

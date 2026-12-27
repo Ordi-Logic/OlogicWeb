@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { IMAGE_WIDTHS, newId, type MediaItem } from '@ologic/shared';
 import type { Store, StoredFile } from '../store';
-import { HttpError, notFound } from '../errors';
-import { imageSize, type Images } from '../images';
+import { createLock, HttpError, notFound } from '../errors';
+import { imageSize, versionOf, type Images } from '../images';
 import { mediaUsage } from '../mediaUsage';
 import { stripMetadata } from '../metadata';
 import type { Backups } from '../backup';
@@ -61,10 +61,13 @@ export async function readFile(bucket: Store['media'], id: string): Promise<Buff
 
 export const mediaItem = (f: StoredFile): MediaItem => {
   const id = String(f._id);
-  return { _id: id, filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), size: f.length, uploadedAt: f.uploadDate.toISOString(), url: `/media/${id}/${encodeURIComponent(f.filename).replace(/[()']/g, '-')}` };
+  return { _id: id, filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), size: f.length, uploadedAt: f.uploadDate.toISOString(), version: versionOf(f) || undefined, url: `/media/${id}/${encodeURIComponent(f.filename).replace(/[()']/g, '-')}` };
 };
 
 export function registerMedia(app: FastifyInstance, store: Store, images: Images, backups: Backups) {
+  // Deux remplacements simultanés ne doivent pas prendre le même numéro de version.
+  const lock = createLock();
+
   app.get('/api/media', { config: { access: 'lecture' } }, async () => (await store.media.find().sort({ uploadDate: -1 }).toArray()).map(mediaItem));
 
   app.get('/api/media/usage', { config: { access: 'lecture' } }, () => mediaUsage(store));
@@ -82,6 +85,26 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     }
     if (!saved.length) throw new HttpError(400, 'Aucun fichier reçu');
     return saved;
+  });
+
+  // Nouveau contenu sous la même adresse : les pages qui citent le fichier suivent sans être modifiées.
+  app.put<{ Params: { id: string } }>('/api/media/:id/content', { config: { access: 'ecriture' } }, async (req) => {
+    const part = await req.file({ limits: { fileSize: MAX_MEDIA, files: 1 } });
+    if (!part) throw new HttpError(400, 'Aucun fichier reçu');
+    let content = await part.toBuffer();
+    return lock(async () => {
+      const [file] = await store.media.find({ _id: req.params.id }).toArray();
+      if (!file) throw notFound('Fichier');
+      // Même type exigé : l'adresse et le nom gardent leur extension.
+      const kind = sniffFile(content, part.filename);
+      if (!kind || kind.type !== file.metadata?.contentType) throw new HttpError(400, '« {filename} » doit être remplacé par un fichier du même type', undefined, { filename: file.filename });
+      if (kind.type.startsWith('image/') && !(await getSettings(store)).keepPhotoMetadata) content = await stripMetadata(content, kind.type);
+      const size = kind.type.startsWith('image/') ? await imageSize(content) : null;
+      await images.remove(req.params.id);
+      await store.media.replace(req.params.id, content, { contentType: kind.type, ...(size ? { width: size[0], height: size[1] } : {}), version: versionOf(file) + 1 });
+      const [saved] = await store.media.find({ _id: req.params.id }).toArray();
+      return mediaItem(saved);
+    });
   });
 
   // Photos déjà enregistrées : définitif, d'où la copie complète faite d'abord quand elle est configurée.
@@ -125,8 +148,8 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     if (w !== undefined && !width) throw new HttpError(400, 'Largeurs possibles : {widths}', undefined, { widths: IMAGE_WIDTHS.join(', ') });
     const [file] = await store.media.find({ _id: req.params.id }).toArray();
     if (!file) throw notFound('Fichier');
-    // La longueur distingue un fichier nettoyé de ses métadonnées de sa version précédente.
-    const etag = `"${req.params.id}-${file.length}${width ? `-${width}` : ''}"`;
+    // La version distingue un fichier remplacé, la longueur un fichier nettoyé de ses métadonnées.
+    const etag = `"${req.params.id}-${versionOf(file)}-${file.length}${width ? `-${width}` : ''}"`;
     if (req.headers['if-none-match'] === etag) return reply.code(304).send();
     const variant = width ? await images.variant(file, width) : null;
     const [sent] = variant ? await store.variants.find({ _id: variant }).toArray() : [file];
@@ -135,7 +158,8 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     return reply
       .type(String(sent.metadata?.contentType ?? 'application/octet-stream'))
       .header('content-length', sent.length)
-      .header('cache-control', 'public, max-age=31536000, immutable')
+      // Une heure, puis revalidation : le contenu d'une adresse peut être remplacé.
+      .header('cache-control', 'public, max-age=3600')
       .header('etag', etag)
       .send(variant ? store.variants.openDownloadStream(variant) : store.media.openDownloadStream(req.params.id));
   });

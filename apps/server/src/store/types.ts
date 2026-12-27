@@ -21,8 +21,11 @@ export interface RevisionDoc { _id: string; pageId: string; content: Page['draft
 export type TrashDoc = { _id: string; deletedAt: string; by: string } & ({ collection: 'pages'; doc: Page } | { collection: 'posts'; doc: Post });
 export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }
 
-/** `token` : empreinte du lien d'annulation envoyé par courriel; `lang` : langue des courriels. */
-export type RegistrationDoc = Registration & { token?: string; lang: Lang };
+/**
+ * `token` et `reminderToken` : empreintes des liens d'annulation envoyés par courriel; `lang` : langue des courriels.
+ * `confirmedAt` : montée de la liste d'attente. `remindedFor` : date de l'activité dont le rappel est parti.
+ */
+export type RegistrationDoc = Registration & { token?: string; reminderToken?: string; confirmedAt?: string; remindedFor?: string; lang: Lang };
 
 /** Envoi groupé avec sa liste d'adresses, figée à sa création. */
 export type MailingDoc = Omit<Mailing, 'total'> & { recipients: { email: string; lang: Lang }[] };
@@ -74,8 +77,8 @@ export interface Bucket {
   openUploadStreamWithId(id: string, filename: string, options?: { metadata?: Doc }): Writable;
   openDownloadStream(id: string): Readable;
   delete(id: string): Promise<void>;
-  /** Change le contenu d'un fichier, qui garde son identifiant, son nom et sa date. */
-  replace(id: string, content: Buffer): Promise<void>;
+  /** Change le contenu d'un fichier, qui garde son identifiant, son nom et sa date; sans `metadata`, les siennes aussi. */
+  replace(id: string, content: Buffer, metadata?: Doc): Promise<void>;
   /** Sert à la migration, qui doit conserver l'ordre des fichiers. */
   setUploadDate(id: string, date: Date): Promise<void>;
 }

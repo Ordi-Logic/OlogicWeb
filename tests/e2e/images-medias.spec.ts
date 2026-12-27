@@ -30,6 +30,15 @@ test('les médias montrent où un fichier sert, et le site agrandit les images',
   await admin.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
   await admin.getByLabel('Inutilisés seulement').check();
   await expect(admin.locator('figure')).toHaveCount(1);
+  await admin.getByLabel('Inutilisés seulement').uncheck();
+
+  const chooser = admin.waitForEvent('filechooser');
+  await admin.getByRole('button', { name: 'Remplacer un.png' }).click();
+  await (await chooser).setFiles({ name: 'neuf.png', mimeType: 'image/png', buffer: PNG });
+  await expect(admin.getByRole('dialog')).toContainText('Page : Galerie');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Remplacer' }).click();
+  await expect(admin.getByText('Fichier remplacé')).toBeVisible();
+  await expect(tile('un.png').locator('img')).toHaveAttribute('src', /un\.png\?v=1$/);
 
   await admin.goto(`${ready.url}/galerie`);
   await admin.getByRole('link', { name: 'Première' }).click();

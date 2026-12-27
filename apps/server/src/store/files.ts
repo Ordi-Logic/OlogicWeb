@@ -278,7 +278,7 @@ async function bucket(root: string, name: string): Promise<Bucket> {
         items.delete(id);
         await rm(path(file, 'bin'), { force: true });
       }),
-    replace: (id, content) =>
+    replace: (id, content, metadata) =>
       serial(async () => {
         const { file, doc } = get(id);
         const tmp = tmpName(path(file, 'bin'));
@@ -291,7 +291,7 @@ async function bucket(root: string, name: string): Promise<Bucket> {
         }
         // Le renommage est atomique : le fichier est l'ancien ou le nouveau, jamais un mélange.
         await rename(tmp, path(file, 'bin'));
-        await saveMeta(file, { ...doc, length: content.length });
+        await saveMeta(file, copy({ ...doc, length: content.length, metadata: metadata ?? doc.metadata }));
       }),
     setUploadDate: (id, uploadDate) =>
       serial(async () => {

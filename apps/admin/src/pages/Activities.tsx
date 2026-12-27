@@ -91,7 +91,8 @@ function ActivityForm({ activity }: { activity: Activity }) {
           <NumberField label={tr('Nombre de places')} min={0} max={100000} value={d.capacity} help={tr('0 : illimité. Les personnes en trop vont sur la liste d’attente.')} onChange={(capacity) => setD({ ...d, capacity })} />
           <NumberField label={tr('Personnes par inscription (maximum)')} min={1} max={50} value={d.maxPersons ?? 1} help={tr('Au-delà de 1, le formulaire demande le nombre de personnes.')} onChange={(maxPersons) => setD({ ...d, maxPersons })} />
           <TextField label={tr('Dernier jour pour s’inscrire')} type="date" value={d.deadline} help={tr('Vide : le jour de l’activité.')} onChange={(deadline) => setD({ ...d, deadline })} />
-          {mail.data && !(mail.data.configured && mail.data.links) && <p className="hint">{tr('Aucun courriel de confirmation ne sera envoyé : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
+          <SelectField label={tr('Rappel par courriel')} value={String(d.reminderDays ?? 0)} options={[{ value: '0', label: tr('Aucun') }, { value: '1', label: tr('La veille') }, { value: '2', label: tr('2 jours avant') }, { value: '7', label: tr('7 jours avant') }]} onChange={(days) => setD({ ...d, reminderDays: Number(days) as Activity['reminderDays'] })} />
+          {mail.data && !(mail.data.configured && mail.data.links) && <p className="hint">{tr('Aucun courriel (confirmation ou rappel) ne sera envoyé : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
         </div>
       </fieldset>
     </>

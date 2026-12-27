@@ -254,6 +254,8 @@ export const zActivity = z
     deadline: z.union([z.literal(''), z.iso.date('Date invalide')]).default(''),
     access: z.enum(ACTIVITY_ACCESS).default('members'),
     open: z.boolean().default(true),
+    /** Jours avant l'activité où les inscrits confirmés reçoivent un rappel; 0 : aucun. */
+    reminderDays: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(7)]).default(0),
     translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default('') })),
     ...zStamps,
   })
@@ -531,6 +533,8 @@ export interface PublicUser {
   language?: 'fr' | 'en';
 }
 export interface MediaItem {
+  /** Nombre de remplacements du contenu; absent pour un fichier jamais remplacé. */
+  version?: number;
   _id: string;
   filename: string;
   contentType: string;

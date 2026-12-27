@@ -13,6 +13,12 @@ import type { RegistrationDoc, Store } from './store';
 /** Liste d'attente comprise : au-delà, le formulaire public ne peut plus remplir le stockage. */
 const MAX_PER_ACTIVITY = 2000;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+/** Heure du site à partir de laquelle les rappels partent : pas de courriel en pleine nuit. */
+const REMINDER_HOUR = 8;
+/** Après autant d'échecs de suite, les rappels attendent : une panne SMTP n'en fait pas perdre davantage. */
+const MAX_FAILURES = 5;
+const FAILURE_PAUSE = 15 * 60_000;
+const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 const view = ({ _id, activityId, name, email, phone, note, persons, userId, status, createdAt }: RegistrationDoc): Registration => ({ _id, activityId, name, email, phone, note, persons, userId, status, createdAt });
 
@@ -26,19 +32,22 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
   /** Un groupe n'est jamais divisé : il entre au complet ou attend. */
   const fits = async (a: Activity, persons: number) => !a.capacity || (await confirmed(a._id)) + persons <= a.capacity;
 
-  /** Sans attendre, et seulement avec SMTP et PUBLIC_URL : un en-tête Host falsifié détournerait le lien. */
-  function send(activity: Activity, to: string, lang: Lang, write: (t: T, title: string, url: (path: string) => string) => [subject: string, text: string]) {
+  type Write = (t: T, title: string, url: (path: string) => string, local: Activity) => [subject: string, text: string];
+
+  /** Seulement avec SMTP et PUBLIC_URL : un en-tête Host falsifié détournerait le lien. */
+  async function deliver(activity: Activity, to: string, lang: Lang, write: Write) {
     if (!mailer.send || !env.publicUrl) return;
-    void getSettings(store)
-      .then((settings) => {
-        const second = lang === secondLang(settings) ? lang : null;
-        const { title } = localActivity(activity, second);
-        const [subject, text] = write(createT(lang), title, (path) => env.publicUrl + prefixed(second ? `/${second}` : '', path));
-        const siteName = (second && settings.translations[second]?.siteName) || settings.siteName;
-        return mailer.send?.(memberMail(siteName, to, subject, text));
-      })
-      .catch((e: unknown) => log.warn(e, 'Courriel d’inscription non envoyé'));
+    const settings = await getSettings(store);
+    const second = lang === secondLang(settings) ? lang : null;
+    const local = localActivity(activity, second);
+    const [subject, text] = write(createT(lang), local.title, (path) => env.publicUrl + prefixed(second ? `/${second}` : '', path), local);
+    const siteName = (second && settings.translations[second]?.siteName) || settings.siteName;
+    await mailer.send(memberMail(siteName, to, subject, text));
   }
+
+  /** Sans attendre l'envoi. */
+  const send = (activity: Activity, to: string, lang: Lang, write: Write) =>
+    void deliver(activity, to, lang, write).catch((e: unknown) => log.warn(e, 'Courriel d’inscription non envoyé'));
 
   const newToken = () => {
     const token = randomBytes(32).toString('base64url');
@@ -63,12 +72,71 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
       if (!(await fits(activity, next.persons ?? 1))) continue;
       // L'ancien lien d'annulation est remplacé : seul son empreinte était gardée.
       const { token, hash } = newToken();
-      await store.registrations.updateOne({ _id: next._id }, { $set: { status: 'confirmed', token: hash } });
+      await store.registrations.updateOne({ _id: next._id }, { $set: { status: 'confirmed', token: hash, confirmedAt: new Date().toISOString() } });
       notice(activity, next.email, next.lang, 'confirmed', token, next.persons, true);
     }
   }
 
+  let failures = 0;
+  let pausedUntil = 0;
+
+  /** La prochaine inscription à rappeler. Rien pour qui s'est inscrit, ou a obtenu sa place, une fois la période commencée. */
+  async function nextReminder(today: string, timeZone: string) {
+    const upcoming = await store.activities.find({ reminderDays: { $gt: 0 }, date: { $gte: today } }).sort({ date: 1 }).toArray();
+    for (const activity of upcoming) {
+      const opens = addDays(activity.date, -activity.reminderDays);
+      if (today < opens) continue;
+      const found = await store.registrations.find({ activityId: activity._id, status: 'confirmed', remindedFor: { $ne: activity.date } }).sort({ createdAt: 1 }).toArray();
+      const registration = found.find((r) => dayIn(timeZone, new Date(r.confirmedAt ?? r.createdAt)) < opens);
+      if (registration) return { activity, registration };
+    }
+    return null;
+  }
+
+  /** Envoie au plus un rappel et dit si c'est fait. L'inscription est marquée avant : aucun doublon après un redémarrage. */
+  async function remind(now = new Date()): Promise<boolean> {
+    if (!mailer.send || !env.publicUrl || now.getTime() < pausedUntil) return false;
+    const { timeZone } = await getSettings(store);
+    const hour = Number(new Intl.DateTimeFormat('en-CA', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone || undefined }).format(now));
+    if (hour < REMINDER_HOUR) return false;
+    const due = await nextReminder(dayIn(timeZone, now), timeZone);
+    if (!due) return false;
+    const { activity, registration } = due;
+    const { token, hash } = newToken();
+    // L'empreinte du lien de confirmation reste : les deux liens annulent.
+    const claimed = await store.registrations.findOneAndUpdate(
+      { _id: registration._id, status: 'confirmed', remindedFor: { $ne: activity.date } },
+      { $set: { remindedFor: activity.date, reminderToken: hash } },
+      { returnDocument: 'after' },
+    );
+    if (!claimed) return false;
+    try {
+      await deliver(activity, claimed.email, claimed.lang, (t, title, url, local) => {
+        const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString(`${claimed.lang}-CA`, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+        const details = [
+          t('Date : {date}', { date: local.endDate && local.endDate !== local.date ? `${day(local.date)} – ${day(local.endDate)}` : day(local.date) }),
+          local.time && t('Heure : {time}', { time: local.time }),
+          local.place && t('Lieu : {place}', { place: local.place }),
+          (claimed.persons ?? 1) > 1 && t('Nombre de personnes : {n}', { n: claimed.persons! }),
+        ].filter(Boolean).join('\n');
+        return [
+          t('Rappel : {title}', { title }),
+          `${t('Petit rappel de votre inscription à « {title} ».', { title })}\n\n${details}\n\n${t('Détails : {url}', { url: url(`/activite/${activity._id}`) })}\n${t('Annuler l’inscription : {url}', { url: url(`/activite/annuler?jeton=${token}`) })}\n`,
+        ];
+      });
+      failures = 0;
+    } catch (e) {
+      log.warn(e, 'Rappel d’activité non envoyé');
+      if (++failures >= MAX_FAILURES) {
+        failures = 0;
+        pausedUntil = now.getTime() + FAILURE_PAUSE;
+      }
+    }
+    return true;
+  }
+
   return {
+    remind,
     isFull,
     confirmed,
     fill: (activityId: string) => lock(() => promote(activityId)),
@@ -98,7 +166,8 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
       });
     },
 
-    byToken: async (token: string) => (token ? store.registrations.findOne({ token: digest(token) }) : null),
+    byToken: async (token: string) =>
+      token ? ((await store.registrations.findOne({ token: digest(token) })) ?? store.registrations.findOne({ reminderToken: digest(token) })) : null,
 
     /** Retire une inscription; la place libérée va à la liste d'attente. */
     cancel(id: string): Promise<boolean> {

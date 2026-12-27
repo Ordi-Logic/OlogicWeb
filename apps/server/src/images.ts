@@ -23,29 +23,36 @@ export async function readBytes(bucket: Store['media'], id: string): Promise<Buf
   return Buffer.concat(chunks);
 }
 
-const variantId = (id: string, width: number) => `${id}-${width}`;
+/** Compte les remplacements du fichier; 0 tant qu'il porte son contenu d'origine. */
+export const versionOf = (file: Pick<StoredFile, 'metadata'>) => Number(file.metadata?.version ?? 0);
+
+const variantId = (file: StoredFile, width: number) => {
+  const version = versionOf(file);
+  return `${String(file._id)}-${width}${version ? `-v${version}` : ''}`;
+};
 
 export function createImages(store: Store) {
-  /** Le contenu d'un identifiant ne change jamais : les dimensions peuvent rester en mémoire. */
+  /** Le contenu d'une version ne change jamais : ses dimensions peuvent rester en mémoire. */
   const sizes = new Map<string, ImageSize | null>();
   const pending = new Map<string, Promise<boolean>>();
 
   async function sizeOf(file: StoredFile): Promise<ImageSize | null> {
     const id = String(file._id);
-    let size = sizes.get(id);
+    const key = `${id}:${versionOf(file)}`;
+    let size = sizes.get(key);
     if (size === undefined) {
       const { width, height } = file.metadata ?? {};
       // Un document n'a pas de dimensions : inutile de le lire.
       if (!String(file.metadata?.contentType ?? 'image/').startsWith('image/')) return null;
       // Les images reçues avant l'enregistrement des dimensions sont mesurées à la première utilisation.
       size = typeof width === 'number' && typeof height === 'number' ? [width, height] : await readBytes(store.media, id).then(imageSize, () => null);
-      sizes.set(id, size);
+      sizes.set(key, size);
     }
     return size;
   }
 
   async function create(file: StoredFile, width: number): Promise<boolean> {
-    const id = variantId(String(file._id), width);
+    const id = variantId(file, width);
     if (await store.variants.find({ _id: id }).hasNext()) return true;
     const size = await sizeOf(file);
     if (!size || size[0] <= width) return false;
@@ -66,7 +73,7 @@ export function createImages(store: Store) {
   return {
     /** Identifiant de la variante, ou `null` s'il faut servir l'original. */
     async variant(file: StoredFile, width: number): Promise<string | null> {
-      const id = variantId(String(file._id), width);
+      const id = variantId(file, width);
       let job = pending.get(id);
       if (!job) pending.set(id, (job = create(file, width).finally(() => pending.delete(id))));
       return (await job) ? id : null;
@@ -84,10 +91,19 @@ export function createImages(store: Store) {
       }
       return { images, files };
     },
+    /** Ajoute `v=N` aux adresses des fichiers remplacés, pour que les navigateurs ne montrent pas leur copie périmée. */
+    async versioned(html: string): Promise<string> {
+      const address = /\/media\/([A-Za-z0-9-]+)\/[^"'\s)<>?#&,\\]*(\?[^"'\s)<>#,]*)?/g;
+      const ids = [...new Set([...html.matchAll(address)].map((m) => m[1]))];
+      if (!ids.length) return html;
+      const versions = new Map((await store.media.find({ _id: { $in: ids } }).toArray()).map((f) => [String(f._id), versionOf(f)]));
+      return html.replace(address, (url, id: string, query?: string) => (versions.get(id) ? `${url}${query ? '&' : '?'}v=${versions.get(id)}` : url));
+    },
+    /** Efface les variantes de toutes les versions du fichier. */
     async remove(mediaId: string) {
-      for (const width of IMAGE_WIDTHS)
-        if (await store.variants.find({ _id: variantId(mediaId, width) }).hasNext()) await store.variants.delete(variantId(mediaId, width));
-      sizes.delete(mediaId);
+      const widths = IMAGE_WIDTHS.join('|');
+      for (const { _id } of await store.variants.find({ _id: { $regex: `^${mediaId}-(${widths})(-v\\d+)?$` } }).toArray()) await store.variants.delete(String(_id));
+      for (const key of sizes.keys()) if (key.startsWith(`${mediaId}:`)) sizes.delete(key);
     },
   };
 }

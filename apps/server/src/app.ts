@@ -92,6 +92,9 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerActivities(app, store, activities);
   registerTranslations(app, store);
   const images = createImages(store);
+  // Les pages qui citent un fichier remplacé en demandent la nouvelle version.
+  app.addHook('onSend', async (_req, reply, payload) =>
+    typeof payload === 'string' && String(reply.getHeader('content-type')).startsWith('text/html') ? images.versioned(payload) : payload);
   registerMedia(app, store, images, backups);
   registerBrowser(app, store);
   await registerTrash(app, store);
@@ -102,7 +105,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerMail(app, mailer, env.publicUrl);
   registerBackups(app, backups);
   backups.onCheck(createBackupAlert(store, env, mailer, app.log));
-  const mailings = createMailings(store, env, mailer, app.log);
+  const mailings = createMailings(store, env, mailer, app.log, () => activities.remind());
   registerMailings(app, store, env, mailings, mailer);
   mailings.start(mailInterval);
   app.addHook('onClose', () => mailings.stop());

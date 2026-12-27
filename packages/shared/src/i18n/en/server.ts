@@ -345,4 +345,10 @@ export const server = {
   "Les envois se gèrent dans Courriels": "Mailings are managed in Emails",
   "Les désabonnements sont faits par les destinataires": "Unsubscribing is done by recipients",
   "Ce contenu a été modifié depuis son ouverture": "This content was changed since you opened it",
+  "« {filename} » doit être remplacé par un fichier du même type": "“{filename}” must be replaced by a file of the same type",
+  "Rappel : {title}": "Reminder: {title}",
+  "Petit rappel de votre inscription à « {title} ».": "A quick reminder that you are registered for “{title}”.",
+  "Date : {date}": "Date: {date}",
+  "Heure : {time}": "Time: {time}",
+  "Lieu : {place}": "Location: {place}",
 };

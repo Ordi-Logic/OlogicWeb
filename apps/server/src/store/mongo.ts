@@ -18,14 +18,14 @@ const bucket = (db: Db, name: string): Bucket => {
     delete: (id) => b.delete(id as never),
     setUploadDate,
     // GridFS ne sait pas remplacer : une copie du nouveau contenu reste visible tant que le fichier n'est pas réécrit.
-    replace: async (id, content) => {
+    replace: async (id, content, metadata) => {
       const [file] = await b.find({ _id: id as never }).toArray();
       if (!file) throw new Error(`Fichier introuvable : ${id}`);
       const spare = `${id}-remplacement`;
       await b.delete(spare as never).catch(() => undefined);
-      await write(spare, file.filename, content, file.metadata);
+      await write(spare, file.filename, content, metadata ?? file.metadata);
       await b.delete(id as never);
-      await write(id, file.filename, content, file.metadata);
+      await write(id, file.filename, content, metadata ?? file.metadata);
       await setUploadDate(id, file.uploadDate);
       await b.delete(spare as never);
     },

@@ -21,7 +21,8 @@ const zAudience = z.discriminatedUnion('type', [z.object({ type: z.literal('memb
 
 const view = ({ recipients, ...m }: MailingDoc): Mailing => ({ ...m, total: recipients.length });
 
-export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer: Mailer, log: FastifyBaseLogger) {
+/** `priority` : envois qui passent avant les courriels groupés, au même rythme; dit si un message est parti. */
+export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer: Mailer, log: FastifyBaseLogger, priority?: () => Promise<boolean>) {
   const optOuts = store.collection<{ _id: string; createdAt: string }>('mailOptOuts');
 
   /** Clé des liens de désabonnement, créée au premier besoin et gardée avec la configuration SMTP. */
@@ -78,6 +79,7 @@ export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer
   async function step() {
     const { send } = mailer;
     if (!send || !env.publicUrl) return;
+    if (await priority?.()) return;
     const [current] = await store.mailings.find({ status: 'sending' }).sort({ createdAt: 1 }).limit(1).toArray();
     if (!current) return;
     const { _id, next } = current;
