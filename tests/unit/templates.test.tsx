@@ -74,6 +74,10 @@ describe('blocs modèles', () => {
     expect(out('javascript:alert(1)')).toContain('/media/a/modele.jpg');
     expect(imageSlots(model.layout)).toEqual([{ target: 'i/images.0.src', src: '/media/a/modele.jpg', label: '1. Images : modele.jpg' }]);
   });
+  it('affiche un modèle enregistré avant les champs image, sans `target`', () => {
+    const old = { ...template, fields: template.fields.map((f) => ({ ...f, target: undefined })) } as unknown as BlockTemplate;
+    expect(html(templateProps(old, { lieu: 'Salle A' }), [old])).toContain('Salle A');
+  });
   it('refuse un modèle dans un modèle', () => {
     expect(() => zBlockTemplate.parse({ ...template, layout: page({ id: 'x', props: {} }) })).toThrow();
   });

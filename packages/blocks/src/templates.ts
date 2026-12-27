@@ -71,7 +71,8 @@ function expandBlock(block: Block, templates: BlockTemplate[], language: string)
   // Les images choisies, rangées par bloc. Sans choix, l'image du modèle reste.
   const images = source.fields.flatMap((f) => {
     const src = values[f.key] || f.default;
-    const [blockId, path] = f.target.split('/');
+    // Les champs enregistrés avant l'arrivée des champs image n'ont pas de `target`.
+    const [blockId, path] = (f.target ?? '').split('/');
     // La valeur vient du navigateur : seule une adresse d'image acceptée est placée dans la page.
     return f.type === 'image' && path && src && zImage.safeParse(src).success ? [{ blockId, path, src }] : [];
   });
