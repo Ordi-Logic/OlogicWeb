@@ -78,6 +78,8 @@ td > .tag:first-child, .list .tag { margin-left: 0; }
 .nav-group a:hover, .nav-group button:hover { background: #ffffff14; }
 .nav-group a.active { background: #fff; color: var(--ink); font-weight: 600; }
 .nav-foot { margin-top: auto; }
+.nav-group a.bmc-link { justify-content: center; margin-bottom: 8px; border: 1px solid #000; background: #fd0; color: #000; font-weight: 600; }
+.nav-group a.bmc-link:hover { background: #ffe74d; }
 .content { padding: 28px 36px 60px; background: var(--paper); }
 .content > h2 { margin: 32px 0 12px; }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; margin-bottom: 24px; }

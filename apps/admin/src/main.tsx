@@ -52,7 +52,7 @@ function Shell() {
             {g.items.filter(([, , , role]) => !role || (me.data && hasRole(me.data.role, role))).map(([to, label, Icon]) => <NavLink key={to} to={to}><Icon size={17} />{label}</NavLink>)}
           </div>
         ))}
-        <div className="nav-group nav-foot"><NavLink to="/compte"><KeyRound size={17} />{me.data?.name}</NavLink><button type="button" onClick={logout}><LogOut size={17} />{tr('Se déconnecter')}</button></div>
+        <div className="nav-group nav-foot"><a className="bmc-link" href="https://www.buymeacoffee.com/ordilogicW" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">☕</span>Buy me a coffee</a><NavLink to="/compte"><KeyRound size={17} />{me.data?.name}</NavLink><button type="button" onClick={logout}><LogOut size={17} />{tr('Se déconnecter')}</button></div>
       </nav>
       <main className="content"><Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense></main>
     </div>
