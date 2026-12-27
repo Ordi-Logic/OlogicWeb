@@ -23,6 +23,8 @@ import { registerPages } from './routes/pages';
 import { registerResources } from './routes/resources';
 import { registerTransfer } from './transfer/routes';
 import { registerTrash } from './trash';
+import { registerRedirects } from './redirects';
+import { registerStats } from './stats';
 import { registerTranslations } from './translations';
 import { upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
@@ -86,6 +88,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerMedia(app, store, images);
   registerBrowser(app, store);
   await registerTrash(app, store);
+  registerRedirects(app, store);
   registerTransfer(app, store);
   registerUpdate(app, fetchRelease);
   registerMail(app, mailer, env.publicUrl);
@@ -101,6 +104,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate);
+  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl));
   return app;
 }

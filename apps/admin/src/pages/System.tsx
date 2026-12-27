@@ -227,6 +227,8 @@ export function SettingsPage() {
         <ImageInput label={tr('Icône du site')} value={d.favicon} onChange={(favicon) => setD({ ...d, favicon })} />
         <Toggle label={tr('Site bilingue')} checked={d.bilingual} onChange={(bilingual) => setD({ ...d, bilingual })} />
         <p className="hint">{tr('Le site est offert en français et en anglais : les pages, articles, menus et blocs modèles se traduisent depuis leurs listes.')}</p>
+        <Toggle label={tr('Mesurer la fréquentation')} checked={d.statistics !== false} onChange={(statistics) => setD({ ...d, statistics })} />
+        <p className="hint">{tr('Sans témoins ni adresses IP. Les résultats sont dans « Statistiques ».')}</p>
       </fieldset>
       {d.bilingual && <SecondLanguage settings={d} disabled={!admin} onChange={(translations) => setD({ ...d, translations })} />}
       <Members settings={d} disabled={!admin} onChange={(registration) => setD({ ...d, registration })} />

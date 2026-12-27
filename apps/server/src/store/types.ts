@@ -24,6 +24,13 @@ export interface SubmissionDoc { _id: string; formId: string; values: Record<str
 /** Défi anti-robot en attente de réponse; `expiresAt` en millisecondes. */
 export interface CaptchaDoc { _id: string; formId: string; expiresAt: number }
 
+/** Ancienne adresse (`_id`) : `ref` suit le contenu déplacé, `to` est une destination saisie. */
+export interface RedirectDoc { _id: string; ref?: { collection: 'pages' | 'posts' | 'categories'; id: string }; to?: string; createdAt: string }
+/** Adresse demandée et introuvable (`_id`). */
+export interface MissingDoc { _id: string; count: number; lastAt: string; referrer?: string }
+/** Compteur d'un jour : `page` par adresse, `source` par site de provenance, `visits` sans clé. */
+export interface StatDoc { _id: string; day: string; kind: 'page' | 'source' | 'visits'; key: string; views: number }
+
 export type Doc = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
 export type Sort = Record<string, 1 | -1>;
@@ -92,6 +99,9 @@ export interface Store {
   dataSources: Collection<DataSource>;
   revisions: Collection<RevisionDoc>;
   trash: Collection<TrashDoc>;
+  redirects: Collection<RedirectDoc>;
+  missing: Collection<MissingDoc>;
+  stats: Collection<StatDoc>;
   users: Collection<UserDoc>;
   sessions: Collection<SessionDoc>;
   media: Bucket;
@@ -120,6 +130,9 @@ export function withCollections(core: Core): Store {
     dataSources: core.collection('dataSources'),
     revisions: core.collection('revisions'),
     trash: core.collection('trash'),
+    redirects: core.collection('redirects'),
+    missing: core.collection('missing'),
+    stats: core.collection('stats'),
     users: core.collection('users'),
     sessions: core.collection('sessions'),
   };

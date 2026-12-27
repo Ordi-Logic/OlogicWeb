@@ -11,6 +11,7 @@ import { builtinTemplates } from '../templates';
 import { createT, type T } from '@ologic/shared';
 import { headerLang } from '../i18n';
 import { assertNoTranslation, hasTranslations, isLinked } from '../translations';
+import { recordMove } from '../redirects';
 
 type Resource = Exclude<keyof Docs, 'pages'>;
 interface Options<C extends Resource> {
@@ -20,6 +21,8 @@ interface Options<C extends Resource> {
   /** Transformation avant écriture; `prev` est null à la création. */
   before?: (next: Docs[C], prev: Docs[C] | null, userName: string) => Promise<Docs[C]> | Docs[C];
   beforeDelete?: (id: string, userName: string) => Promise<void>;
+  /** Après une modification enregistrée. */
+  after?: (next: Docs[C], prev: Docs[C]) => Promise<void>;
   view?: (doc: Docs[C]) => Docs[C];
   /** Valeurs par défaut calculées à la création. */
   fill?: (body: Record<string, unknown>) => Record<string, unknown>;
@@ -66,6 +69,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       keepLink(name, doc, prev);
       const ready = o.before ? await o.before(doc, prev, req.user!.name) : doc;
       await col.replaceOne({ _id: prev._id }, ready);
+      await o.after?.(ready, prev);
       return view(ready);
     });
     app.delete<{ Params: { id: string } }>(`${url}/:id`, write, async (req) => {
@@ -93,6 +97,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       if (parent.parentId || (await store.categories.findOne({ parentId: next._id }))) throw new HttpError(400, 'Les catégories ont deux niveaux au plus');
       return next;
     },
+    after: (next: Category, prev: Category) => recordMove(store, 'categories', next._id, undefined, prev.slug, next.slug),
     // Les articles perdent la catégorie, et ses sous-catégories deviennent des catégories principales.
     beforeDelete: async (id) => {
       for (const p of await store.posts.find({ categories: id }).toArray()) await store.posts.updateOne({ _id: p._id }, { $set: { categories: p.categories.filter((c) => c !== id) } });
@@ -133,6 +138,9 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     beforeDelete: async (id, userName) => {
       const post = await store.posts.findOne({ _id: id });
       if (post) await toTrash(store, { collection: 'posts', doc: post }, userName);
+    },
+    after: async (next, prev) => {
+      if (prev.status === 'published') await recordMove(store, 'posts', next._id, prev.lang, prev.slug, next.slug);
     },
     before: (next, prev, userName) => {
       const now = new Date().toISOString();

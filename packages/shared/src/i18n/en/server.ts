@@ -267,4 +267,11 @@ export const server = {
   'Une autre traduction existe déjà': 'Another translation already exists',
   'Supprimez les traductions avant de changer la langue principale du site': 'Delete the translations before changing the main language of the site',
   'Identifiant en double : {id}': 'Duplicate identifier: {id}',
+  "L’ancienne adresse commence par « / », sans paramètres": "The old address starts with “/”, without parameters",
+  "Cette adresse ne peut pas être redirigée": "This address cannot be redirected",
+  "La destination commence par « / » ou par « https:// »": "The destination starts with “/” or “https://”",
+  "Cette redirection tournerait en boucle": "This redirect would loop",
+  "Redirection": "Redirect",
+  "Utilisez la page Redirections": "Use the Redirects page",
+  "Les statistiques ne sont pas modifiables": "Statistics cannot be edited",
 };

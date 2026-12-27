@@ -201,6 +201,18 @@ Ne sont pas cherchés : l'en-tête, le pied de page, les pages exclues des moteu
 
 L'adresse `recherche` est réservée : renommez avant la mise à jour une page qui la porterait.
 
+### Redirections
+
+Quand l'adresse d'une page, d'un article ou d'une catégorie publié change, l'ancienne est redirigée (301) vers la nouvelle. La redirection suit le contenu d'un renommage à l'autre ; si la cible est dépubliée ou supprimée, l'ancienne adresse répond 404. Une page en ligne l'emporte toujours sur une redirection. Un changement fait dans « Base de données » ou par un import n'en crée pas.
+
+« Redirections » liste aussi les 100 adresses introuvables les plus demandées, parmi 500 au plus. Un administrateur peut les rediriger, vers le site ou vers l'extérieur, par exemple après la reprise d'un ancien site.
+
+### Statistiques
+
+« Statistiques » montre les pages vues, les visites (arrivées sans provenance ou depuis un autre site), les pages les plus vues et les sites de provenance, sur 7 jours, 30 jours ou 12 mois. Le serveur compte lui-même : ni témoin, ni adresse IP, ni service externe, et donc pas de nombre de visiteurs uniques. Les personnes connectées, les aperçus et les robots qui s'annoncent ne sont pas comptés ; un robot qui se fait passer pour un navigateur l'est.
+
+Les compteurs sont écrits chaque minute et à l'arrêt, puis gardés 13 mois. La mesure se désactive dans « Réglages ». Les statistiques et les redirections sont dans la copie complète, pas dans l'export JSON.
+
 ### Variables dans les textes
 
 Écrivez `{{nom}}` dans le texte d'un bloc, ou choisissez la variable dans la barre d'outils de l'éditeur de texte. Fournies : `date`, `heure`, `jour`, `mois`, `annee`, `site`, `page` et `visiteur` (nom de la personne connectée, vide sinon). Vos propres variables et le fuseau horaire se règlent dans « Réglages ». Elles s'appliquent aussi au titre, au résumé et au texte des articles (`page` y désigne le titre de l'article). Les variables ne s'appliquent ni aux liens et images des blocs, ni aux données liées. L'heure est celle du chargement de la page.

@@ -17,8 +17,10 @@ import { MAX_QUERY, search } from '../search';
 import { CategoryView, Message, PostView, renderDocument, SearchView } from './document';
 import { pageLang, siteLang } from '../i18n';
 import { isReservedForm, onlinePosts, publicContent, publicLayout } from './visibility';
+import { createMissingHandler } from '../redirects';
+import type { Stats } from '../stats';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', reply.request.user ? 'private, no-cache' : 'no-cache').send(body);
 
@@ -85,6 +87,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const linked = await withLayouts(shared, data, content?.layout ?? { sections: [] }, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
     const ctx = await withImages(linked, content, others, linked.posts);
     const seo = content?.seo;
+    if (!preview) stats.count(req, prefixed(s.ctx.base, isHome ? '/' : `/${page.slug}`), s.stored);
     return html(reply, renderDocument({
       ...s,
       ctx,
@@ -108,6 +111,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const t = createT(ctx.lang);
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: t('Page introuvable'), noindex: true }, children: <Message lang={ctx.lang} base={ctx.base} title={t('Page introuvable')} text={t('Cette adresse n’existe pas ou n’est plus publiée.')} /> }));
   }
+
+  const missing = createMissingHandler(store, send404);
 
   /** Pages de l'espace membre : l'habillage du site autour d'un contenu fourni. */
   const view: SendView = async (req, reply, title, children) => {
@@ -166,6 +171,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     }
     const linked = await withLayouts(shared, data, layout, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
     const ctx = await withImages(linked, layout, others, post.cover, post.html);
+    if (!preview) stats.count(req, prefixed(s.ctx.base, `/articles/${post.slug}`), s.stored);
     return html(reply, renderDocument({
       ...s,
       ctx,
@@ -182,7 +188,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   app.get<{ Params: { slug: string } }>('/articles/:slug', async (req, reply) => {
     const settings = await getSettings(store);
     const found = await store.posts.findOne({ ...onlinePosts(settings), slug: req.params.slug, lang: secondOf(settings, req.raw.olLang) });
-    return found ? sendPost(req, reply, found) : send404(req, reply);
+    return found ? sendPost(req, reply, found) : missing(req, reply);
   });
 
   app.get<{ Params: { id: string } }>('/api/posts/:id/preview', { config: { access: 'lecture' } }, async (req, reply) => {
@@ -193,13 +199,14 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
 
   app.get<{ Params: { slug: string } }>('/categories/:slug', async (req, reply) => {
     const found = await store.categories.findOne({ slug: req.params.slug });
-    if (!found) return send404(req, reply);
+    if (!found) return missing(req, reply);
     const s = await shell(req);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const category = localCategory(found, s.second);
     const path = `/categories/${found.slug}`;
     const linked = await withLayouts({ ...s.ctx, title: category.name, alternates: alternates(s.stored, s.second, { main: path, other: path }) }, data, { sections: [] }, others);
     const ctx = await withImages(linked, others, linked.posts);
+    stats.count(req, prefixed(s.ctx.base, path), s.stored);
     return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: category.name, description: category.description, canonical: base(req) + prefixed(ctx.base, path) }, children: <CategoryView category={category} ctx={ctx} /> }));
   });
 
@@ -290,7 +297,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const slug = req.params['*'].replace(/\/+$/, '');
     const settings = await getSettings(store);
     const page = await store.pages.findOne({ slug, kind: 'page', published: { $ne: null }, lang: secondOf(settings, req.raw.olLang) });
-    if (!page) return send404(req, reply);
+    if (!page) return missing(req, reply);
     if ((page.translationOf ?? page._id) === settings.homePageId) return reply.redirect('/', 302);
     return sendPage(req, reply, page);
   });

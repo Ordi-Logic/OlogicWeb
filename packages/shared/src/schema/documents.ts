@@ -438,6 +438,8 @@ export const zSettings = z.object({
     .refine((l) => new Set(l.map((v) => v.name)).size === l.length, 'Deux variables ont le même nom'),
   /** Inscription libre au site, avec courriel confirmé puis approbation. */
   registration: z.boolean().default(false),
+  /** Mesure de la fréquentation, sans témoins ni adresses IP. */
+  statistics: z.boolean().default(true),
   updatedAt: z.string().default(''),
 });
 export type Settings = z.infer<typeof zSettings>;

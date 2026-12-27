@@ -12,6 +12,7 @@ import { normalize, typeLookup } from '../normalize';
 import { translate } from '@ologic/shared';
 import { headerLang } from '../i18n';
 import { assertNoTranslation } from '../translations';
+import { recordMove } from '../redirects';
 
 const KEEP_REVISIONS = 50;
 const zLangQuery = z.object({ lang: z.enum(LANGS).optional() });
@@ -70,7 +71,9 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const page = await find(req.params.id);
     const slug = page.kind === 'page' ? body.slug : page.slug;
     if (await store.pages.findOne({ slug, lang: page.lang ?? null, _id: { $ne: page._id } })) throw new HttpError(409, 'Cette adresse est déjà utilisée par une autre page');
-    return update(page._id, body.version, { slug, draft: cleanContent(body.draft), updatedAt: new Date().toISOString(), updatedBy: req.user!.name });
+    const next = await update(page._id, body.version, { slug, draft: cleanContent(body.draft), updatedAt: new Date().toISOString(), updatedBy: req.user!.name });
+    if (page.kind === 'page' && page.published) await recordMove(store, 'pages', page._id, page.lang, page.slug, slug);
+    return next;
   });
 
   app.post<ById>('/api/pages/:id/publish', write, async (req) => {

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, Component, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, type LucideIcon } from 'lucide-react';
+import { Boxes, Component, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, type LucideIcon } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useRouteError } from 'react-router';
@@ -25,6 +25,8 @@ const menus = () => import('./pages/Menus');
 const Menus = load(menus, 'Menus'), MenuEditor = load(menus, 'MenuEditor');
 const Trash = load(() => import('./pages/Trash'), 'Trash');
 const BlockTemplates = load(() => import('./pages/BlockTemplates'), 'BlockTemplates');
+const Stats = load(() => import('./pages/Stats'), 'Stats');
+const Redirects = load(() => import('./pages/Redirects'), 'Redirects');
 const Categories = load(() => import('./pages/Categories'), 'Categories');
 const Forms = load(forms, 'Forms'), FormEditor = load(forms, 'FormEditor'), FormResponses = load(forms, 'FormResponses');
 const Themes = load(themes, 'Themes'), ThemeEditor = load(themes, 'ThemeEditor');
@@ -35,7 +37,7 @@ const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
   { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/corbeille', tr('Corbeille'), Trash2]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
   { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
-  { title: tr('Système'), items: [['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin']] },
+  { title: tr('Système'), items: [['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin']] },
 ];
 
 function Shell() {
@@ -106,6 +108,8 @@ const router = createBrowserRouter([
         { path: '/api', element: <Sources /> },
         { path: '/base/:name?', element: <Browser /> },
         { path: '/utilisateurs', element: <Users /> },
+        { path: '/statistiques', element: <Stats /> },
+        { path: '/redirections', element: <Redirects /> },
         { path: '/reglages', element: <SettingsPage /> },
         { path: '/transfert', element: <Transfer /> },
         { path: '/compte', element: <Account /> },
