@@ -97,10 +97,19 @@ function expandBlock(block: Block, templates: BlockTemplate[], language: string)
   };
 }
 
+/** Un modèle illisible reste replié, sans emporter la page. */
+function safeExpand(block: Block, templates: BlockTemplate[], language: string): Block {
+  try {
+    return expandBlock(block, templates, language);
+  } catch {
+    return block;
+  }
+}
+
 /** Déplie les blocs modèles. Une mise en page qui n'en contient pas est rendue telle quelle. */
 export function expandLayout(layout: Layout, templates: BlockTemplate[] = [], language = 'fr'): Layout {
   if (!layout.sections.some((s) => s.blocks.some((b) => b.type === 'modele'))) return layout;
   return {
-    sections: layout.sections.map((s) => (s.blocks.some((b) => b.type === 'modele') ? { ...s, blocks: s.blocks.map((b) => (b.type === 'modele' ? expandBlock(b, templates, language) : b)) } : s)),
+    sections: layout.sections.map((s) => (s.blocks.some((b) => b.type === 'modele') ? { ...s, blocks: s.blocks.map((b) => (b.type === 'modele' ? safeExpand(b, templates, language) : b)) } : s)),
   };
 }

@@ -539,7 +539,7 @@ export interface MediaItem {
 
 /* ---------- Vérification du site ---------- */
 export interface CheckIssue {
-  kind: 'link' | 'menu' | 'button' | 'image' | 'alt' | 'description';
+  kind: 'block' | 'link' | 'menu' | 'button' | 'image' | 'alt' | 'description';
   /** Contenu à corriger. */
   type: 'page' | 'post' | 'menu' | 'settings';
   id: string;

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Eye, History, LayoutTemplate, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ClipboardPaste, Eye, History, LayoutTemplate, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { zSlug, type Content, type Page } from '@ologic/shared';
@@ -11,7 +11,8 @@ import { Inspector } from './Inspector';
 import { Palette } from './Palette';
 import { Resizer, usePanelWidth } from './Resizer';
 import { DeviceSwitch, useRenderContext, type EditorContext } from './shared';
-import { isDirty, loadPage, redo, undo, useEditor } from './store';
+import { useClipboard } from './clipboard';
+import { isDirty, loadPage, paste, redo, undo, useEditor } from './store';
 import { DocLang, OtherVersion } from '../components/Translations';
 import { tr } from '../i18n';
 
@@ -87,6 +88,7 @@ export default function Editor() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const canEdit = useCan('ecriture');
+  const clip = useClipboard((s) => s.clip);
   const { page, content, past, future } = useEditor();
   const docLang = page?._id === id ? page.lang : undefined;
   // La page doit être connue pour demander le contexte dans sa langue.
@@ -151,7 +153,7 @@ export default function Editor() {
         <DeviceSwitch />
         <div className="editor-actions">
           <OtherVersion collection="pages" doc={page} />
-          {canEdit && <><Button variant="ghost" icon={<Undo2 size={17} />} aria-label={tr('Annuler')} title={tr('Annuler (Ctrl+Z)')} disabled={!past.length} onClick={undo} /><Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} /></>}
+          {canEdit && <><Button variant="ghost" icon={<Undo2 size={17} />} aria-label={tr('Annuler')} title={tr('Annuler (Ctrl+Z)')} disabled={!past.length} onClick={undo} /><Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} /><Button variant="ghost" icon={<ClipboardPaste size={17} />} aria-label={tr('Coller')} title={tr('Coller le bloc ou la section copiés (Ctrl+V)')} disabled={!clip} onClick={paste} /></>}
           <Button variant="ghost" icon={<Eye size={17} />} aria-label={tr('Aperçu')} title={tr('Aperçu dans un nouvel onglet')} onClick={async () => { const tab = window.open('', '_blank'); if (canEdit) await save(); if (tab) tab.location.href = `/api/pages/${id}/preview`; }} />
           <Button variant="ghost" icon={<History size={17} />} aria-label={tr('Versions')} title={tr('Versions publiées')} onClick={() => setModal('revisions')} />
           {canEdit && (

@@ -1,6 +1,7 @@
 import { getBlock } from '@ologic/blocks';
 import { effectivePlacements, freeZones, newId, overlaps, resolveCollisions, type Block, type Content, type Device, type GridTemplate, type Placement, type Section } from '@ologic/shared';
 import { tr } from '../i18n';
+import { freshBlock, freshSection, type Clip } from './clipboard';
 
 /* Opérations sur un brouillon Immer : elles modifient directement l'objet reçu. */
 
@@ -121,6 +122,42 @@ export function duplicateSection(content: Content, id: string): string | null {
   for (const b of copy.blocks) b.id = newId();
   content.layout.sections.splice(i + 1, 0, copy);
   return copy.id;
+}
+
+export type Target = { sectionId: string; placement: Placement } | null;
+
+/**
+ * Colle après la sélection : un bloc sous le bloc choisi, ou dans la section ou l'emplacement choisi; une section après
+ * la section choisie. Sans sélection, à la fin. Un bloc modèle n'en contient pas un autre : `nested` les écarte.
+ */
+export function pasteClip(content: Content, clip: Clip, selection: { kind: 'block' | 'section'; id: string } | null, target: Target = null, nested = false): { kind: 'block' | 'section'; id: string } | null {
+  const selected = selection?.kind === 'block' ? findBlock(content, selection.id) : null;
+  const chosen = selected?.section ?? content.layout.sections.find((s) => s.id === selection?.id);
+  const allowed = (b: Block) => !nested || b.type !== 'modele';
+
+  if (clip.kind === 'section') {
+    const section = freshSection(clip.section);
+    section.blocks = section.blocks.filter(allowed);
+    const at = chosen ? content.layout.sections.indexOf(chosen) + 1 : content.layout.sections.length;
+    content.layout.sections.splice(at, 0, section);
+    return { kind: 'section', id: section.id };
+  }
+  if (!allowed(clip.block)) return null;
+  let section = chosen ?? content.layout.sections.at(-1);
+  if (!section) {
+    content.layout.sections.push(newSection());
+    section = content.layout.sections[0];
+  }
+  const block = freshBlock(clip.block);
+  const { span, rowSpan } = block.layout.desktop;
+  const below = selected?.block.layout.desktop;
+  const zone = target?.sectionId === section.id ? target.placement : below ? null : freeZones(section, effectivePlacements(section.blocks, 'desktop'))[0];
+  const placement = zone ?? { span, rowSpan, col: below?.col ?? 1, row: below ? below.row + below.rowSpan : nextRow(section) };
+  // Les dispositions propres à la tablette et au mobile valaient pour la page d'origine.
+  block.layout = { desktop: clampPlacement(placement) };
+  section.blocks.push(block);
+  placeBlock(section, block.id, 'desktop', block.layout.desktop);
+  return { kind: 'block', id: block.id };
 }
 
 export function moveSection(content: Content, id: string, by: number) {

@@ -52,7 +52,16 @@ function blockText(block: Block, vars: Vars): string[] {
 }
 
 function layoutText(layout: Layout, vars: Vars): string {
-  return layout.sections.flatMap((s) => s.blocks.flatMap((b) => blockText(b, vars))).join(' ');
+  return layout.sections.flatMap((s) => s.blocks.flatMap((b) => safeText(b, vars))).join(' ');
+}
+
+/** Un bloc illisible n'est pas cherché : il ne doit pas faire échouer toute la recherche. */
+function safeText(block: Block, vars: Vars): string[] {
+  try {
+    return blockText(block, vars);
+  } catch {
+    return [];
+  }
 }
 
 /** Passage autour du premier mot trouvé, coupé entre deux mots. */

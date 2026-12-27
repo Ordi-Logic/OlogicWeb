@@ -1,6 +1,7 @@
 export * from './types';
 export * from './registry';
 export * from './current';
+export * from './guard';
 export * from './LayoutView';
 export * from './baseCss';
 export { formatDate, imageProps, localHref, pageHref } from './util';

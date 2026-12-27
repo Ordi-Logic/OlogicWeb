@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import { Guard } from '@ologic/blocks';
 import { getBlock } from '../catalog';
 import { effectivePlacements, slugify, zSlug, type Block, type Section, type Style } from '@ologic/shared';
 import { useCan } from '../api';
@@ -8,7 +9,7 @@ import { ImageInput } from '../components/MediaPicker';
 import { TemplateBlockFields } from '../components/TemplateForm';
 import { Button, Empty, Field, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
 import { DataPanel } from './DataPanel';
-import { findBlock, placeBlock } from './ops';
+import { findBlock, placeBlock, removeBlock } from './ops';
 import { PropFields } from './PropFields';
 import { edit, select, useEditor } from './store';
 import { StylePanel } from './StylePanel';
@@ -146,7 +147,16 @@ export function Inspector({ errors }: { errors: Record<string, string> }) {
         </button>
       )}
       <fieldset className="plain" disabled={!canEdit}>
-        {found ? <BlockInspector block={found.block} section={found.section} error={errors[found.block.id]} /> : section ? <SectionInspector section={section} /> : <DocumentInspector />}
+        {found ? (
+          <Guard key={found.block.id} watch={[found.block]} fallback={
+            <div className="panel-body">
+              <Empty>{tr('Les réglages de ce bloc ne peuvent pas être affichés.')}</Empty>
+              <Button variant="danger" onClick={() => { edit((c) => removeBlock(c, found.block.id)); select(null); }}>{tr('Supprimer le bloc')}</Button>
+            </div>
+          }>
+            <BlockInspector block={found.block} section={found.section} error={errors[found.block.id]} />
+          </Guard>
+        ) : section ? <SectionInspector section={section} /> : <DocumentInspector />}
       </fieldset>
     </aside>
   );

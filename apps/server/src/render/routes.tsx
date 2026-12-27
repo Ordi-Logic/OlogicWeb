@@ -54,6 +54,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const q = req.query as Record<string, unknown>;
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     return {
+      log: req.log,
       settings,
       stored,
       second,

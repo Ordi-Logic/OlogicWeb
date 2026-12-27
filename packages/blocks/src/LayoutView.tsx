@@ -1,6 +1,7 @@
 import { memo, type HTMLAttributes, type ReactNode } from 'react';
 import { layoutCss, readingOrder, safeCss, msg, slugify, themeCss, zTokens, type Block, type Content, type Layout, type Section, type Theme } from '@ologic/shared';
 import { BASE_CSS } from './baseCss';
+import { Guard } from './guard';
 import { getBlock } from './registry';
 import type { Heading, RenderContext } from './types';
 import { Placeholder } from './util';
@@ -18,7 +19,7 @@ export interface EditorHooks {
   blockExtra: (b: Block, s: Section) => ReactNode;
 }
 
-const BlockContent = memo(function BlockContent({ block, ctx }: { block: Block; ctx: RenderContext }) {
+export const BlockContent = memo(function BlockContent({ block, ctx }: { block: Block; ctx: RenderContext }) {
   const def = getBlock(block.type);
   if (!def) return <Placeholder ctx={ctx} text={msg('Type de bloc inconnu : {type}')} params={{ type: block.type }} />;
   if (block.type === 'modele') return block.inner ? <LayoutView layout={block.inner} ctx={ctx} /> : <Placeholder ctx={ctx} text={msg('Bloc modèle introuvable')} />;
@@ -35,7 +36,9 @@ export function LayoutView({ layout, ctx, editor }: { layout: Layout; ctx: Rende
       <div {...editor?.gridProps(s)} className={`ol-grid ol-grid-${s.width}`}>
         {readingOrder(s.blocks).map((b) => (
           <div key={b.id} {...editor?.blockProps(b, s)} className={`ol-b ol-b-${b.type} b-${b.id}`}>
-            <BlockContent block={b} ctx={ctx} />
+            {ctx.mode === 'edit' ? (
+              <Guard watch={[b, ctx]} fallback={<Placeholder ctx={ctx} text={msg('Ce bloc ne peut pas être affiché')} />}><BlockContent block={b} ctx={ctx} /></Guard>
+            ) : !ctx.omit?.has(b) && <BlockContent block={b} ctx={ctx} />}
             {editor?.blockExtra(b, s)}
           </div>
         ))}

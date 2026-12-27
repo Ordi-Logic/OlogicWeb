@@ -1,12 +1,13 @@
-import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ClipboardCopy, Copy, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { expandLayout, type EditorHooks, type RenderContext } from '@ologic/blocks';
 import { getBlock } from '../catalog';
 import { effectivePlacements, freeZones, overlaps, type Block, type Box, type Content, type Device, type Placement, type Section, type Theme } from '@ologic/shared';
 import { GRID_TEMPLATES } from '../catalog';
+import { useClipboard } from './clipboard';
 import { clampPlacement, duplicateBlock, duplicateSection, findBlock, insertBlock, moveBlock, moveSection, newSection, nudge, placeBlock, removeBlock } from './ops';
 import { SiteFrame } from './SiteFrame';
-import { edit, redo, select, startGesture, undo, useEditor, type Drag, type Drop } from './store';
+import { copySelection, edit, paste, redo, select, startGesture, undo, useEditor, type Drag, type Drop } from './store';
 import { tr } from '../i18n';
 
 /** Convertit un point de l'écran en cellule de la grille, d'après les pistes réellement calculées. */
@@ -123,6 +124,7 @@ function BlockTools({ block, section, device }: { block: Block; section: Section
         <button {...act(() => edit((c) => nudge(c, block.id, device, 'up')))} title={tr('Monter')} aria-label={tr('Monter')}><ArrowUp size={14} /></button>
         <button {...act(() => edit((c) => nudge(c, block.id, device, 'down')))} title={tr('Descendre')} aria-label={tr('Descendre')}><ArrowDown size={14} /></button>
         <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateBlock(c, block.id))); if (id) select({ kind: 'block', id }); })} title={tr('Dupliquer')} aria-label={tr('Dupliquer')}><Copy size={14} /></button>
+        <button {...act(() => void copySelection())} title={tr('Copier (Ctrl+C)')} aria-label={tr('Copier')}><ClipboardCopy size={14} /></button>
         <button {...act(() => { edit((c) => removeBlock(c, block.id)); select(null); })} title={tr('Supprimer')} aria-label={tr('Supprimer')}><Trash2 size={14} /></button>
       </div>
       <i className="ed-h ed-size ed-size-e" title={tr('Largeur')} onPointerDown={resizeWidth('e')} />
@@ -142,6 +144,7 @@ function SectionTools({ section }: { section: Section }) {
       <button {...act(() => edit((c) => moveSection(c, section.id, -1)))} title={tr('Monter la section')} aria-label={tr('Monter la section')}><ArrowUp size={14} /></button>
       <button {...act(() => edit((c) => moveSection(c, section.id, 1)))} title={tr('Descendre la section')} aria-label={tr('Descendre la section')}><ArrowDown size={14} /></button>
       <button {...act(() => { let id: string | null = null; edit((c) => void (id = duplicateSection(c, section.id))); if (id) select({ kind: 'section', id }); })} title={tr('Dupliquer la section')} aria-label={tr('Dupliquer la section')}><Copy size={14} /></button>
+      <button {...act(() => void copySelection())} title={tr('Copier la section (Ctrl+C)')} aria-label={tr('Copier la section')}><ClipboardCopy size={14} /></button>
       <button {...act(() => { edit((c) => void (c.layout.sections = c.layout.sections.filter((s) => s.id !== section.id))); select(null); })} title={tr('Supprimer la section')} aria-label={tr('Supprimer la section')}><Trash2 size={14} /></button>
     </div>
   );
@@ -157,6 +160,9 @@ export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; 
   if (mod && key === 'z') return run(e.shiftKey ? redo : undo);
   if (mod && key === 'y') return run(redo);
   if (key === 'escape') return select(null);
+  // Un texte surligné se copie comme d'habitude.
+  if (mod && key === 'c' && selection && !el?.ownerDocument?.getSelection()?.toString()) return run(() => void copySelection());
+  if (mod && key === 'v' && useClipboard.getState().clip) return run(paste);
   if (selection?.kind !== 'block') return;
   const { id } = selection;
   if (key === 'delete' || key === 'backspace') return run(() => { edit((c) => removeBlock(c, id)); select(null); });

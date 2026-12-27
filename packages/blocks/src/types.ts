@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { Activity, BlockTemplate, Category, Form, Lang, Menu } from '@ologic/shared';
+import type { Activity, Block, BlockTemplate, Category, Form, Lang, Menu } from '@ologic/shared';
 
 export type BlockFieldKind =
   | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' | 'date' }
@@ -75,6 +75,8 @@ export interface RenderContext {
   pageNumber: number;
   formSent: string;
   formError: string;
+  /** Blocs en erreur, laissés vides sur le site. */
+  omit?: ReadonlySet<Block>;
   /** Dimensions des images de la médiathèque, par identifiant. Absentes dans l'éditeur. */
   images?: Record<string, [width: number, height: number]>;
   /** Taille en octets des documents de la médiathèque, par identifiant. Absente dans l'éditeur. */

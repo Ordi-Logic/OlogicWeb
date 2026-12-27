@@ -7,6 +7,7 @@ import { Button, Empty, Loader, PageHead } from '../ui';
 import { tr } from '../i18n';
 
 const GROUPS: { kind: CheckIssue['kind']; title: string; help: string }[] = [
+  { kind: 'block', title: tr('Blocs en erreur'), help: tr('Le site les laisse vides. Corrigez leurs réglages ou remplacez-les.') },
   { kind: 'link', title: tr('Liens brisés'), help: tr('Ces adresses du site ne répondent plus.') },
   { kind: 'menu', title: tr('Éléments de menu masqués'), help: tr('Leur page n’est pas publiée ou leur catégorie n’existe plus : le site ne les affiche pas.') },
   { kind: 'button', title: tr('Boutons sans lien'), help: tr('Un libellé est saisi, mais aucune adresse.') },

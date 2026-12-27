@@ -13,8 +13,13 @@ export function currentLayout(layout: Layout, today: string): Layout {
     }
     const def = getBlock(block.type);
     if (!def?.atDate) return [block];
-    const props = def.atDate({ ...(def.defaults as object), ...block.props }, today) as Block['props'] | null;
-    return props ? [{ ...block, props }] : [];
+    try {
+      const props = def.atDate({ ...(def.defaults as object), ...block.props }, today) as Block['props'] | null;
+      return props ? [{ ...block, props }] : [];
+    } catch {
+      // Période illisible : le bloc est retiré, et la page Vérification le signale.
+      return [];
+    }
   };
   return {
     sections: layout.sections.flatMap((section) => {

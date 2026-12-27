@@ -1,10 +1,11 @@
 // Vérification du site : liens internes, images et descriptions du contenu publié. Aucune requête sortante.
 import type { FastifyInstance } from 'fastify';
 import sanitizeHtml from 'sanitize-html';
-import { expandLayout, getBlock } from '@ologic/blocks';
+import { expandLayout, getBlock, type RenderContext } from '@ologic/blocks';
 import { secondLang, type Block, type BlockTemplate, type CheckIssue, type CheckReport, type Lang, type Layout, type MenuLeaf, type ResponsiveStyle, type Settings } from '@ologic/shared';
 import { cleanPath, targetOf } from './redirects';
-import { getSettings } from './render/context';
+import { brokenBlocks } from './render/broken';
+import { getSettings, siteContext } from './render/context';
 import { onlinePosts } from './render/visibility';
 import type { Store } from './store';
 
@@ -87,7 +88,7 @@ function htmlRefs(html: string) {
 }
 
 /** Ce qu'un contenu cite : chaque problème est rendu une fois par bloc et par adresse. */
-function collector(site: Resolver) {
+function collector(site: Resolver, ctx: RenderContext) {
   const found = new Map<string, Found>();
   const add = (kind: Found['kind'], detail: string, block?: string) => void found.set(`${kind}|${block}|${detail}`, { kind, detail, block });
   const link = async (value: unknown, block?: string) => {
@@ -147,10 +148,21 @@ function collector(site: Resolver) {
   async function layout({ sections }: Layout) {
     for (const s of sections) {
       background(s.style);
-      for (const b of s.blocks) await blockRefs(b);
+      for (const b of s.blocks) {
+        try {
+          await blockRefs(b);
+        } catch {
+          // Des réglages illisibles : le bloc est signalé ci-dessous.
+          add('block', '', b.type);
+        }
+      }
     }
   }
-  return { add, link, image, html, layout, found: () => [...found.values()] };
+  /** Les blocs que le site laisse vides, faute de pouvoir les afficher. */
+  const display = (shown: Layout) => {
+    for (const { block } of brokenBlocks([shown], ctx)) add('block', '', block.type);
+  };
+  return { add, link, image, html, layout, display, found: () => [...found.values()] };
 }
 
 export async function checkSite(store: Store): Promise<CheckReport> {
@@ -162,10 +174,14 @@ export async function checkSite(store: Store): Promise<CheckReport> {
     store.menus.find().toArray(),
     store.blockTemplates.find().toArray(),
   ]);
+  const second = secondLang(settings);
+  // Un contexte par langue, pour essayer d'afficher les blocs comme sur le site.
+  const contexts = new Map<Lang | undefined, RenderContext>([[undefined, await siteContext(store, settings, 'public')]]);
+  if (second) contexts.set(second, await siteContext(store, settings, 'public', null, second));
   const issues: CheckIssue[] = [];
   let checked = 0;
   async function inspect(where: Pick<CheckIssue, 'type' | 'id' | 'title' | 'lang'>, fn: (c: ReturnType<typeof collector>) => Promise<unknown> | unknown) {
-    const c = collector(site);
+    const c = collector(site, contexts.get(where.lang) ?? contexts.get(undefined)!);
     await fn(c);
     checked++;
     issues.push(...c.found().map((f) => ({ ...where, ...f })));
@@ -175,7 +191,9 @@ export async function checkSite(store: Store): Promise<CheckReport> {
   for (const page of pages) {
     const content = page.published!;
     await inspect({ type: 'page', id: page._id, title: content.title, lang: page.lang }, async (c) => {
-      await c.layout(expand(content.layout, page.lang));
+      const shown = expand(content.layout, page.lang);
+      c.display(shown);
+      await c.layout(shown);
       c.image(content.seo?.image);
       const listed = page.kind === 'page' && !content.seo?.noindex && content.visibility !== 'members';
       // L'accueil reprend la description du site.
@@ -186,8 +204,11 @@ export async function checkSite(store: Store): Promise<CheckReport> {
     await inspect({ type: 'post', id: post._id, title: post.title, lang: post.lang }, async (c) => {
       c.image(post.cover);
       // Un article d'une version antérieure n'a que son texte.
-      if (post.layout?.sections.length) await c.layout(expand(post.layout, post.lang));
-      else await c.html(post.html);
+      if (post.layout?.sections.length) {
+        const shown = expand(post.layout, post.lang);
+        c.display(shown);
+        await c.layout(shown);
+      } else await c.html(post.html);
     });
   for (const menu of menus)
     await inspect({ type: 'menu', id: menu._id, title: menu.name, lang: menu.lang }, async (c) => {

@@ -61,6 +61,7 @@ export const server = {
   " et {n} autres": " and {n} more",
   "Type de bloc inconnu : {type}": "Unknown block type: {type}",
   "Bloc modèle introuvable": "Block template not found",
+  "Ce bloc ne peut pas être affiché": "This block cannot be displayed",
   "Associez le champ Question dans l’onglet Données, ou vérifiez la source": "Map the Question field in the Data tab, or check the source",
   "Ajoutez une question dans le panneau Contenu": "Add a question in the Content panel",
   "Aucun article publié pour l'instant": "No published post yet",

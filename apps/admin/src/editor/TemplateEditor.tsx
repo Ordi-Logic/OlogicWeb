@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Redo2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ClipboardPaste, Redo2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { BlockTemplate } from '@ologic/shared';
@@ -10,7 +10,8 @@ import { Inspector } from './Inspector';
 import { Palette } from './Palette';
 import { Resizer, usePanelWidth } from './Resizer';
 import { DeviceSwitch, useRenderContext, type EditorContext } from './shared';
-import { isDirty, loadTemplate, redo, undo, useEditor } from './store';
+import { useClipboard } from './clipboard';
+import { isDirty, loadTemplate, paste, redo, undo, useEditor } from './store';
 import { DocLang, OtherVersion } from '../components/Translations';
 import { tr } from '../i18n';
 import { useUnsaved } from '../components/Unsaved';
@@ -23,6 +24,7 @@ export default function TemplateEditor() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const canEdit = useCan('ecriture');
+  const clip = useClipboard((s) => s.clip);
   const { content, template, past, future } = useEditor();
   const [link, setLink] = useState<Pick<BlockTemplate, 'lang' | 'translationOf'>>({});
   const docLang = link.lang;
@@ -87,7 +89,7 @@ export default function TemplateEditor() {
           {canEdit && (
             <>
               <Button variant="ghost" icon={<Undo2 size={17} />} aria-label={tr('Annuler')} title={tr('Annuler (Ctrl+Z)')} disabled={!past.length} onClick={undo} />
-              <Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} />
+              <Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} /><Button variant="ghost" icon={<ClipboardPaste size={17} />} aria-label={tr('Coller')} title={tr('Coller le bloc ou la section copiés (Ctrl+V)')} disabled={!clip} onClick={paste} />
               <Button variant="primary" busy={saving} disabled={!dirty || !template.name.trim()} onClick={save}>{tr('Enregistrer')}</Button>
             </>
           )}

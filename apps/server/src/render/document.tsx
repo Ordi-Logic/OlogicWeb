@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { categoryHref, formatDate, getBlock, imageProps, LayoutView, localHref, pageCss, type CategoryRef, type RenderContext } from '@ologic/blocks';
 import { createT, prefixed, type Content, type Lang, type Post, type Settings, type Theme } from '@ologic/shared';
 import { MAX_QUERY, type SearchResults } from '../search';
+import { brokenBlocks } from './broken';
 
 interface DocumentArgs {
   settings: Settings;
@@ -16,9 +17,25 @@ interface DocumentArgs {
   extra?: Pick<Content, 'layout' | 'css'>[];
   head: { title: string; description?: string; image?: string; noindex?: boolean; canonical?: string; type?: string };
   notice?: string;
+  /** Reçoit les blocs qui n'ont pas pu être affichés. */
+  log?: { error: (details: object, message: string) => void };
 }
 
-export function renderDocument({ settings, theme, ctx, header, footer, content, children, extra = [], head, notice }: DocumentArgs): string {
+/** La page, sans les blocs en erreur s'il y en a : un seul bloc ne doit pas la faire tomber. */
+export function renderDocument(args: DocumentArgs): string {
+  try {
+    return documentHtml(args);
+  } catch (e) {
+    const { header, footer, content, extra = [], ctx, log } = args;
+    // Le cas normal ne paie rien : les blocs ne sont essayés un à un qu'après un échec.
+    const broken = brokenBlocks([header, footer, content, ...extra].flatMap((c) => (c ? [c.layout] : [])), ctx);
+    if (!broken.length) throw e;
+    for (const { block, error } of broken) log?.error({ block: block.id, type: block.type, err: error }, 'Bloc non affiché');
+    return documentHtml({ ...args, ctx: { ...ctx, omit: new Set(broken.map((b) => b.block)) } });
+  }
+}
+
+function documentHtml({ settings, theme, ctx, header, footer, content, children, extra = [], head, notice }: DocumentArgs): string {
   const css = pageCss(theme, [header, footer, content, ...extra].filter((c) => c !== null));
   const title = head.title === settings.siteName ? head.title : `${head.title} · ${settings.siteName}`;
   const absolute = (u: string) => (u.startsWith('/') && head.canonical ? new URL(u, head.canonical).href : u);

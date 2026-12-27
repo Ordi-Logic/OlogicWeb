@@ -229,6 +229,14 @@ Quand l'adresse d'une page, d'un article ou d'une catégorie publié change, l'a
 
 « Redirections » liste aussi les 100 adresses introuvables les plus demandées, parmi 500 au plus. Un administrateur peut les rediriger, vers le site ou vers l'extérieur, par exemple après la reprise d'un ancien site.
 
+### Copier et coller des blocs
+
+Dans l'éditeur, « Copier » (ou Ctrl+C, ⌘C) sur le bloc ou la section choisis, puis « Coller » (Ctrl+V) dans la même page, une autre page, un article ou un bloc modèle. Un bloc se colle sous le bloc choisi, ou dans la section choisie; une section, après la section choisie; sans choix, à la fin. Le contenu, le style, le CSS et les données liées suivent; la disposition propre à la tablette et au mobile d'un bloc seul n'est pas reprise. Un article ne prend que les blocs qu'il accepte, sans leurs données liées. La copie est gardée dans le navigateur jusqu'à la suivante.
+
+### Blocs en erreur
+
+Un bloc qui ne peut pas être affiché (donnée abîmée dans le stockage, défaut d'un bloc) est laissé vide sur le site et noté dans le journal; le reste de la page s'affiche. Dans l'éditeur, un encadré le remplace et permet de le supprimer. « Vérification » le signale.
+
 ### Travail en cours et modifications concurrentes
 
 Quitter un article, un menu, un formulaire, une activité, une catégorie, un thème, un bloc modèle ou les réglages avec des modifications non enregistrées demande une confirmation. Ctrl+S (⌘S) enregistre. Si quelqu'un d'autre a enregistré le même contenu entre-temps, rien n'est écrasé sans accord : « Recharger » affiche sa version, « Écraser » garde la vôtre. Une session expirée ouvre la connexion par-dessus l'écran, sans perdre la saisie.
@@ -237,7 +245,7 @@ Avec l'API, l'envoi de `updatedAt` dans un `PUT` active ce contrôle (réponse 4
 
 ### Vérification du site
 
-« Vérification » liste, dans le contenu publié, les liens internes brisés, les éléments de menu masqués, les boutons sans lien, les images supprimées de la médiathèque, les images sans texte alternatif et les pages sans description. Chaque ligne mène au contenu à corriger. Les liens vers d'autres sites et les données liées ne sont pas testés.
+« Vérification » liste, dans le contenu publié, les blocs en erreur, les liens internes brisés, les éléments de menu masqués, les boutons sans lien, les images supprimées de la médiathèque, les images sans texte alternatif et les pages sans description. Chaque ligne mène au contenu à corriger. Les liens vers d'autres sites et les données liées ne sont pas testés.
 
 ### Statistiques
 

@@ -1,6 +1,8 @@
 import { produce } from 'immer';
 import { create } from 'zustand';
 import type { BlockTemplate, Content, Device, Page, Placement } from '@ologic/shared';
+import { copyClip, useClipboard } from './clipboard';
+import { findBlock, pasteClip } from './ops';
 
 export type Selection = { kind: 'block' | 'section'; id: string } | null;
 export type Drag = { kind: 'new'; type: string; span: number; templateId?: string } | { kind: 'move'; id: string; span: number; rowSpan: number; grabCol: number } | { kind: 'grid'; id: string };
@@ -77,4 +79,23 @@ export function redo() {
   if (future.length) set({ content: future[0], past: [...past, content], future: future.slice(1), lastEdit: { key: '', at: 0 } });
 }
 export const select = (selection: Selection) => set({ selection, target: null });
+/** Copie le bloc ou la section choisis. */
+export function copySelection(): boolean {
+  const { content, selection } = get();
+  if (!selection) return false;
+  const found = selection.kind === 'block' ? findBlock(content, selection.id) : null;
+  const section = content.layout.sections.find((s) => s.id === selection.id);
+  if (found) copyClip({ kind: 'block', block: found.block });
+  else if (section) copyClip({ kind: 'section', section });
+  return Boolean(found || section);
+}
+
+export function paste() {
+  const { clip } = useClipboard.getState();
+  if (!clip) return;
+  const { selection, target, template } = get();
+  let pasted: Selection = null;
+  edit((c) => void (pasted = pasteClip(c, clip, selection, target, template !== null)));
+  if (pasted) select(pasted);
+}
 export const isDirty = (s: State = get()) => s.content !== s.saved.content || s.slug !== s.saved.slug || s.template !== s.savedTemplate;
