@@ -131,6 +131,10 @@ Le même composant React affiche un bloc dans l'éditeur et sur le site. Les vis
 
 La palette, l'inspecteur, la validation et le rendu suivent sans autre changement. Une propriété qui contient du HTML doit figurer dans `htmlProps` pour être nettoyée par le serveur ; `liste.champ` (ex. : `items.answer`) vise un champ de chaque élément d'une liste saisie avec un champ de type `items`.
 
+Dans le bloc Images, « Agrandir au clic » ouvre la photo en plein écran avec sa légende; on passe aux autres images du bloc aux boutons, aux flèches du clavier ou en glissant. Une image qui a un lien garde son lien, et sans JavaScript le clic ouvre simplement l'image.
+
+« Médias » indique pour chaque fichier où il est utilisé (brouillons, corbeille et CSS compris) et le rappelle avant une suppression. « Inutilisé » reste une indication : une adresse venue d'une API externe ou citée hors du site n'est pas vue, et les anciennes versions publiées d'une page ne comptent pas.
+
 Le bloc Carrousel fait défiler des images, à la main (boutons, points ou glissement) ou automatiquement, toutes les 2 à 30 secondes. Le défilement automatique se met en pause au survol et lors de la navigation au clavier ; il ne démarre pas si le visiteur a demandé moins d'animations. Les images peuvent venir d'une collection ou d'une API.
 
 Le bloc Partage propose des liens vers Facebook, X, LinkedIn, Bluesky, WhatsApp et le courriel, plus la copie du lien. Aucun script de ces réseaux n'est chargé. Les liens reprennent l'adresse de la page affichée ; derrière un reverse proxy, réglez `PUBLIC_URL`. Placé dans le pied de page, le bloc apparaît aussi sur les articles.

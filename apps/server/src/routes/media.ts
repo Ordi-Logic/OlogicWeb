@@ -3,6 +3,7 @@ import { IMAGE_WIDTHS, newId, type MediaItem } from '@ologic/shared';
 import type { Store, StoredFile } from '../store';
 import { HttpError, notFound } from '../errors';
 import { imageSize, type Images } from '../images';
+import { mediaUsage } from '../mediaUsage';
 
 export const MAX_MEDIA = 15 * 1024 * 1024;
 
@@ -62,6 +63,8 @@ export const mediaItem = (f: StoredFile): MediaItem => {
 
 export function registerMedia(app: FastifyInstance, store: Store, images: Images) {
   app.get('/api/media', { config: { access: 'lecture' } }, async () => (await store.media.find().sort({ uploadDate: -1 }).toArray()).map(mediaItem));
+
+  app.get('/api/media/usage', { config: { access: 'lecture' } }, () => mediaUsage(store));
 
   app.post('/api/media', { config: { access: 'ecriture' } }, async (req) => {
     const saved: MediaItem[] = [];

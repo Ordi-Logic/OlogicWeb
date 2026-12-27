@@ -69,6 +69,8 @@ export const labels = {
   "16:9": "16:9",
   "3:4": "3:4",
   "Cadrage": "Cropping",
+  "Agrandir au clic": "Enlarge on click",
+  "Une image qui a un lien garde son lien.": "An image with a link keeps its link.",
   "Remplir le cadre": "Fill the frame",
   "Montrer toute l'image": "Show the whole image",
   "Carrousel": "Carousel",

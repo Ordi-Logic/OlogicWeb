@@ -1,4 +1,4 @@
-import { msg } from '@ologic/shared';
+import { createT, msg } from '@ologic/shared';
 import { z } from 'zod';
 import { zHref, zImage } from '@ologic/shared';
 import { defineBlock } from '../types';
@@ -21,14 +21,16 @@ export const image = defineBlock({
     columns: z.number().int().min(1).max(6).default(3),
     ratio: z.enum(['auto', '1/1', '4/3', '3/2', '16/9', '3/4']).default('auto'),
     fit: z.enum(['cover', 'contain']).default('cover'),
+    zoom: z.boolean().default(false),
   }),
-  defaults: { images: [], columns: 3, ratio: 'auto', fit: 'cover' },
+  defaults: { images: [], columns: 3, ratio: 'auto', fit: 'cover', zoom: false },
   defaultSpan: 6,
   fields: [
     { key: 'images', label: 'Images', kind: 'images' },
     { key: 'columns', label: 'Colonnes de la galerie', kind: 'number', min: 1, max: 6 },
     { key: 'ratio', label: 'Proportions', kind: 'select', options: [{ value: 'auto', label: "D'origine" }, ...['1/1', '4/3', '3/2', '16/9', '3/4'].map((v) => ({ value: v, label: v.replace('/', ':') }))] },
     { key: 'fit', label: 'Cadrage', kind: 'select', options: [{ value: 'cover', label: 'Remplir le cadre' }, { value: 'contain', label: "Montrer toute l'image" }] },
+    { key: 'zoom', label: 'Agrandir au clic', kind: 'toggle', help: 'Une image qui a un lien garde son lien.' },
   ],
   bindable: [
     { key: 'src', label: 'Image', kind: 'image' },
@@ -45,7 +47,10 @@ export const image = defineBlock({
       const img = <img {...imageProps(ctx, i.src, gridSizes(Math.min(props.columns, items.length)))} alt={i.alt} loading="lazy" style={style} />;
       return (
         <figure key={n} className="ol-figure">
-          {i.href ? <a href={i.href}>{img}</a> : img}
+          {i.href ? <a href={i.href}>{img}</a> : props.zoom ? (
+            // Sans script, le lien ouvre simplement l'image.
+            <a href={i.src} className="ol-zoom" data-caption={i.caption || undefined} aria-label={i.alt ? undefined : createT(ctx.lang)('Agrandir l’image')}>{img}</a>
+          ) : img}
           {i.caption && <figcaption>{i.caption}</figcaption>}
         </figure>
       );

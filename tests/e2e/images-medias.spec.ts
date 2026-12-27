@@ -1,0 +1,47 @@
+import { expect, test } from './fixtures';
+
+test.use({ isolate: 'images-medias' });
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+test('les médias montrent où un fichier sert, et le site agrandit les images', async ({ admin, ready, problems }) => {
+  const upload = async (name: string) => {
+    const res = await admin.request.post(`${ready.url}/api/media`, { multipart: { file: { name, mimeType: 'image/png', buffer: PNG } } });
+    expect(res.ok(), await res.text()).toBe(true);
+    return ((await res.json()) as { url: string }[])[0].url;
+  };
+  const [first, second] = [await upload('un.png'), await upload('deux.png')];
+  await upload('seule.png');
+
+  const page = await (await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Galerie', slug: 'galerie' } })).json();
+  const images = [{ src: first, alt: 'Première', caption: 'Au matin' }, { src: second, alt: 'Deuxième', caption: '' }];
+  const block = { id: 'b1', type: 'image', props: { images, zoom: true }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } };
+  const saved = await (await admin.request.put(`${ready.url}/api/pages/${page._id}`, { data: { version: page.version, slug: 'galerie', draft: { ...page.draft, layout: { sections: [{ id: 's1', blocks: [block] }] } } } })).json();
+  expect((await admin.request.post(`${ready.url}/api/pages/${page._id}/publish`, { data: { version: saved.version } })).ok()).toBe(true);
+
+  await admin.goto(`${ready.url}/admin/medias`);
+  const tile = (name: string) => admin.locator('figure', { hasText: name });
+  await expect(tile('seule.png').getByText('Inutilisé')).toBeVisible();
+  await tile('un.png').getByRole('button', { name: 'Utilisé : 1' }).click();
+  await expect(admin.getByRole('dialog').getByRole('link', { name: 'Galerie' })).toBeVisible();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Fermer' }).click();
+  await admin.getByRole('button', { name: 'Supprimer un.png' }).click();
+  await expect(admin.getByRole('dialog')).toContainText('Page : Galerie');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await admin.getByLabel('Inutilisés seulement').check();
+  await expect(admin.locator('figure')).toHaveCount(1);
+
+  await admin.goto(`${ready.url}/galerie`);
+  await admin.getByRole('link', { name: 'Première' }).click();
+  const box = admin.getByRole('dialog', { name: 'Image agrandie' });
+  await expect(box.getByRole('img', { name: 'Première' })).toBeVisible();
+  await expect(box).toContainText('Au matin');
+  await admin.keyboard.press('ArrowRight');
+  await expect(box.getByRole('img', { name: 'Deuxième' })).toBeVisible();
+  await box.getByRole('button', { name: 'Image suivante' }).click();
+  await expect(box.getByRole('img', { name: 'Première' })).toBeVisible();
+  await admin.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(admin).toHaveURL(/galerie$/);
+  expect(problems).toEqual([]);
+});

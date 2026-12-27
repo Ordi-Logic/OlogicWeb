@@ -1,4 +1,4 @@
-// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
+// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, agrandissement des images, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
 document.documentElement.classList.add('js');
 // Les quelques textes du script suivent la langue de la page.
 const english = document.documentElement.lang.startsWith('en');
@@ -268,6 +268,72 @@ document.addEventListener('DOMContentLoaded', () => {
     const dialog = status.closest('dialog');
     if (!document.querySelector('dialog.ol-modal[open]')) dialog.showModal();
   }
+});
+
+// Images agrandies : on passe de l'une à l'autre dans le même bloc, aux boutons, aux flèches ou en glissant.
+function lightbox(links, index) {
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const dialog = make('dialog', { className: 'ol-lightbox' });
+  const image = make('img', {});
+  const caption = make('p', {});
+  const button = (name, text, label, action) => {
+    const b = make('button', { type: 'button', className: `ol-lightbox-${name}`, textContent: text, onclick: action });
+    b.setAttribute('aria-label', label);
+    return b;
+  };
+  const show = (n) => {
+    index = (n + links.length) % links.length;
+    const link = links[index];
+    const thumb = link.querySelector('img');
+    // Les variantes de la vignette, choisies cette fois pour la largeur de l'écran.
+    image.removeAttribute('srcset');
+    if (thumb.srcset) {
+      image.sizes = '100vw';
+      image.srcset = thumb.srcset;
+    }
+    image.src = link.getAttribute('href');
+    image.alt = thumb.alt;
+    caption.textContent = link.dataset.caption ?? '';
+    caption.hidden = !caption.textContent;
+  };
+  dialog.setAttribute('aria-label', say('Image agrandie', 'Enlarged image'));
+  dialog.append(button('close', '×', say('Fermer', 'Close'), () => dialog.close()), image, caption);
+  if (links.length > 1) dialog.append(button('prev', '‹', say('Image précédente', 'Previous image'), () => show(index - 1)), button('next', '›', say('Image suivante', 'Next image'), () => show(index + 1)));
+  dialog.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (step) show(index + step);
+  });
+  let start = null;
+  let swiped = false;
+  dialog.addEventListener('pointerdown', (e) => {
+    start = e.clientX;
+    swiped = false;
+  });
+  dialog.addEventListener('pointerup', (e) => {
+    if (start !== null && Math.abs(e.clientX - start) > 50 && links.length > 1) {
+      swiped = true;
+      show(index + (e.clientX < start ? 1 : -1));
+    }
+    start = null;
+  });
+  // Un glissement de la souris sur l'image ne doit pas la faire « emporter » par le navigateur.
+  image.draggable = false;
+  dialog.addEventListener('click', (e) => { if (e.target === dialog && !swiped) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    links[index].focus();
+  });
+  show(index);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+document.addEventListener('click', (e) => {
+  const link = e.target.closest?.('a.ol-zoom');
+  // Ctrl ou Maj : la personne veut l'image dans un autre onglet.
+  if (!link || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const links = [...(link.closest('.ol-b') ?? document).querySelectorAll('a.ol-zoom')];
+  lightbox(links, links.indexOf(link));
 });
 
 // SHA-256, premier mot de l'empreinte. `crypto.subtle` n'existe pas sur un site servi en HTTP.

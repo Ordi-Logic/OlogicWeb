@@ -102,6 +102,12 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-list .ol-card>img{height:100%}
 .ol-titles{margin:0;padding-inline-start:1.2em}.ol-pagination{display:flex;justify-content:center;gap:1.5rem;margin-top:calc(var(--space)*2)}
 .ol-figure{margin:0}.ol-figure img{width:100%;border-radius:var(--radius)}.ol-figure figcaption{margin-top:.5em;font-size:.875em;color:var(--muted)}
+.ol-zoom{display:block;cursor:zoom-in}
+.ol-lightbox{box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:3.5rem 1rem 1rem;border:0;background:#000000e6;color:#fff;overflow:hidden;touch-action:pan-y pinch-zoom}
+.ol-lightbox[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem}.ol-lightbox::backdrop{background:transparent}
+.ol-lightbox img{flex:1;min-height:0;width:100%;object-fit:contain}.ol-lightbox p{margin:0;text-align:center}
+.ol-lightbox button{position:absolute;display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;font:inherit;font-size:1.8rem;line-height:1;background:#0009;color:#fff;border:1px solid #fff6;border-radius:50%;cursor:pointer}
+.ol-lightbox-close{top:.5rem;right:.5rem}.ol-lightbox-prev{left:.5rem;top:50%}.ol-lightbox-next{right:.5rem;top:50%}
 .ol-separator{display:flex;align-items:center}.ol-separator hr{width:100%;border:0;margin:0}
 .ol-index-title{font-weight:700;margin-bottom:.5em}.ol-index ul{list-style:none;padding:0;margin:0}.ol-index ol{margin:0;padding-inline-start:1.4em}.ol-index li{margin:.3em 0}
 .ol-footer nav li ul{flex-direction:column;gap:.15rem;padding-inline-start:1rem;font-size:.9em}

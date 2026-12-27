@@ -537,6 +537,14 @@ export interface MediaItem {
   uploadedAt: string;
 }
 
+/** Contenu qui cite un fichier. Pour une entrée, `id` désigne sa collection. */
+export interface MediaUse {
+  type: 'page' | 'post' | 'menu' | 'blockTemplate' | 'template' | 'theme' | 'settings' | 'form' | 'activity' | 'category' | 'entry' | 'redirect' | 'trash';
+  id: string;
+  title: string;
+  lang?: 'fr' | 'en';
+}
+
 /* ---------- Vérification du site ---------- */
 export interface CheckIssue {
   kind: 'block' | 'link' | 'menu' | 'button' | 'image' | 'alt' | 'description';
