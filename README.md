@@ -4,6 +4,50 @@ CMS par blocs : un site public rendu par Node.js et une administration protégé
 
 ## Installation
 
+Clonez ou décompressez le projet, puis lancez le script dans son dossier. Il vérifie les dépendances, propose d'installer celles qui manquent, prépare `.env`, puis installe le CMS en natif ou avec Docker.
+
+```bash
+./install.sh                                              # Linux
+powershell -ExecutionPolicy Bypass -File .\install.ps1    # Windows
+```
+
+Sans option, le script pose ses questions. Il peut être relancé : après un `git pull`, il reconstruit le CMS sans supprimer de données.
+
+| Linux | Windows | Effet |
+|---|---|---|
+| `--mode native\|docker` | `-Mode` | Type d'installation |
+| `--storage files\|uri\|container` | `-Storage` | Dossiers de l'application, MongoDB existant, ou MongoDB dans un conteneur (Docker) |
+| `--mongodb-uri …` | `-MongoUri` | Adresse du serveur MongoDB existant |
+| `--port N` | `-Port` | Port du site (3000) |
+| `--service`, `--no-service` | `-Service`, `-NoService` | Natif : démarrer ou non avec la machine |
+| `-y` | `-Yes` | Aucune question : valeurs par défaut, installations acceptées |
+
+**En natif**, le script installe au besoin Node.js, compile, puis propose le démarrage automatique : service systemd sous Linux, tâche planifiée sous Windows (PowerShell « en tant qu'administrateur », journal dans `logs\ologicweb.log`). Il n'installe pas de serveur MongoDB.
+
+**Avec Docker**, il installe au besoin Docker et Compose (sous Windows, Docker Desktop, puis il faut le relancer). Les données sont dans des volumes Docker, et non dans le dossier `data/`.
+
+### Commandes avec Docker
+
+```bash
+docker compose logs -f app       # journal
+docker compose down              # arrêt ; les volumes sont conservés (ne pas ajouter -v)
+
+# Redonner accès à un compte
+docker compose stop app
+docker compose run --rm app node apps/server/dist/reset-password.js --email adresse@exemple.com
+docker compose start app
+```
+
+Pour reprendre dans Docker le dossier `data/` d'une installation native (mode fichiers), avant de créer un site dans le conteneur, CMS natif arrêté :
+
+```bash
+docker compose stop app
+docker compose run --rm -u root -v "$PWD/data:/import:ro" app sh -c 'cp -a /import/. data/ && rm -f data/.lock && chown -R node:node data'
+docker compose start app
+```
+
+### Installation manuelle
+
 Il faut Node.js 24.7 ou plus récent. MongoDB (4.4 ou plus récent) est facultatif.
 
 ```bash
@@ -45,7 +89,7 @@ Si la destination contient déjà des données, la commande s'arrête ; `--force
 
 ### Mise en production
 
-- `deploy/ologicweb.service` est un exemple de service systemd.
+- `deploy/ologicweb.service` est un exemple de service systemd ; `install.sh` en tire le service qu'il installe.
 - Le serveur parle HTTP. Placez un reverse proxy HTTPS devant, puis réglez `TRUST_PROXY=true` et `PUBLIC_URL` dans `.env`. Le proxy doit transmettre `Host` et `X-Forwarded-Proto`. Sans `TRUST_PROXY`, le cookie de session n'est pas marqué `Secure` et la limite de tentatives compte tous les visiteurs ensemble.
 - N'activez pas `TRUST_PROXY` si le serveur est joignable directement : un visiteur pourrait falsifier son adresse IP.
 
@@ -182,7 +226,7 @@ Le texte français sert de clé : `tr('Enregistrer')` dans l'administration, `cr
 
 ## Mises à jour
 
-Dans Réglages, un administrateur peut vérifier s'il existe une Release plus récente sur GitHub. La demande part du serveur, seulement au clic. L'installation reste manuelle : sauvegardez, puis `git pull`, `npm install`, `npm run build` et redémarrez le CMS.
+Dans Réglages, un administrateur peut vérifier s'il existe une Release plus récente sur GitHub. La demande part du serveur, seulement au clic. La mise à jour reste manuelle : sauvegardez, puis `git pull` et relancez `install.sh` ou `install.ps1` (ou `npm install`, `npm run build` et redémarrez le CMS).
 
 Pour annoncer une version : changez `version` dans `package.json`, puis publiez une Release dont l'étiquette porte le même numéro (`v0.2.0`). Les préversions et les brouillons sont ignorés.
 

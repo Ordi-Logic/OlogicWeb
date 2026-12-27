@@ -1,0 +1,40 @@
+# Réglages : fichier .env (voir .env.example). ./install.sh ou install.ps1 le prépare.
+name: ologicweb
+
+services:
+  app:
+    build: .
+    image: ologicweb
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Valeurs propres au conteneur; elles remplacent celles de .env.
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATA_DIR: /app/data
+      BACKUP_DIR: ${BACKUP_DIR:+/app/backups}
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - data:/app/data
+      # BACKUP_DIR, s'il est indiqué : un chemin absolu de cette machine.
+      - ${BACKUP_DIR:-sauvegardes}:/app/backups
+    extra_hosts:
+      # Permet de joindre un serveur MongoDB ou SMTP installé sur cette machine.
+      - "host.docker.internal:host-gateway"
+
+  # Démarré seulement avec COMPOSE_PROFILES=mongo dans .env.
+  mongo:
+    profiles: [mongo]
+    image: ${MONGO_IMAGE:-mongo:8}
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ologicweb
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-}
+    volumes:
+      - mongo:/data/db
+
+volumes:
+  data:
+  mongo:
+  sauvegardes:
