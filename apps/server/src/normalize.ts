@@ -1,4 +1,4 @@
-import { zBlockTemplate, zCategory, zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPost, zTemplate, zTheme, type BlockTemplate, type Category, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Post, type Template, type Theme, type TransferCollection } from '@ologic/shared';
+import { zActivity, type Activity, zBlockTemplate, zCategory, zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPost, zTemplate, zTheme, type BlockTemplate, type Category, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Post, type Template, type Theme } from '@ologic/shared';
 import { cleanEntryTranslations, cleanEntryValues, cleanHtml, cleanLayout } from './sanitize';
 import { HttpError } from './errors';
 import type { Store } from './store';
@@ -8,13 +8,13 @@ export const cleanContent = (c: Content): Content => ({ ...c, layout: cleanLayou
 type TypeLookup = (id: string) => Promise<ContentType | null | undefined>;
 
 export interface Docs {
-  categories: Category; pages: Page; templates: Template; posts: Post; entries: Entry; themes: Theme; menus: Menu; forms: Form; contentTypes: ContentType; dataSources: DataSource; blockTemplates: BlockTemplate;
+  categories: Category; pages: Page; templates: Template; posts: Post; entries: Entry; themes: Theme; menus: Menu; forms: Form; contentTypes: ContentType; dataSources: DataSource; blockTemplates: BlockTemplate; activities: Activity;
 }
 
 /** Seul chemin d'écriture des contenus : API, import et navigateur de données passent tous ici. */
-export const normalize = <C extends TransferCollection>(collection: C, doc: unknown, findType: TypeLookup) => normalizeAny(collection, doc, findType) as Promise<Docs[C]>;
+export const normalize = <C extends keyof Docs>(collection: C, doc: unknown, findType: TypeLookup) => normalizeAny(collection, doc, findType) as Promise<Docs[C]>;
 
-async function normalizeAny(collection: TransferCollection, doc: unknown, findType: TypeLookup): Promise<Docs[TransferCollection]> {
+async function normalizeAny(collection: keyof Docs, doc: unknown, findType: TypeLookup): Promise<Docs[keyof Docs]> {
   switch (collection) {
     case 'pages': {
       const p = zPage.parse(doc);
@@ -44,6 +44,7 @@ async function normalizeAny(collection: TransferCollection, doc: unknown, findTy
     case 'forms': return zForm.parse(doc);
     case 'contentTypes': return zContentType.parse(doc);
     case 'dataSources': return zDataSource.parse(doc);
+    case 'activities': return zActivity.parse(doc);
   }
 }
 

@@ -7,6 +7,8 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { ZodError } from 'zod';
+import { createActivities, registerActivities } from './activities';
+import { createMailings, MAIL_INTERVAL, registerMailings } from './mailings';
 import { registerAuth } from './auth/plugin';
 import { createBackups, registerBackups, type Backups } from './backup';
 import { registerAuthRoutes } from './auth/routes';
@@ -34,9 +36,9 @@ import { getSettings } from './render/context';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
-export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups }
+export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number }
 
-export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env) }: AppOptions) {
+export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL }: AppOptions) {
   const app = Fastify({ logger, trustProxy: env.trustProxy, rewriteUrl: stripLang, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
@@ -83,7 +85,9 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   const data = createDataService(store, env.allowedPrivateHosts);
   const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl);
   registerPages(app, store, data);
-  registerResources(app, store, data);
+  const activities = createActivities(store, env, mailer, app.log);
+  registerResources(app, store, data, activities);
+  registerActivities(app, store, activities);
   registerTranslations(app, store);
   const images = createImages(store);
   registerMedia(app, store, images);
@@ -94,6 +98,10 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerUpdate(app, fetchRelease);
   registerMail(app, mailer, env.publicUrl);
   registerBackups(app, backups);
+  const mailings = createMailings(store, env, mailer, app.log);
+  registerMailings(app, store, env, mailings, mailer);
+  mailings.start(mailInterval);
+  app.addHook('onClose', () => mailings.stop());
   app.all('/api/*', { config: { access: 'public' } }, async () => {
     throw new HttpError(404, "Cette adresse d'API n'existe pas");
   });
@@ -105,6 +113,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl));
+  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings);
   return app;
 }

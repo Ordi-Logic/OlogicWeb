@@ -1,5 +1,8 @@
 import { expect, PASSWORD, test } from './fixtures';
 
+// Serveur à part : ses nombreuses connexions ne s'ajoutent pas à celles d'autres fichiers.
+test.use({ isolate: 'site' });
+
 test('formulaire, avec et sans JavaScript', async ({ admin, ready, browser }) => {
   const fill = async (js: boolean) => {
     const ctx = await browser.newContext({ javaScriptEnabled: js });

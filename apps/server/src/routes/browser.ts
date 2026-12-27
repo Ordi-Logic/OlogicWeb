@@ -15,6 +15,9 @@ const READ_ONLY: Record<string, string> = {
   revisions: 'Les révisions ne sont pas modifiables',
   submissions: 'Les réponses se gèrent dans Formulaires',
   trash: 'Utilisez la page Corbeille',
+  registrations: 'Les inscriptions se gèrent dans Activités',
+  mailings: 'Les envois se gèrent dans Courriels',
+  mailOptOuts: 'Les désabonnements sont faits par les destinataires',
   redirects: 'Utilisez la page Redirections',
   missing: 'Utilisez la page Redirections',
   stats: 'Les statistiques ne sont pas modifiables',
@@ -28,14 +31,15 @@ const READ_ONLY: Record<string, string> = {
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,100}$/;
 const PAGE_SIZE = 25;
 
-const isManaged = (name: string): name is TransferCollection => (TRANSFER_COLLECTIONS as readonly string[]).includes(name);
+/** Collections validées à l'écriture : celles de l'export, et les activités. */
+const isManaged = (name: string): name is TransferCollection | 'activities' => name === 'activities' || (TRANSFER_COLLECTIONS as readonly string[]).includes(name);
 
 /** Refuse l'exécution de code et les filtres qui permettraient de deviner un secret masqué. */
 export function assertSafeFilter(value: unknown): void {
   if (value === null || typeof value !== 'object') return;
   for (const [k, v] of Object.entries(value)) {
     if (['$where', '$function', '$accumulator', '$expr', '$jsonSchema'].includes(k)) throw new HttpError(400, 'Opérateur non permis : {k}', undefined, { k });
-    if (/passwordHash|^totp(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, 'Champ non consultable : {k}', undefined, { k });
+    if (/passwordHash|^totp(\.|$)|^token(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, 'Champ non consultable : {k}', undefined, { k });
     assertSafeFilter(v);
   }
 }
@@ -51,6 +55,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
   };
   const mask = (name: string, doc: Doc): Doc => {
     if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}), ...(doc.token ? { token: '(masqué)' } : {}) };
+    if (name === 'registrations' && doc.token) return { ...doc, token: '(masqué)' };
     if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;
     return doc;
   };

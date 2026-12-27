@@ -1,0 +1,52 @@
+import { expect, test } from './fixtures';
+
+// Serveur à part : les inscriptions ont leur propre limite de débit.
+test.use({ isolate: 'activites' });
+
+test('activité : création, agenda, inscription et annulation', async ({ admin, ready, browser, problems }) => {
+  await admin.goto(`${ready.url}/admin/activites`);
+  await admin.getByRole('button', { name: 'Nouvelle activité' }).click();
+  await admin.getByLabel('Titre').fill('Camp d’automne');
+  await admin.getByLabel('Date', { exact: true }).fill('2030-10-05');
+  await admin.getByLabel('Nombre de places').fill('2');
+  await admin.getByLabel('Qui peut s’inscrire').selectOption('public');
+  await admin.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(admin.getByText('Activité enregistrée')).toBeVisible();
+
+  const page = await (await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Agenda', slug: 'agenda' } })).json();
+  page.draft.layout = { sections: [{ id: 's', blocks: [{ id: 'e', type: 'events', props: { source: 'activities' }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } }] }] };
+  const saved = await (await admin.request.put(`${ready.url}/api/pages/${page._id}`, { data: { version: page.version, slug: page.slug, draft: page.draft } })).json();
+  expect((await admin.request.post(`${ready.url}/api/pages/${page._id}/publish`, { data: { version: saved.version } })).ok()).toBe(true);
+
+  const context = await browser.newContext();
+  const visitor = await context.newPage();
+  await visitor.goto(`${ready.url}/agenda`);
+  await visitor.getByRole('link', { name: 'S’inscrire : Camp d’automne' }).click();
+  await visitor.getByLabel('Nom').fill('Zoé');
+  await visitor.getByLabel('Courriel').fill('zoe@test.ca');
+  await visitor.getByRole('button', { name: 'S’inscrire' }).click();
+  await expect(visitor.getByText('Inscription enregistrée.')).toBeVisible();
+  await context.close();
+
+  // Une personne connectée s'inscrit, puis annule.
+  await admin.goto(`${ready.url}/agenda`);
+  await admin.getByRole('link', { name: 'S’inscrire : Camp d’automne' }).click();
+  await admin.getByRole('button', { name: 'S’inscrire' }).click();
+  await expect(admin.getByText('Vous êtes inscrit à cette activité.')).toBeVisible();
+  await expect(admin.getByText('Complet', { exact: true })).toBeVisible();
+  await admin.getByRole('button', { name: 'Annuler mon inscription' }).click();
+  await expect(admin.getByText('Places disponibles : 1')).toBeVisible();
+
+  await admin.goto(`${ready.url}/admin/activites`);
+  await admin.getByRole('link', { name: 'Inscriptions', exact: true }).last().click();
+  await expect(admin.getByRole('cell', { name: 'zoe@test.ca' })).toBeVisible();
+  await admin.screenshot({ path: 'test-results/inscriptions.png' });
+
+  await admin.goto(`${ready.url}/admin/courriels`);
+  await expect(admin.getByText('Envoi impossible : il faut un serveur SMTP')).toBeVisible();
+  await expect(admin.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled();
+  await admin.screenshot({ path: 'test-results/courriels.png' });
+  await admin.goto(`${ready.url}/agenda`);
+  await admin.screenshot({ path: 'test-results/agenda.png' });
+  expect(problems).toEqual([]);
+});

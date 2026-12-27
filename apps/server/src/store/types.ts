@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux deux modes (MongoDB et fichiers). Seules les opérations dont le CMS se sert sont
@@ -20,6 +20,12 @@ export interface RevisionDoc { _id: string; pageId: string; content: Page['draft
 /** Page ou article supprimé, gardé le temps de pouvoir le restaurer. `_id` : « collection:identifiant ». */
 export type TrashDoc = { _id: string; deletedAt: string; by: string } & ({ collection: 'pages'; doc: Page } | { collection: 'posts'; doc: Post });
 export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }
+
+/** `token` : empreinte du lien d'annulation envoyé par courriel; `lang` : langue des courriels. */
+export type RegistrationDoc = Registration & { token?: string; lang: Lang };
+
+/** Envoi groupé avec sa liste d'adresses, figée à sa création. */
+export type MailingDoc = Omit<Mailing, 'total'> & { recipients: { email: string; lang: Lang }[] };
 
 /** Défi anti-robot en attente de réponse; `expiresAt` en millisecondes. */
 export interface CaptchaDoc { _id: string; formId: string; expiresAt: number }
@@ -94,6 +100,9 @@ export interface Store {
   forms: Collection<Form>;
   submissions: Collection<SubmissionDoc>;
   captchas: Collection<CaptchaDoc>;
+  activities: Collection<Activity>;
+  registrations: Collection<RegistrationDoc>;
+  mailings: Collection<MailingDoc>;
   contentTypes: Collection<ContentType>;
   entries: Collection<Entry>;
   dataSources: Collection<DataSource>;
@@ -125,6 +134,9 @@ export function withCollections(core: Core): Store {
     forms: core.collection('forms'),
     submissions: core.collection('submissions'),
     captchas: core.collection('captchas'),
+    activities: core.collection('activities'),
+    registrations: core.collection('registrations'),
+    mailings: core.collection('mailings'),
     contentTypes: core.collection('contentTypes'),
     entries: core.collection('entries'),
     dataSources: core.collection('dataSources'),

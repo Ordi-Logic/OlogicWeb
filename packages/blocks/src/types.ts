@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { BlockTemplate, Category, Form, Lang, Menu } from '@ologic/shared';
+import type { Activity, BlockTemplate, Category, Form, Lang, Menu } from '@ologic/shared';
 
 export type BlockFieldKind =
   | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' | 'date' }
@@ -33,6 +33,8 @@ export interface BindableProp {
 export interface PageRef { _id: string; title: string; slug: string; isHome: boolean; href?: string; translationId?: string; untranslated?: boolean }
 export interface PostSummary { _id: string; title: string; slug: string; excerpt: string; cover: string; categories: string[]; publishedAt: string | null }
 export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 'description'>;
+/** Activité ouverte à l'inscription, pour le bloc Agenda. `signup` : inscriptions acceptées aujourd'hui. */
+export type ActivitySummary = Pick<Activity, '_id' | 'title' | 'date' | 'endDate' | 'time' | 'place' | 'description'> & { signup: boolean; full: boolean };
 export interface Heading { blockId: string; anchor: string; level: number; text: string }
 
 export interface RenderContext {
@@ -52,6 +54,7 @@ export interface RenderContext {
   forms: Form[];
   posts: PostSummary[];
   categories: CategoryRef[];
+  activities?: ActivitySummary[];
   /** Sert à déplier les blocs modèles. */
   blockTemplates?: BlockTemplate[];
   /** Personne connectée sur le site; null dans l'éditeur et pour un visiteur anonyme. */

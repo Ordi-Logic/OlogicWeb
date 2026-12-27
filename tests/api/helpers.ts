@@ -15,7 +15,7 @@ export async function startApp(extraEnv: Record<string, string> = {}, setup = tr
   const env = readEnv({ ...storage.env, ...extraEnv });
   const store = await openStore(env);
   let token = '';
-  const app = await buildApp(store, { env, fetchRelease, sendMail, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
+  const app = await buildApp(store, { env, fetchRelease, sendMail, mailInterval: 0, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
 
   const as = (cookie: string) => async (method: InjectOptions['method'], url: string, payload?: unknown) => {
     const res = await app.inject({ method, url, payload: payload as InjectOptions['payload'], headers: cookie ? { cookie } : {} });

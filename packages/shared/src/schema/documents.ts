@@ -235,6 +235,42 @@ export const zForm = z.object({
 });
 export type Form = z.infer<typeof zForm>;
 
+/* ---------- Activités ---------- */
+export const ACTIVITY_ACCESS = ['members', 'public'] as const;
+export const zActivity = z
+  .object({
+    _id: zId,
+    title: zName,
+    date: z.iso.date('Date invalide'),
+    endDate: z.union([z.literal(''), z.iso.date('Date invalide')]).default(''),
+    time: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure invalide')]).default(''),
+    place: z.string().trim().max(200).default(''),
+    description: z.string().max(2000).default(''),
+    /** 0 : places illimitées. */
+    capacity: z.number().int().min(0).max(100000).default(0),
+    /** Dernier jour pour s'inscrire; vide : le jour de l'activité. */
+    deadline: z.union([z.literal(''), z.iso.date('Date invalide')]).default(''),
+    access: z.enum(ACTIVITY_ACCESS).default('members'),
+    open: z.boolean().default(true),
+    translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default('') })),
+    ...zStamps,
+  })
+  .refine((a) => !a.endDate || a.date <= a.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] });
+export type Activity = z.infer<typeof zActivity>;
+
+/** Les inscriptions sont acceptées ce jour-là. */
+export const signupOpen = (a: Pick<Activity, 'open' | 'deadline' | 'date'>, today: string) => a.open && today <= (a.deadline || a.date);
+
+export type RegistrationStatus = 'confirmed' | 'waiting';
+/** Inscription vue par l'administration, sans le jeton d'annulation. */
+export interface Registration { _id: string; activityId: string; name: string; email: string; userId?: string; status: RegistrationStatus; createdAt: string }
+
+/* ---------- Courriels aux membres ---------- */
+export type MailingStatus = 'sending' | 'stopped' | 'done';
+export type MailingAudience = { type: 'members' } | { type: 'activity'; activityId: string };
+/** Envoi groupé vu par l'administration, sans la liste des adresses. `next` : destinataires déjà traités. */
+export interface Mailing { _id: string; subject: string; text: string; audience: MailingAudience; activityTitle?: string; total: number; next: number; sent: number; failed: number; status: MailingStatus; createdAt: string; by: string }
+
 /** Valide une réponse selon la définition du formulaire. */
 export function validateSubmission(form: Form, body: Record<string, unknown>) {
   const values: Record<string, string | string[] | boolean> = {};

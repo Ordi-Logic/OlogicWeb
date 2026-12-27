@@ -157,6 +157,26 @@ Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un 
 
 Dans l'éditeur d'un formulaire, « Captcha anti-robot » ajoute une vérification invisible : à l'envoi, le navigateur résout un petit calcul que le serveur contrôle, sans service tiers ni clé. Elle arrête les robots simples, pas une attaque qui vise le site, et demande JavaScript. Elle s'ajoute au champ piège et à la limite de 8 envois par minute.
 
+### Activités et inscriptions
+
+Les activités se créent dans « Activités » : date, lieu, nombre de places (0 : illimité), dernier jour pour s'inscrire, et qui peut s'inscrire (les membres seulement, ou tout le monde avec un nom et un courriel). Pour les afficher, réglez « Origine des événements » d'un bloc Agenda sur « Activités ». Chaque activité a sa page `/activite/identifiant`. Les activités réservées aux membres sont visibles de tous ; seule l'inscription est réservée.
+
+Quand les places sont prises, les inscriptions suivantes vont sur la liste d'attente. Une annulation, le retrait d'un inscrit ou l'ajout de places fait monter les plus anciennes, tant que l'activité n'est pas terminée. L'administration liste les inscrits et les exporte en CSV. Supprimer une activité efface ses inscriptions.
+
+Avec un serveur SMTP et `PUBLIC_URL`, chaque personne reçoit une confirmation avec un lien d'annulation. Sans eux, seul un compte connecté peut annuler lui-même. Un visiteur sans compte a besoin de JavaScript (vérification anti-robot). Son adresse n'est pas confirmée avant l'inscription : quelqu'un peut inscrire l'adresse d'autrui, qui peut annuler avec le lien reçu.
+
+L'adresse `activite` est réservée.
+
+### Courriels aux membres
+
+Dans « Courriels », un administrateur écrit un message en texte simple, ou reprend le titre, le résumé et le lien d'un article, puis l'envoie à tous les membres actifs ou aux inscrits d'une activité. Il faut un serveur SMTP et `PUBLIC_URL`. « M'envoyer un essai » montre le message tel qu'il partira.
+
+Les messages partent un à un, environ 20 par minute, et reprennent après un redémarrage sans doublon (un message en cours au moment de l'arrêt peut être perdu). Après 5 échecs de suite, l'envoi s'arrête ; « Reprendre » continue avec les destinataires restants, sans réessayer les échecs. Votre fournisseur peut imposer sa propre limite quotidienne.
+
+Les messages aux membres portent un lien de désabonnement ; chacun peut aussi changer son choix dans « Mon compte ». Les messages aux inscrits d'une activité (un changement d'heure, par exemple) leur parviennent même après un désabonnement. L'adresse `courriels` est réservée.
+
+Les activités, les inscriptions, les envois et les désabonnements sont dans la copie complète, pas dans l'export JSON.
+
 ### Blocs modèles
 
 Un bloc modèle est un format réutilisable, fait de un ou plusieurs blocs, avec des champs à remplir : par exemple une activité dont seuls la date, l'heure et le lieu changent. Dans « Blocs modèles », créez-le, ajoutez ses champs (texte, texte long, date, heure, liste de choix ou image), composez-le dans l'éditeur visuel et écrivez `{{nom}}` là où la valeur doit paraître, puis « Enregistrer ». Le nom d'un champ prime sur la variable du site de même nom.

@@ -1,6 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { currentLayout, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
 import { createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Lang, type Page, type Post, type Settings } from '@ologic/shared';
+import type { Activities } from '../activities';
+import { registerSignup } from './signup';
+import { registerUnsubscribe } from './unsubscribe';
+import type { Mailings } from '../mailings';
 import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
 import { checkCaptcha, newChallenge } from '../captcha';
@@ -20,7 +24,7 @@ import { isReservedForm, onlinePosts, publicContent, publicLayout } from './visi
 import { createMissingHandler } from '../redirects';
 import type { Stats } from '../stats';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', reply.request.user ? 'private, no-cache' : 'no-cache').send(body);
 
@@ -121,7 +125,9 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const ctx = await withImages(await withLayouts({ ...s.ctx, title, url: '' }, data, { sections: [] }, others), others);
     return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
   };
-  registerMembers(app, { store, env, mailer, authenticate, view });
+  registerMembers(app, { store, env, mailer, mailings, authenticate, view });
+  registerUnsubscribe(app, { store, mailings, view });
+  registerSignup(app, { store, activities, view });
 
   app.get<{ Params: { id: string } }>('/api/pages/:id/preview', { config: { access: 'lecture' } }, async (req, reply) => {
     const page = await store.pages.findOne({ _id: req.params.id });

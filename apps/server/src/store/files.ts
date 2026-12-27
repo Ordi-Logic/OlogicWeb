@@ -19,7 +19,7 @@ const NAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,100}$/;
 /** Équivalents des index uniques de MongoDB. */
 const UNIQUE: Record<string, string[]> = { users: ['email'], pages: ['slug', 'lang'], posts: ['slug', 'lang'], categories: ['slug'] };
 /** Collections listées même vides, comme dans MongoDB où leurs index les créent. */
-const INDEXED = ['users', 'pages', 'posts', 'categories', 'entries', 'submissions', 'revisions'];
+const INDEXED = ['users', 'pages', 'posts', 'categories', 'entries', 'submissions', 'revisions', 'registrations'];
 const PURGE_MS = 3600_000;
 
 /** Copie un document sans ses champs `undefined`, comme le pilote MongoDB réglé avec `ignoreUndefined`. */

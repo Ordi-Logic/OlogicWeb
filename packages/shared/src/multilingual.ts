@@ -2,7 +2,7 @@
 // modèles traduits sont des documents à part, marqués `lang` et `translationOf`; l'original n'a ni l'un ni l'autre.
 // Les catégories, formulaires et entrées gardent leur traduction dans `translations`.
 import { langOf, type Lang } from './i18n';
-import type { Category, Form, Settings } from './schema/documents';
+import type { Activity, Category, Form, Settings } from './schema/documents';
 
 export const otherLang = (lang: Lang): Lang => (lang === 'fr' ? 'en' : 'fr');
 export const mainLang = (settings: Pick<Settings, 'language'>): Lang => langOf(settings.language);
@@ -28,6 +28,11 @@ export function localSettings(settings: Settings, lang: Lang): Settings {
 export function localCategory<C extends Pick<Category, 'name' | 'description' | 'translations'>>(category: C, lang: Lang | null): C {
   const own = lang ? category.translations?.[lang] : undefined;
   return own ? { ...category, name: own.name || category.name, description: own.description || category.description } : category;
+}
+
+export function localActivity<A extends Pick<Activity, 'title' | 'place' | 'description' | 'translations'>>(activity: A, lang: Lang | null): A {
+  const own = lang ? activity.translations?.[lang] : undefined;
+  return own ? { ...activity, title: own.title || activity.title, place: own.place || activity.place, description: own.description || activity.description } : activity;
 }
 
 /** Formulaire affiché dans une langue. Les valeurs des choix restent celles d'origine; seuls leurs libellés changent. */

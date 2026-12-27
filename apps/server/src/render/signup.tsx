@@ -1,0 +1,157 @@
+// Page publique d'une activité : détails, inscription et annulation. Sans JavaScript pour un membre connecté;
+// un visiteur en a besoin pour la vérification anti-robot.
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { ReactNode } from 'react';
+import { z } from 'zod';
+import { formatDate } from '@ologic/blocks';
+import { createT, dayIn, localActivity, prefixed, secondLang, signupOpen, zEmail, type RegistrationStatus } from '@ologic/shared';
+import type { Activities } from '../activities';
+import { LOGIN_PATH, type SendView } from '../auth/members';
+import { sessionUser } from '../auth/plugin';
+import { checkCaptcha, newChallenge } from '../captcha';
+import { HttpError, notFound } from '../errors';
+import { pageLang, translateIssue } from '../i18n';
+import type { Store } from '../store';
+import { getSettings } from './context';
+
+const zVisitor = z.object({ name: z.string().trim().min(1, 'Nom requis').max(200), email: zEmail });
+
+export function registerSignup(app: FastifyInstance, { store, activities, view }: { store: Store; activities: Activities; view: SendView }) {
+  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 16 * 1024 });
+  const at = (req: FastifyRequest, path: string) => prefixed(req.raw.olLang ? `/${req.raw.olLang}` : '', path);
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
+  const wantsJson = (req: FastifyRequest) => Boolean(req.headers.accept?.includes('application/json'));
+
+  async function load(req: FastifyRequest, id: string) {
+    const [found, settings, lang] = await Promise.all([store.activities.findOne({ _id: id }), getSettings(store), pageLang(store, req)]);
+    if (!found) throw notFound('Activité');
+    const second = req.raw.olLang && req.raw.olLang === secondLang(settings) ? req.raw.olLang : null;
+    const today = dayIn(settings.timeZone);
+    return { activity: localActivity(found, second), original: found, lang, t: createT(lang), today, language: second ?? settings.language };
+  }
+  type Loaded = Awaited<ReturnType<typeof load>>;
+
+  const statusText = ({ t }: Loaded, status: RegistrationStatus) => (status === 'confirmed' ? t('Vous êtes inscrit à cette activité.') : t('Vous êtes sur la liste d’attente.'));
+
+  async function show(req: FastifyRequest, reply: FastifyReply, loaded: Loaded, note?: { text: string; error?: boolean }) {
+    const { activity: a, original, t, today, language } = loaded;
+    const user = await sessionUser(store, req);
+    const mine = user ? await activities.of(a._id, user) : null;
+    const [taken, full] = await Promise.all([activities.confirmed(a._id), activities.isFull(original)]);
+    const open = signupOpen(a, today);
+    const over = (a.endDate || a.date) < today;
+    const submit = full ? t('Rejoindre la liste d’attente') : t('S’inscrire');
+    const action = at(req, `/activite/${a._id}`);
+    let form: ReactNode;
+    if (mine) {
+      form = (
+        <>
+          <p className="ol-form-status" role="status" data-state="ok">{statusText(loaded, mine.status)}</p>
+          {!over && <form className="ol-member" method="post" action={`${action}/annuler`}><button type="submit" className="ol-button ol-button-outline">{t('Annuler mon inscription')}</button></form>}
+        </>
+      );
+    } else if (!open) form = <p>{t('Les inscriptions sont fermées.')}</p>;
+    else if (user) form = <form className="ol-member" method="post" action={action}><button type="submit" className="ol-button ol-button-solid">{submit}</button></form>;
+    else if (a.access === 'members') form = <p><a href={`${at(req, LOGIN_PATH)}?suite=${encodeURIComponent(action)}`}>{t('Connectez-vous pour vous inscrire.')}</a></p>;
+    else
+      form = (
+        <form className="ol-form" method="post" action={action} data-captcha={`${action}/captcha`}>
+          <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
+          <div className="ol-field"><label htmlFor="a-name">{t('Nom')}</label><input id="a-name" name="name" autoComplete="name" maxLength={200} required /></div>
+          <div className="ol-field"><label htmlFor="a-email">{t('Courriel')}</label><input id="a-email" name="email" type="email" autoComplete="email" required /></div>
+          <p className="ol-field ol-nojs">{t('Ce formulaire nécessite JavaScript.')}</p>
+          <p className="ol-form-status" role="status"></p>
+          <button type="submit" className="ol-button ol-button-solid">{submit}</button>
+        </form>
+      );
+    return view(req, reply, a.title, (
+      <>
+        <p>
+          <time dateTime={a.date}>{formatDate(a.date, language)}</time>
+          {a.endDate && a.endDate !== a.date && <> – <time dateTime={a.endDate}>{formatDate(a.endDate, language)}</time></>}
+          {[a.time, a.place].filter(Boolean).map((v) => ` · ${v}`)}
+        </p>
+        {a.description && <p className="ol-events-text">{a.description}</p>}
+        {a.capacity > 0 && !over && <p>{full ? t('Complet') : t('Places disponibles : {n}', { n: a.capacity - taken })}</p>}
+        {a.deadline && open && <p>{t('Inscription jusqu’au {date}', { date: formatDate(a.deadline, language) })}</p>}
+        {note && <p className="ol-form-status" role={note.error ? 'alert' : 'status'} data-state={note.error ? 'error' : 'ok'}>{note.text}</p>}
+        {form}
+      </>
+    ));
+  }
+
+  type ById = { Params: { id: string } };
+
+  app.get<ById>('/activite/:id', async (req, reply) => show(req, reply, await load(req, req.params.id)));
+
+  app.get<ById>('/activite/:id/captcha', limit(30), async (req, reply) => {
+    const { original } = await load(req, req.params.id);
+    reply.header('cache-control', 'no-store');
+    return newChallenge(store, original._id);
+  });
+
+  app.post<ById>('/activite/:id', limit(8), async (req, reply) => {
+    const loaded = await load(req, req.params.id);
+    const { original, lang, t, today } = loaded;
+    const user = await sessionUser(store, req);
+    const done = (status: RegistrationStatus) => {
+      const message = status === 'confirmed' ? t('Inscription enregistrée.') : t('Vous êtes sur la liste d’attente.');
+      return wantsJson(req) ? { message } : show(req, reply, loaded, { text: message });
+    };
+    const refuse = (code: number, message: string) => {
+      reply.code(code);
+      return wantsJson(req) ? { error: message } : show(req, reply, loaded, { text: message, error: true });
+    };
+    if (!signupOpen(original, today)) return refuse(409, t('Les inscriptions sont fermées.'));
+    if (user) {
+      if (!(await activities.of(original._id, user))) await activities.register(original, { name: user.name, email: user.email, userId: user._id }, lang);
+      return reply.redirect(`/activite/${original._id}`, 303);
+    }
+    if (original.access === 'members') throw new HttpError(401, 'Connectez-vous pour vous inscrire à cette activité');
+    const b = body(req);
+    // Champ piège rempli : on répond comme si tout allait bien, sans rien enregistrer.
+    if (b._site_web) return done('confirmed');
+    const parsed = zVisitor.safeParse(b);
+    if (!parsed.success) return refuse(400, translateIssue(lang, parsed.error.issues[0].message));
+    if (!(await checkCaptcha(store, original._id, b._captcha))) return refuse(400, t('La vérification anti-robot a échoué. Réessayez.'));
+    return done(await activities.register(original, parsed.data, lang));
+  });
+
+  app.post<ById>('/activite/:id/annuler', limit(10), async (req, reply) => {
+    const user = await sessionUser(store, req);
+    const { original, today } = await load(req, req.params.id);
+    const mine = user && (await activities.of(original._id, user));
+    if (mine && (original.endDate || original.date) >= today) await activities.cancel(mine._id);
+    return reply.redirect(`/activite/${original._id}`, 303);
+  });
+
+  /* ---------- Lien d'annulation reçu par courriel ---------- */
+  const gone = async (req: FastifyRequest, reply: FastifyReply) => {
+    reply.code(410);
+    const t = createT(await pageLang(store, req));
+    return view(req, reply, t('Lien expiré'), <p>{t('Ce lien n’est plus valable : l’inscription a déjà été annulée ou remplacée.')}</p>);
+  };
+
+  // La page demande confirmation : les logiciels de courriel visitent les liens d'eux-mêmes.
+  app.get<{ Querystring: { jeton?: string } }>('/activite/annuler', async (req, reply) => {
+    reply.header('referrer-policy', 'no-referrer');
+    const token = str(req.query.jeton);
+    const found = await activities.byToken(token);
+    if (!found) return gone(req, reply);
+    const { activity, t } = await load(req, found.activityId);
+    return view(req, reply, t('Annuler l’inscription'), (
+      <form className="ol-member" method="post" action={at(req, '/activite/annuler')}>
+        <p>{t('Annuler votre inscription à « {title} »?', { title: activity.title })}</p>
+        <input type="hidden" name="jeton" value={token} />
+        <button type="submit" className="ol-button ol-button-solid">{t('Annuler mon inscription')}</button>
+      </form>
+    ));
+  });
+  app.post('/activite/annuler', limit(10), async (req, reply) => {
+    const found = await activities.byToken(str(body(req).jeton));
+    if (!found || !(await activities.cancel(found._id))) return gone(req, reply);
+    const t = createT(await pageLang(store, req));
+    return view(req, reply, t('Inscription annulée'), <p>{t('Votre inscription a été annulée.')}</p>);
+  });
+}

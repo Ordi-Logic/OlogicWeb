@@ -1,7 +1,7 @@
 import { createT, msg, zHref } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
-import { formatDate, Placeholder } from '../util';
+import { formatDate, localHref, Placeholder } from '../util';
 import { toIcs } from './ics';
 
 const zItem = z.object({
@@ -15,6 +15,8 @@ const zItem = z.object({
 });
 type Event = z.output<typeof zItem>;
 const empty: Event = { title: '', date: '', endDate: '', time: '', place: '', description: '', href: '' };
+
+type Shown = Partial<Event> & { signupHref?: string; full?: boolean };
 
 /** Jour `AAAA-MM-JJ` au début d'une date saisie ou reçue d'une source; vide si elle n'existe pas. */
 function day(value: string): string {
@@ -52,13 +54,14 @@ export const events = defineBlock({
   icon: 'CalendarDays',
   description: 'Événements triés par date, les passés masqués',
   schema: z.object({
+    source: z.enum(['manual', 'activities']).default('manual'),
     items: z.array(zItem).max(200).default([]),
     limit: z.number().int().min(1).max(100).default(10),
     showPast: z.boolean().default(false),
     calendar: z.boolean().default(true),
     emptyText: z.string().max(500).default('Aucun événement à venir.'),
   }),
-  defaults: { items: [], limit: 10, showPast: false, calendar: true, emptyText: 'Aucun événement à venir.' },
+  defaults: { source: 'manual', items: [], limit: 10, showPast: false, calendar: true, emptyText: 'Aucun événement à venir.' },
   defaultSpan: 12,
   bindsList: true,
   defaultLimit: 100,
@@ -73,7 +76,9 @@ export const events = defineBlock({
     { key: 'href', label: 'Lien', kind: 'link' },
   ],
   fields: [
+    { key: 'source', label: 'Origine des événements', help: 'Les activités se gèrent dans « Activités » et acceptent les inscriptions.', kind: 'select', options: [{ value: 'manual', label: 'Saisis dans le bloc' }, { value: 'activities', label: 'Activités (avec inscriptions)' }] },
     {
+      when: { key: 'source', is: 'manual' },
       key: 'items', label: 'Événements', help: 'Ignorés quand le bloc est relié à une source (onglet Données). Le titre et la date sont nécessaires.', kind: 'items', itemLabel: 'Événement', empty,
       fields: [
         { key: 'title', label: 'Titre', kind: 'text' },
@@ -93,10 +98,16 @@ export const events = defineBlock({
   atDate: (props, today) => ({ ...props, items: listed(props.items, today, props.showPast) }),
   selectRows: (props, rows, today) => listed(rows, today, props.showPast),
   render: ({ props, ctx, blockId, rows }) => {
-    const source = rows ?? props.items;
-    const items = listed<Partial<Event>>(source, ctx.today, props.showPast).slice(0, props.limit);
+    const activities = props.source === 'activities';
+    const source: Shown[] = activities
+      ? (ctx.activities ?? []).map(({ _id, signup, full, ...a }) => {
+          const href = localHref(ctx, `/activite/${_id}`);
+          return { ...a, href, full, signupHref: signup ? href : undefined };
+        })
+      : (rows ?? props.items);
+    const items = listed(source, ctx.today, props.showPast).slice(0, props.limit);
     if (!items.length) {
-      if (ctx.mode === 'edit' && !source.length) return <Placeholder ctx={ctx} text={rows ? msg('Aucun événement à venir : vérifiez la source et les champs Titre et Date') : msg('Ajoutez un événement dans le panneau Contenu')} />;
+      if (ctx.mode === 'edit' && !source.length) return <Placeholder ctx={ctx} text={activities ? msg('Aucune activité : créez-en une dans « Activités »') : rows ? msg('Aucun événement à venir : vérifiez la source et les champs Titre et Date') : msg('Ajoutez un événement dans le panneau Contenu')} />;
       return props.emptyText ? <p>{props.emptyText}</p> : null;
     }
     const t = createT(ctx.lang);
@@ -111,6 +122,9 @@ export const events = defineBlock({
             <h3>{e.href ? <a href={e.href}>{e.title}</a> : e.title}</h3>
             {(e.time || e.place) && <p className="ol-meta">{[e.time && formatTime(e.time, ctx.language), e.place].filter(Boolean).join(' · ')}</p>}
             {e.description && <p className="ol-events-text">{e.description}</p>}
+            {e.signupHref && (e.endDate || e.date) >= ctx.today && (
+              <p><a className="ol-events-signup" href={e.signupHref}>{e.full ? t('Complet : liste d’attente') : t('S’inscrire')}<span className="ol-sr-only"> : {e.title}</span></a></p>
+            )}
             {props.calendar && (
               <a className="ol-events-add" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(toIcs(e, `${blockId}-${e.date}-${n}`, ctx.today))}`} download={`${e.date}.ics`}>
                 {t('Ajouter au calendrier')}<span className="ol-sr-only"> : {e.title}</span>

@@ -1,5 +1,5 @@
-import { collectHeadings, dateVars, expandLayout, fillPost, type PageRef, type RenderContext } from '@ologic/blocks';
-import { allBlocks, dayIn, langOf, localCategory, localForm, localSettings, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { collectHeadings, dateVars, expandLayout, fillPost, type ActivitySummary, type PageRef, type RenderContext } from '@ologic/blocks';
+import { allBlocks, dayIn, langOf, localCategory, localActivity, localForm, localSettings, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -49,18 +49,33 @@ function pageRefs(pages: Page[], settings: Settings, second: Lang | null): PageR
 /** Blocs modèles à déplier pour cette langue. */
 export const blockTemplatesFor = async (store: Store, second: Lang | null): Promise<BlockTemplate[]> => translated(await store.blockTemplates.find().sort({ name: 1 }).toArray(), second);
 
+/** Activités pour le bloc Agenda, avec l'état des inscriptions. */
+async function activitiesFor(store: Store, second: Lang | null, today: string): Promise<ActivitySummary[]> {
+  const found = await store.activities.find().sort({ date: -1 }).limit(500).toArray();
+  return Promise.all(
+    found.map(async (a) => {
+      const { _id, title, date, endDate, time, place, description } = localActivity(a, second);
+      const signup = signupOpen(a, today);
+      const full = signup && a.capacity > 0 && (await store.registrations.countDocuments({ activityId: _id, status: 'confirmed' })) >= a.capacity;
+      return { _id, title, date, endDate, time, place, description, signup, full };
+    }),
+  );
+}
+
 /** Tout ce dont les blocs ont besoin, sauf les données liées et les titres propres à une page. */
 export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; role?: Role } | null = null, lang?: Lang): Promise<RenderContext> {
   const bilingual = secondLang(settings);
   const second = lang && lang === bilingual ? lang : null;
   const local = second ? localSettings(settings, second) : settings;
-  const [pages, menus, forms, posts, categories, blockTemplates] = await Promise.all([
+  const today = dayIn(local.timeZone);
+  const [pages, menus, forms, posts, categories, blockTemplates, activities] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, lang: 1, translationOf: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
     store.forms.find().toArray(),
     store.posts.find({ ...onlinePosts(settings), ...inLang(second) }, { projection: { html: 0, layout: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
     store.categories.find().sort({ name: 1 }).toArray(),
     blockTemplatesFor(store, second),
+    activitiesFor(store, second, today),
   ]);
   const vars = {
     ...Object.fromEntries(local.variables.map((v) => [v.name, v.value])),
@@ -80,6 +95,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     menus: translated(menus.map((m) => zMenu.parse(m)), second).map((m) => (mode === 'edit' ? m : menuFor(m, Boolean(viewer)))),
     forms: forms.map((f) => localForm(f, second)),
     blockTemplates,
+    activities,
     posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => fillPost({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt }, vars)),
     categories: categories.map((c) => localCategory(c, second)).map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
     viewer: mode === 'public' && viewer ? { name: viewer.name, staff: Boolean(viewer.role && viewer.role !== 'membre') } : null,
@@ -88,7 +104,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     vars,
     data: {},
     path: '/',
-    today: dayIn(local.timeZone),
+    today,
     url: '',
     title: local.siteName,
     pageNumber: 1,

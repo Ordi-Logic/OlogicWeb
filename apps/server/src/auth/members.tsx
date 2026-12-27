@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createT, newId, zEmail, zPassword, msg, prefixed, type T } from '@ologic/shared';
 import { createLock, HttpError } from '../errors';
 import type { Env } from '../env';
+import type { Mailings } from '../mailings';
 import { memberMail, type Mailer } from '../mail';
 import { pageLang, translateIssue } from '../i18n';
 import { getSettings } from '../render/context';
@@ -34,7 +35,7 @@ const Field = ({ label, name, type = 'text', value, autoComplete, help, required
 const Note = ({ children, error }: { children: ReactNode; error?: boolean }) => <p className="ol-form-status" role={error ? 'alert' : 'status'} data-state={error ? 'error' : 'ok'}>{children}</p>;
 const Submit = ({ children }: { children: ReactNode }) => <button type="submit" className="ol-button ol-button-solid">{children}</button>;
 
-export function registerMembers(app: FastifyInstance, { store, env, mailer, authenticate, view }: { store: Store; env: Env; mailer: Mailer; authenticate: Authenticate; view: SendView }) {
+export function registerMembers(app: FastifyInstance, { store, env, mailer, mailings, authenticate, view }: { store: Store; env: Env; mailer: Mailer; mailings: Mailings; authenticate: Authenticate; view: SendView }) {
   const lock = createLock();
   // Sans PUBLIC_URL, un en-tête Host falsifié détournerait les liens envoyés.
   const canMail = () => Boolean(mailer.send && env.publicUrl);
@@ -66,6 +67,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
   /* ---------- Compte ---------- */
   const account = async (req: FastifyRequest, reply: FastifyReply, user: UserDoc, note?: { text: string; error?: boolean }) => {
     const t = await tOf(req);
+    const subscribed = user.role === 'membre' && !(await mailings.optedOut(user.email));
     return view(req, reply, t('Mon compte'), (
       <>
         {note && <Note error={note.error}>{note.text}</Note>}
@@ -83,6 +85,11 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
               <Field label={t('Nouveau mot de passe')} name="password" type="password" autoComplete="new-password" help={t('Au moins 10 caractères.')} />
               <Field label={t('Répéter le nouveau mot de passe')} name="again" type="password" autoComplete="new-password" />
               <Submit>{t('Changer le mot de passe')}</Submit>
+            </form>
+            <h2>{t('Courriels du site')}</h2>
+            <form className="ol-member" method="post" action={at(req, '/espace-membre/profil/courriels')}>
+              <label className="ol-check"><input type="checkbox" name="recevoir" defaultChecked={subscribed} /> {t('Recevoir les messages envoyés aux membres')}</label>
+              <Submit>{t('Enregistrer mon choix')}</Submit>
             </form>
           </>
         ) : <p><a href="/admin/compte">{t('Mot de passe et double authentification')}</a></p>}
@@ -105,6 +112,12 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, auth
     }
     await store.users.updateOne({ _id: user._id }, { $set: { name: name.data } });
     return account(req, reply, { ...user, name: name.data }, { text: (await tOf(req))('Nom enregistré.') });
+  });
+  app.post('/espace-membre/profil/courriels', limit(10), async (req, reply) => {
+    const user = await sessionUser(store, req);
+    if (!user || user.role !== 'membre') return reply.redirect(user ? '/espace-membre' : LOGIN_PATH, 303);
+    await mailings.setOptOut(user.email, body(req).recevoir !== 'on');
+    return account(req, reply, user, { text: (await tOf(req))('Choix enregistré.') });
   });
   app.post('/espace-membre/profil/mot-de-passe', limit(5), async (req, reply) => {
     const user = await sessionUser(store, req);

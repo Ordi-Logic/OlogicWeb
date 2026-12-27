@@ -6,7 +6,7 @@ import { HttpError } from './errors';
 import type { Store } from './store';
 import { headerLang } from './i18n';
 
-export interface Mail { to: string; subject: string; text: string; replyTo?: { name: string; address: string } }
+export interface Mail { to: string; subject: string; text: string; replyTo?: { name: string; address: string }; headers?: Record<string, string> }
 export type SendMail = (mail: Mail) => Promise<void>;
 
 const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };

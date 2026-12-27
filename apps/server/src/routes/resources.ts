@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { allBlocks, mainLang, type Lang, newId, slugify, zMenu, zSettings, type Category, type DataSource, type Layout, type Role } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
+import { toCsv } from '../csv';
 import { HttpError, notFound } from '../errors';
+import type { Activities } from '../activities';
 import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../normalize';
 import { getSettings } from '../render/context';
 import { toTrash } from '../trash';
@@ -38,7 +40,7 @@ function keepLink(name: string, doc: object, prev: object | null) {
   if (lang) Object.assign(next, { lang, translationOf });
 }
 
-export function registerResources(app: FastifyInstance, store: Store, data: DataService) {
+export function registerResources(app: FastifyInstance, store: Store, data: DataService, activities: Activities) {
   const lookup = typeLookup(store);
 
   function resource<C extends Resource>(name: C, o: Options<C>) {
@@ -118,6 +120,13 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     write: 'ecriture',
     beforeDelete: async (id) => void (await store.submissions.deleteMany({ formId: id })),
   });
+  resource('activities', {
+    write: 'ecriture',
+    sort: { date: -1 },
+    // Des places ajoutées profitent à la liste d'attente.
+    after: (next) => activities.fill(next._id),
+    beforeDelete: async (id) => void (await store.registrations.deleteMany({ activityId: id })),
+  });
   resource('templates', { write: 'ecriture' });
   resource('blockTemplates', {
     write: 'ecriture',
@@ -187,14 +196,9 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     const form = await store.forms.findOne({ _id: req.params.id });
     if (!form) throw notFound('Formulaire');
     const t = createT(headerLang(req));
-    const cell = (v: unknown) => {
-      let s = Array.isArray(v) ? v.join(', ') : v === true ? t('Oui') : v === false ? t('Non') : String(v ?? '');
-      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // empêche un tableur d'exécuter une formule
-      return `"${s.replace(/"/g, '""')}"`;
-    };
-    const rows = [[t('Date'), t('Page'), ...form.fields.map((f) => f.label)].map(cell).join(';')];
-    for await (const s of store.submissions.find({ formId: form._id }).sort({ createdAt: -1 })) rows.push([s.createdAt, s.page, ...form.fields.map((f) => s.values[f.name])].map(cell).join(';'));
-    return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="reponses.csv"').send('\ufeff' + rows.join('\r\n'));
+    const rows: unknown[][] = [[t('Date'), t('Page'), ...form.fields.map((f) => f.label)]];
+    for await (const s of store.submissions.find({ formId: form._id }).sort({ createdAt: -1 })) rows.push([s.createdAt, s.page, ...form.fields.map((f) => s.values[f.name])]);
+    return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="reponses.csv"').send(toCsv(rows, t));
   });
   app.delete<{ Params: { id: string } }>('/api/submissions/:id', { config: { access: 'ecriture' } }, async (req) => {
     if (!(await store.submissions.deleteOne({ _id: req.params.id })).deletedCount) throw notFound('Réponse');

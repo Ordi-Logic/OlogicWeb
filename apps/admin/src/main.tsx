@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, Component, Database, ExternalLink, FileText, Image, KeyRound, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, type LucideIcon } from 'lucide-react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, type LucideIcon } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useRouteError } from 'react-router';
@@ -25,6 +25,9 @@ const menus = () => import('./pages/Menus');
 const Menus = load(menus, 'Menus'), MenuEditor = load(menus, 'MenuEditor');
 const Trash = load(() => import('./pages/Trash'), 'Trash');
 const BlockTemplates = load(() => import('./pages/BlockTemplates'), 'BlockTemplates');
+const activities = () => import('./pages/Activities');
+const Activities = load(activities, 'Activities'), ActivityEditor = load(activities, 'ActivityEditor'), ActivityRegistrations = load(activities, 'ActivityRegistrations');
+const Mailings = load(() => import('./pages/Mailings'), 'Mailings');
 const Stats = load(() => import('./pages/Stats'), 'Stats');
 const Redirects = load(() => import('./pages/Redirects'), 'Redirects');
 const Categories = load(() => import('./pages/Categories'), 'Categories');
@@ -34,7 +37,7 @@ const Collections = load(data, 'Collections'), Entries = load(data, 'Entries'), 
 const Users = load(system, 'Users'), Account = load(system, 'Account'), SettingsPage = load(system, 'SettingsPage'), Transfer = load(system, 'Transfer');
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
-  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/corbeille', tr('Corbeille'), Trash2]] },
+  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/activites', tr('Activités'), CalendarCheck], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
   { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
   { title: tr('Système'), items: [['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin']] },
@@ -101,6 +104,10 @@ const router = createBrowserRouter([
         { path: '/formulaires', element: <Forms /> },
         { path: '/formulaires/:id', element: <FormEditor /> },
         { path: '/formulaires/:id/reponses', element: <FormResponses /> },
+        { path: '/activites', element: <Activities /> },
+        { path: '/activites/:id', element: <ActivityEditor /> },
+        { path: '/activites/:id/inscriptions', element: <ActivityRegistrations /> },
+        { path: '/courriels', element: <Mailings /> },
         { path: '/themes', element: <Themes /> },
         { path: '/themes/:id', element: <ThemeEditor /> },
         { path: '/collections', element: <Collections /> },
