@@ -13,6 +13,17 @@ test('activité : création, agenda, inscription et annulation', async ({ admin,
   await admin.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(admin.getByText('Activité enregistrée')).toBeVisible();
 
+  await admin.getByRole('button', { name: 'Répéter' }).click();
+  const dialog = admin.getByRole('dialog');
+  await dialog.getByLabel('Jusqu’au (inclus)').fill('2030-10-26');
+  await dialog.getByRole('checkbox', { name: '19 octobre 2030' }).uncheck();
+  await dialog.getByRole('button', { name: 'Créer les activités (2)' }).click();
+  await expect(admin.getByText('Activités créées : 2')).toBeVisible();
+  const copies = (await (await admin.request.get(`${ready.url}/api/activities`)).json()) as { _id: string; date: string }[];
+  expect(copies.map((a) => a.date).sort()).toEqual(['2030-10-05', '2030-10-12', '2030-10-26']);
+  // La suite du test porte sur la première seulement.
+  for (const a of copies) if (a.date !== '2030-10-05') await admin.request.delete(`${ready.url}/api/activities/${a._id}`);
+
   const page = await (await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Agenda', slug: 'agenda' } })).json();
   page.draft.layout = { sections: [{ id: 's', blocks: [{ id: 'e', type: 'events', props: { source: 'activities' }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } }] }] };
   const saved = await (await admin.request.put(`${ready.url}/api/pages/${page._id}`, { data: { version: page.version, slug: page.slug, draft: page.draft } })).json();

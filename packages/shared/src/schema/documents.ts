@@ -262,6 +262,24 @@ export const zActivity = z
   .refine((a) => !a.endDate || a.date <= a.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] });
 export type Activity = z.infer<typeof zActivity>;
 
+/** Plus grand nombre de copies créées en une fois. */
+export const MAX_REPEATS = 52;
+const laterDay = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** Dates d'une série, tous les `every` jours après `date`, jusqu'à `until` inclus; les jours avant `from` sont omis. */
+export function repeatDates(date: string, every: number, until: string, from = ''): string[] {
+  const dates: string[] = [];
+  if (!date || !until || every < 1) return dates;
+  for (let day = laterDay(date, every); day <= until && dates.length < MAX_REPEATS; day = laterDay(day, every)) if (day >= from) dates.push(day);
+  return dates;
+}
+
+/** L'activité à une autre date : la fin et le dernier jour d'inscription se décalent d'autant. */
+export function moveActivity(a: Activity, date: string): Activity {
+  const days = Math.round((Date.parse(date) - Date.parse(a.date)) / 86_400_000);
+  return { ...a, date, endDate: a.endDate && laterDay(a.endDate, days), deadline: a.deadline && laterDay(a.deadline, days) };
+}
+
 /** Les inscriptions sont acceptées ce jour-là. */
 export const signupOpen = (a: Pick<Activity, 'open' | 'deadline' | 'date'>, today: string) => a.open && today <= (a.deadline || a.date);
 

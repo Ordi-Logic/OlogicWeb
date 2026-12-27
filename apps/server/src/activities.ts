@@ -1,7 +1,8 @@
 // Inscriptions aux activités : places, liste d'attente, courriels, et leur gestion dans l'administration.
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
-import { createT, dayIn, headCount, localActivity, newId, prefixed, secondLang, type Activity, type Lang, type Registration, type RegistrationStatus, type T } from '@ologic/shared';
+import { z } from 'zod';
+import { createT, dayIn, headCount, localActivity, MAX_REPEATS, moveActivity, newId, prefixed, secondLang, zActivity, type Activity, type Lang, type Registration, type RegistrationStatus, type T } from '@ologic/shared';
 import { toCsv } from './csv';
 import type { Env } from './env';
 import { createLock, HttpError, notFound } from './errors';
@@ -9,6 +10,8 @@ import { headerLang } from './i18n';
 import { memberMail, type Mailer } from './mail';
 import { getSettings } from './render/context';
 import type { RegistrationDoc, Store } from './store';
+
+const zRepeat = z.object({ dates: z.array(z.iso.date('Date invalide')).min(1).max(MAX_REPEATS) });
 
 /** Liste d'attente comprise : au-delà, le formulaire public ne peut plus remplir le stockage. */
 const MAX_PER_ACTIVITY = 2000;
@@ -186,6 +189,29 @@ export type Activities = ReturnType<typeof createActivities>;
 export function registerActivities(app: FastifyInstance, store: Store, activities: Activities) {
   const staff = { config: { access: 'ecriture' as const } };
   const listOf = async (activityId: string) => (await store.registrations.find({ activityId }).sort({ createdAt: 1 }).toArray()).map(view);
+
+  // Deux demandes simultanées ne doivent pas créer la même série deux fois.
+  const series = createLock();
+
+  /** Copies d'une activité à d'autres dates, sans ses inscriptions. Une activité de même titre, date et heure n'est pas doublée. */
+  app.post<{ Params: { id: string } }>('/api/activities/:id/repeat', staff, async (req) => {
+    const { dates } = zRepeat.parse(req.body);
+    return series(async () => {
+      const source = await store.activities.findOne({ _id: req.params.id });
+      if (!source) throw notFound('Activité');
+      if (dates.some((d) => d <= source.date)) throw new HttpError(400, 'Les dates doivent suivre celle de l’activité');
+      const now = new Date().toISOString();
+      // Toutes validées avant la première écriture.
+      const copies = [...new Set(dates)].sort().map((date) => zActivity.parse({ ...moveActivity(zActivity.parse(source), date), _id: newId(), createdAt: now, updatedAt: now }));
+      let created = 0;
+      for (const copy of copies) {
+        if (await store.activities.findOne({ title: copy.title, date: copy.date, time: copy.time })) continue;
+        await store.activities.insertOne(copy);
+        created++;
+      }
+      return { created, skipped: copies.length - created };
+    });
+  });
 
   app.get('/api/registrations/counts', { config: { access: 'lecture' } }, async () => {
     const counts: Record<string, Record<RegistrationStatus, number>> = {};

@@ -351,4 +351,5 @@ export const server = {
   "Date : {date}": "Date: {date}",
   "Heure : {time}": "Time: {time}",
   "Lieu : {place}": "Location: {place}",
+  "Les dates doivent suivre celle de l’activité": "The dates must be after the activity date",
 };

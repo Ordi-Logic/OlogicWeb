@@ -1,8 +1,9 @@
-import { Download, Plus, Trash2, Users } from 'lucide-react';
+import { Download, Plus, Repeat, Trash2, Users } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { LANG_NAMES, type Activity, type Lang, type Registration, type RegistrationStatus } from '@ologic/shared';
+import { LANG_NAMES, MAX_REPEATS, repeatDates, type Activity, type Lang, type Registration, type RegistrationStatus } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
-import { Button, confirmAction, download, Empty, fmtDate, Loader, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
+import { Button, confirmAction, download, Empty, fmtDate, Loader, Modal, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { useSecondLang } from '../components/Translations';
 import { locale, tr } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
@@ -56,6 +57,33 @@ function ActivityTranslation({ activity, lang, onChange }: { activity: Activity;
   );
 }
 
+/** Choix de la série : fréquence, dernier jour, puis les dates à garder. */
+function RepeatDialog({ activity, onClose }: { activity: Activity; onClose: () => void }) {
+  const [every, setEvery] = useState(7);
+  const [until, setUntil] = useState('');
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const dates = repeatDates(activity.date, every, until, today());
+  const chosen = dates.filter((d) => !skipped.includes(d));
+  const repeat = useAction((list: string[]) => api.post<{ created: number; skipped: number }>(`/api/activities/${activity._id}/repeat`, { dates: list }), 'activities');
+  const create = () => repeat.mutate(chosen, {
+    onSuccess: (r) => { toast(`${tr('Activités créées : {n}', { n: r.created })}${r.skipped ? ` · ${tr('déjà présentes : {n}', { n: r.skipped })}` : ''}`); onClose(); },
+    onError: showError,
+  });
+  return (
+    <Modal title={tr('Répéter « {name} »', { name: activity.title })} onClose={onClose}
+      footer={<Button variant="primary" busy={repeat.isPending} disabled={!chosen.length} onClick={create}>{tr('Créer les activités ({n})', { n: chosen.length })}</Button>}>
+      <SelectField label={tr('Fréquence')} value={String(every)} options={[{ value: '7', label: tr('Chaque semaine') }, { value: '14', label: tr('Aux deux semaines') }]} onChange={(v) => setEvery(Number(v))} />
+      <TextField label={tr('Jusqu’au (inclus)')} type="date" value={until} help={tr('Au plus {n} activités à la fois. Les inscriptions ne sont pas copiées.', { n: MAX_REPEATS })} onChange={setUntil} />
+      {until && !dates.length && <p className="hint">{tr('Aucune date dans cette période.')}</p>}
+      <ul className="list">
+        {dates.map((d) => (
+          <li key={d}><label><input type="checkbox" checked={!skipped.includes(d)} onChange={(e) => setSkipped(e.target.checked ? skipped.filter((s) => s !== d) : [...skipped, d])} /> {day(d)}</label></li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
 function ActivityForm({ activity }: { activity: Activity }) {
   const { d, setD, dirty, rev, saved, reload } = useDraft(activity);
   const canEdit = useCan('ecriture');
@@ -67,10 +95,12 @@ function ActivityForm({ activity }: { activity: Activity }) {
     save.mutate({ ...d, updatedAt }, { onSuccess: (a) => { saved(a, d); toast(tr('Activité enregistrée')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Activity>(`/api/activities/${activity._id}`))) });
   };
   useUnsaved(dirty, () => submit());
+  const [repeating, setRepeating] = useState(false);
   return (
     <>
       <PageHead title={d.title || tr('Activité')}>
         {canEdit && <Link className="btn" to="inscriptions"><Users size={15} />{tr('Inscriptions')}</Link>}
+        {canEdit && <Button icon={<Repeat size={15} />} disabled={dirty} title={dirty ? tr('Enregistrez d’abord vos modifications.') : undefined} onClick={() => setRepeating(true)}>{tr('Répéter')}</Button>}
         {canEdit && <Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button>}
       </PageHead>
       <fieldset key={rev} className="plain split" disabled={!canEdit}>
@@ -95,6 +125,7 @@ function ActivityForm({ activity }: { activity: Activity }) {
           {mail.data && !(mail.data.configured && mail.data.links) && <p className="hint">{tr('Aucun courriel (confirmation ou rappel) ne sera envoyé : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
         </div>
       </fieldset>
+      {repeating && <RepeatDialog activity={d} onClose={() => setRepeating(false)} />}
     </>
   );
 }
