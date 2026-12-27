@@ -4,12 +4,31 @@ import { withCollections, type Bucket, type Collection, type Store } from './typ
 /** Les méthodes du pilote utilisées par le CMS ont la forme décrite dans `types.ts`. */
 const bucket = (db: Db, name: string): Bucket => {
   const b = new GridFSBucket(db, { bucketName: name });
+  const write = (id: string, filename: string, content: Buffer, metadata?: Record<string, unknown>) =>
+    new Promise<void>((resolve, reject) => {
+      const up = b.openUploadStreamWithId(id as never, filename, { metadata });
+      up.on('finish', () => resolve()).on('error', reject);
+      up.end(content);
+    });
+  const setUploadDate = async (id: string, uploadDate: Date) => void (await db.collection(`${name}.files`).updateOne({ _id: id as never }, { $set: { uploadDate } }));
   return {
     find: (filter) => b.find(filter) as unknown as ReturnType<Bucket['find']>,
     openUploadStreamWithId: (id, filename, options) => b.openUploadStreamWithId(id as never, filename, options),
     openDownloadStream: (id) => b.openDownloadStream(id as never),
     delete: (id) => b.delete(id as never),
-    setUploadDate: async (id, uploadDate) => void (await db.collection(`${name}.files`).updateOne({ _id: id as never }, { $set: { uploadDate } })),
+    setUploadDate,
+    // GridFS ne sait pas remplacer : une copie du nouveau contenu reste visible tant que le fichier n'est pas réécrit.
+    replace: async (id, content) => {
+      const [file] = await b.find({ _id: id as never }).toArray();
+      if (!file) throw new Error(`Fichier introuvable : ${id}`);
+      const spare = `${id}-remplacement`;
+      await b.delete(spare as never).catch(() => undefined);
+      await write(spare, file.filename, content, file.metadata);
+      await b.delete(id as never);
+      await write(id, file.filename, content, file.metadata);
+      await setUploadDate(id, file.uploadDate);
+      await b.delete(spare as never);
+    },
   };
 };
 

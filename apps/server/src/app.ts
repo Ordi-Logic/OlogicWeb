@@ -11,6 +11,7 @@ import { createActivities, registerActivities } from './activities';
 import { createMailings, MAIL_INTERVAL, registerMailings } from './mailings';
 import { registerAuth } from './auth/plugin';
 import { createBackups, registerBackups, type Backups } from './backup';
+import { createBackupAlert } from './backup-alert';
 import { registerAuthRoutes } from './auth/routes';
 import { createDataService } from './data/bindings';
 import type { Store } from './store';
@@ -91,7 +92,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerActivities(app, store, activities);
   registerTranslations(app, store);
   const images = createImages(store);
-  registerMedia(app, store, images);
+  registerMedia(app, store, images, backups);
   registerBrowser(app, store);
   await registerTrash(app, store);
   registerRedirects(app, store);
@@ -100,6 +101,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerUpdate(app, fetchRelease);
   registerMail(app, mailer, env.publicUrl);
   registerBackups(app, backups);
+  backups.onCheck(createBackupAlert(store, env, mailer, app.log));
   const mailings = createMailings(store, env, mailer, app.log);
   registerMailings(app, store, env, mailings, mailer);
   mailings.start(mailInterval);

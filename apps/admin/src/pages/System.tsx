@@ -237,6 +237,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         <Toggle label={tr('Site bilingue')} checked={d.bilingual} onChange={(bilingual) => setD({ ...d, bilingual })} />
         <p className="hint">{tr('Le site est offert en français et en anglais : les pages, articles, menus et blocs modèles se traduisent depuis leurs listes.')}</p>
         <Toggle label={tr('Mesurer la fréquentation')} checked={d.statistics !== false} onChange={(statistics) => setD({ ...d, statistics })} />
+        <Toggle label={tr('Retirer la position GPS et les métadonnées des photos téléversées')} checked={!d.keepPhotoMetadata} onChange={(strip) => setD({ ...d, keepPhotoMetadata: !strip })} />
         <p className="hint">{tr('Sans témoins ni adresses IP. Les résultats sont dans « Statistiques ».')}</p>
       </fieldset>
       {d.bilingual && <SecondLanguage key={`langue-${rev}`} settings={d} disabled={!admin} onChange={(translations) => setD({ ...d, translations })} />}

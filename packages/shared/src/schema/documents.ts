@@ -482,6 +482,8 @@ export const zSettings = z.object({
   registration: z.boolean().default(false),
   /** Mesure de la fréquentation, sans témoins ni adresses IP. */
   statistics: z.boolean().default(true),
+  /** Garde la position GPS et les autres métadonnées des photos téléversées. */
+  keepPhotoMetadata: z.boolean().default(false),
   updatedAt: z.string().default(''),
 });
 export type Settings = z.infer<typeof zSettings>;

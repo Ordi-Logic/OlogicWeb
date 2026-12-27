@@ -10,7 +10,15 @@ export * from './transfer';
 export const IMAGE_WIDTHS = [480, 960, 1600] as const;
 
 /** État des sauvegardes complètes du serveur. */
-export interface FullBackupStatus { enabled: boolean; everyHours: number; count: number; lastAt: string | null; error: string | null }
+export interface FullBackupStatus {
+  enabled: boolean;
+  everyHours: number;
+  count: number;
+  lastAt: string | null;
+  error: string | null;
+  /** Ce qui empêche de compter sur la copie automatique : elle a échoué, ou ne se fait plus. */
+  problem: 'failed' | 'stale' | null;
+}
 
 /** Réponse de la vérification de mise à jour; `latest` est nul si aucune Release n'est publiée. */
 export interface UpdateStatus {

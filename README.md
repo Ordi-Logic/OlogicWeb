@@ -119,7 +119,11 @@ apps/admin        administration et éditeur (React)
 templates/        grilles, modèles de page et thèmes fournis (JSON)
 ```
 
-Les images de la médiathèque sont proposées au site en variantes WebP de 480, 960 et 1600 px, créées à la première demande (`?w=`) et choisies par le navigateur selon l'écran. Les GIF, les animations et les images externes ne changent pas ; les originaux restent accessibles tels quels, avec leurs métadonnées (dont la position GPS d'une photo, le cas échéant). Les variantes ne sont ni sauvegardées ni migrées : elles sont recréées au besoin.
+Les images de la médiathèque sont proposées au site en variantes WebP de 480, 960 et 1600 px, créées à la première demande (`?w=`) et choisies par le navigateur selon l'écran. Les GIF, les animations et les images externes ne changent pas ; les originaux restent accessibles.
+
+Au téléversement, la position GPS et les autres métadonnées (appareil, date, auteur, commentaires, vignette) sont retirées des photos JPEG, PNG, WebP et AVIF, sans les recompresser; l'orientation et le profil de couleur restent. Pour les conserver, désactivez l'option dans « Réglages ». Pour les photos déjà enregistrées, « Médias » > « Nettoyer les photos » (administrateur) : c'est définitif, et une copie complète est faite d'abord si elle est configurée. Ce qui suit la fin d'une image JPEG est aussi retiré (vidéo d'une « photo animée », effet HDR de certains téléphones). Les métadonnées des documents (PDF, Word…) et des GIF ne sont pas touchées, ni celles des images d'un import. Une copie gardée par un navigateur ou un cache avant le nettoyage les contient encore.
+
+Les variantes ne sont ni sauvegardées ni migrées : elles sont recréées au besoin.
 
 Le même composant React affiche un bloc dans l'éditeur et sur le site. Les visiteurs reçoivent du HTML et du CSS, sans React.
 
@@ -348,6 +352,8 @@ npm run restore -- <dossier de la copie> --force  # remplace tout le contenu act
 Arrêtez le CMS avant de restaurer ; en mode fichiers, aussi avant `npm run backup`. Sans `--force`, la restauration n'écrit que dans un stockage vide.
 
 Limites : ce n'est pas un instantané (un contenu modifié pendant la copie peut y être légèrement décalé) ; la copie n'est pas chiffrée et contient les secrets ; placez-la sur un autre disque.
+
+Si la copie automatique échoue, ou ne se fait plus depuis deux intervalles, un bandeau l'indique aux administrateurs dans l'administration. Avec l'[envoi de courriels](#envoi-de-courriels), ils reçoivent aussi un message, un seul par panne. Sans `BACKUP_DIR`, le bandeau rappelle qu'aucune copie n'est configurée; on peut le masquer. Un CMS arrêté n'envoie rien.
 
 ### Exports et sauvegardes internes
 

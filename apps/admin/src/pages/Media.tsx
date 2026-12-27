@@ -1,7 +1,7 @@
 import { Copy, FileText, Trash2 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { MediaItem, MediaUse } from '@ologic/shared';
+import type { FullBackupStatus, MediaItem, MediaUse } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
 import { DropZone, isImage, UploadButton } from '../components/MediaPicker';
 import { describeUse, MediaUses } from '../components/MediaUses';
@@ -15,7 +15,10 @@ const added = (items: MediaItem[]) => {
 
 export function Media() {
   const media = useApi<MediaItem[]>('media');
+  const client = useQueryClient();
   const canEdit = useCan('ecriture');
+  const admin = useCan('admin');
+  const [cleaning, setCleaning] = useState(false);
   const [viewed, setViewed] = useState<MediaItem | null>(null);
   // Toujours relu : un contenu a pu changer depuis la dernière visite.
   const usage = useQuery({ queryKey: ['media', 'usage'], queryFn: () => api.get<Record<string, MediaUse[]>>('/api/media/usage'), staleTime: 0 });
@@ -35,6 +38,22 @@ export function Media() {
     if (await confirmAction({ title: tr('Supprimer « {filename} »?', { filename: m.filename }), text, action: tr('Supprimer'), danger: true })) remove.mutate(m._id, { onError: showError });
   };
   const remove = useAction((id: string) => api.del(`/api/media/${id}`), 'media');
+  const clean = async () => {
+    try {
+      const { enabled } = await api.get<FullBackupStatus>('/api/full-backup');
+      const text = `${tr('La position GPS et les autres métadonnées seront retirées des photos déjà enregistrées. C’est définitif.')} ${enabled ? tr('Une copie complète du site sera faite d’abord.') : tr('Aucune copie complète automatique n’est configurée : gardez vos originaux ailleurs.')}`;
+      if (!(await confirmAction({ title: tr('Nettoyer les photos?'), text, action: tr('Nettoyer'), danger: true }))) return;
+      setCleaning(true);
+      const { cleaned, failed } = await api.post<{ cleaned: number; failed: number }>('/api/media/clean');
+      toast(cleaned ? tr('Photos nettoyées : {n}', { n: cleaned }) : tr('Aucune photo à nettoyer'));
+      if (failed) showError(tr('Photos non nettoyées : {n}. Consultez le journal du serveur.', { n: failed }));
+      await client.invalidateQueries({ queryKey: ['media'] });
+    } catch (e) {
+      showError(e);
+    } finally {
+      setCleaning(false);
+    }
+  };
   const copy = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
@@ -45,7 +64,7 @@ export function Media() {
   };
   return (
     <>
-      <PageHead title={tr('Médias')} intro={tr('Images (JPEG, PNG, GIF, WebP, AVIF) et documents (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, ZIP), 15 Mo au maximum.')}>{canEdit && <UploadButton kind="all" onDone={added} />}</PageHead>
+      <PageHead title={tr('Médias')} intro={tr('Images (JPEG, PNG, GIF, WebP, AVIF) et documents (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, ZIP), 15 Mo au maximum.')}>{admin && <Button busy={cleaning} onClick={() => void clean()}>{tr('Nettoyer les photos')}</Button>}{canEdit && <UploadButton kind="all" onDone={added} />}</PageHead>
       <DropZone kind="all" onDone={added}>
         <Loader query={media}>
           {() => !media.data!.length ? <Empty>{tr('Aucun fichier pour l\'instant.')}</Empty> : (

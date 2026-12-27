@@ -7,6 +7,7 @@ import { hasRole, type PublicUser, type Role, type Settings } from '@ologic/shar
 import { api, queryClient, useApi, useMe } from './api';
 import { Empty, Feedback } from './ui';
 import { Login, Relogin, Setup } from './pages/Access';
+import { BackupAlert } from './components/BackupAlert';
 import { anyUnsaved, confirmLeave, UnsavedGuard } from './components/Unsaved';
 import { Pages, Templates } from './pages/Pages';
 import './styles.css';
@@ -64,7 +65,7 @@ function Shell() {
         ))}
         <div className="nav-group nav-foot"><a className="bmc-link" href="https://www.buymeacoffee.com/ordilogicW" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">☕</span>Buy me a coffee</a><NavLink to="/compte"><KeyRound size={17} />{me.data?.name}</NavLink><button type="button" onClick={logout}><LogOut size={17} />{tr('Se déconnecter')}</button></div>
       </nav>
-      <main className="content"><Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense></main>
+      <main className="content"><BackupAlert /><Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense></main>
     </div>
   );
 }

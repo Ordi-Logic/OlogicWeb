@@ -4,6 +4,9 @@ import type { Store, StoredFile } from '../store';
 import { HttpError, notFound } from '../errors';
 import { imageSize, type Images } from '../images';
 import { mediaUsage } from '../mediaUsage';
+import { stripMetadata } from '../metadata';
+import type { Backups } from '../backup';
+import { getSettings } from '../render/context';
 
 export const MAX_MEDIA = 15 * 1024 * 1024;
 
@@ -61,21 +64,51 @@ export const mediaItem = (f: StoredFile): MediaItem => {
   return { _id: id, filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), size: f.length, uploadedAt: f.uploadDate.toISOString(), url: `/media/${id}/${encodeURIComponent(f.filename).replace(/[()']/g, '-')}` };
 };
 
-export function registerMedia(app: FastifyInstance, store: Store, images: Images) {
+export function registerMedia(app: FastifyInstance, store: Store, images: Images, backups: Backups) {
   app.get('/api/media', { config: { access: 'lecture' } }, async () => (await store.media.find().sort({ uploadDate: -1 }).toArray()).map(mediaItem));
 
   app.get('/api/media/usage', { config: { access: 'lecture' } }, () => mediaUsage(store));
 
   app.post('/api/media', { config: { access: 'ecriture' } }, async (req) => {
     const saved: MediaItem[] = [];
+    const { keepPhotoMetadata } = await getSettings(store);
     for await (const part of req.files({ limits: { fileSize: MAX_MEDIA, files: 20 } })) {
       const id = newId();
-      await saveMedia(store, id, part.filename || 'fichier', await part.toBuffer());
+      const content = await part.toBuffer();
+      const type = sniffImage(content)?.type;
+      await saveMedia(store, id, part.filename || 'fichier', type && !keepPhotoMetadata ? await stripMetadata(content, type) : content);
       const [file] = await store.media.find({ _id: id }).toArray();
       saved.push(mediaItem(file));
     }
     if (!saved.length) throw new HttpError(400, 'Aucun fichier reçu');
     return saved;
+  });
+
+  // Photos déjà enregistrées : définitif, d'où la copie complète faite d'abord quand elle est configurée.
+  app.post('/api/media/clean', { config: { access: 'admin' } }, async () => {
+    if ((await backups.status()).enabled) {
+      await backups.run();
+      const { error } = await backups.status();
+      if (error) throw new HttpError(500, 'La copie complète a échoué, aucune photo n’a été modifiée : {reason}', undefined, { reason: error });
+    }
+    let cleaned = 0;
+    let failed = 0;
+    for (const file of await store.media.find().toArray()) {
+      const id = String(file._id);
+      const type = String(file.metadata?.contentType ?? '');
+      if (!type.startsWith('image/')) continue;
+      try {
+        const content = await readFile(store.media, id);
+        const clean = await stripMetadata(content, type);
+        if (clean === content) continue;
+        await store.media.replace(id, clean);
+        cleaned++;
+      } catch (e) {
+        app.log.warn(e, `Métadonnées non retirées : ${file.filename}`);
+        failed++;
+      }
+    }
+    return { cleaned, failed };
   });
 
   app.delete<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'ecriture' } }, async (req) => {
@@ -92,7 +125,8 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     if (w !== undefined && !width) throw new HttpError(400, 'Largeurs possibles : {widths}', undefined, { widths: IMAGE_WIDTHS.join(', ') });
     const [file] = await store.media.find({ _id: req.params.id }).toArray();
     if (!file) throw notFound('Fichier');
-    const etag = `"${req.params.id}${width ? `-${width}` : ''}"`;
+    // La longueur distingue un fichier nettoyé de ses métadonnées de sa version précédente.
+    const etag = `"${req.params.id}-${file.length}${width ? `-${width}` : ''}"`;
     if (req.headers['if-none-match'] === etag) return reply.code(304).send();
     const variant = width ? await images.variant(file, width) : null;
     const [sent] = variant ? await store.variants.find({ _id: variant }).toArray() : [file];

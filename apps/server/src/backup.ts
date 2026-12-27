@@ -63,6 +63,8 @@ export async function restoreBackup(dir: string, dest: Store, { dataDir }: Env, 
 export function createBackups(store: Store, env: Env, onError: (e: unknown) => void = () => undefined) {
   let running: Promise<void> | null = null;
   let error: string | null = null;
+  let failedAt = 0;
+  let listener: ((status: FullBackupStatus) => Promise<void>) | null = null;
   let timer: NodeJS.Timeout | undefined;
 
   const run = () =>
@@ -74,6 +76,7 @@ export function createBackups(store: Store, env: Env, onError: (e: unknown) => v
         error = null;
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
+        failedAt = Date.now();
         onError(e);
       }
     })().finally(() => (running = null)));
@@ -83,25 +86,48 @@ export function createBackups(store: Store, env: Env, onError: (e: unknown) => v
     const name = await last();
     if (!name || Date.now() - dateOf(name).getTime() >= env.backupEveryHours * 3600_000) await run();
   };
-  const check = () => void runIfDue().catch(onError);
+
+  async function status(): Promise<FullBackupStatus> {
+    let names: string[] = [];
+    let unreadable: string | null = null;
+    try {
+      if (env.backupDir) names = await namesIn(env.backupDir);
+    } catch (e) {
+      unreadable = e instanceof Error ? e.message : String(e);
+    }
+    const name = names.at(-1);
+    const last = name ? dateOf(name).getTime() : 0;
+    // Une copie faite depuis l'échec, par la commande par exemple, met fin à la panne.
+    const current = unreadable ?? (error && last < failedAt ? error : null);
+    // Deux intervalles sans copie, et au moins une heure de marge.
+    const late = last > 0 && env.backupEveryHours > 0 && Date.now() - last > (env.backupEveryHours * 2 + 1) * 3600_000;
+    const problem = !env.backupDir ? null : current ? 'failed' : late ? 'stale' : null;
+    return { enabled: Boolean(env.backupDir), everyHours: env.backupEveryHours, count: names.length, lastAt: name ? dateOf(name).toISOString() : null, error: current, problem };
+  }
+
+  /** Copie au besoin, puis fait part de l'état à qui l'attend. */
+  const check = async () => {
+    await runIfDue().catch(onError);
+    await status().then((s) => listener?.(s)).catch(onError);
+  };
 
   return {
     run,
     runIfDue,
+    check,
+    status,
+    onCheck(next: (status: FullBackupStatus) => Promise<void>) {
+      listener = next;
+    },
     /** Copie tout de suite si la dernière est trop ancienne, puis vérifie régulièrement. */
     start() {
       if (!env.backupDir || !env.backupEveryHours) return;
-      check();
-      timer = setInterval(check, CHECK_MS).unref();
+      void check();
+      timer = setInterval(() => void check(), CHECK_MS).unref();
     },
     async stop() {
       clearInterval(timer);
       await running;
-    },
-    async status(): Promise<FullBackupStatus> {
-      const names = env.backupDir ? await namesIn(env.backupDir) : [];
-      const name = names.at(-1);
-      return { enabled: Boolean(env.backupDir), everyHours: env.backupEveryHours, count: names.length, lastAt: name ? dateOf(name).toISOString() : null, error };
     },
   };
 }

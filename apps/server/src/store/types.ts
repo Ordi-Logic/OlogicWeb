@@ -74,6 +74,8 @@ export interface Bucket {
   openUploadStreamWithId(id: string, filename: string, options?: { metadata?: Doc }): Writable;
   openDownloadStream(id: string): Readable;
   delete(id: string): Promise<void>;
+  /** Change le contenu d'un fichier, qui garde son identifiant, son nom et sa date. */
+  replace(id: string, content: Buffer): Promise<void>;
   /** Sert à la migration, qui doit conserver l'ordre des fichiers. */
   setUploadDate(id: string, date: Date): Promise<void>;
 }
