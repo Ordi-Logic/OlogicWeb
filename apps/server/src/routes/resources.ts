@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { allBlocks, mainLang, type Lang, newId, slugify, zMenu, zSettings, type Category, type DataSource, type Layout, type Role } from '@ologic/shared';
+import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { toCsv } from '../csv';
@@ -136,6 +136,14 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   resource('activities', {
     write: 'ecriture',
     sort: { date: -1 },
+    // Ce que Google Agenda détermine ne change que par la synchronisation.
+    before: async (next: Activity, prev) => {
+      if (!prev?.google) {
+        delete next.google;
+        return next;
+      }
+      return { ...next, google: prev.google, ...Object.fromEntries(GOOGLE_FIELDS.map((k) => [k, prev[k]])) } as Activity;
+    },
     // Des places ajoutées profitent à la liste d'attente.
     after: (next) => activities.fill(next._id),
     beforeDelete: async (id) => void (await store.registrations.deleteMany({ activityId: id })),

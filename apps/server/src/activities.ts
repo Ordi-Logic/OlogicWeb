@@ -66,7 +66,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
   /** À appeler dans la file : les places libres vont aux plus anciennes inscriptions en attente qui y entrent. */
   async function promote(activityId: string) {
     const activity = await store.activities.findOne({ _id: activityId });
-    if (!activity) return;
+    if (!activity || activity.google?.removed) return;
     const settings = await getSettings(store);
     // Une activité terminée ne change plus.
     if ((activity.endDate || activity.date) < dayIn(settings.timeZone)) return;
@@ -87,6 +87,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
   async function nextReminder(today: string, timeZone: string) {
     const upcoming = await store.activities.find({ reminderDays: { $gt: 0 }, date: { $gte: today } }).sort({ date: 1 }).toArray();
     for (const activity of upcoming) {
+      if (activity.google?.removed) continue;
       const opens = addDays(activity.date, -activity.reminderDays);
       if (today < opens) continue;
       const found = await store.registrations.find({ activityId: activity._id, status: 'confirmed', remindedFor: { $ne: activity.date } }).sort({ createdAt: 1 }).toArray();
@@ -144,6 +145,22 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
     confirmed,
     fill: (activityId: string) => lock(() => promote(activityId)),
 
+    /**
+     * L'événement n'est plus dans Google Agenda : l'activité disparaît, sauf si des personnes y sont inscrites.
+     * Faux si elle était déjà annulée et le reste.
+     */
+    retire(activity: Activity): Promise<boolean> {
+      return lock(async () => {
+        if (!(await store.registrations.countDocuments({ activityId: activity._id }))) {
+          await store.activities.deleteOne({ _id: activity._id });
+          return true;
+        }
+        if (activity.google?.removed) return false;
+        await store.activities.updateOne({ _id: activity._id }, { $set: { google: { key: activity.google!.key, removed: true }, open: false, updatedAt: new Date().toISOString() } });
+        return true;
+      });
+    },
+
     /** L'inscription de cette personne, par son compte ou son adresse. */
     async of(activityId: string, user: { _id: string; email: string }) {
       return (await store.registrations.findOne({ activityId, userId: user._id })) ?? store.registrations.findOne({ activityId, email: user.email });
@@ -199,6 +216,7 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
     return series(async () => {
       const source = await store.activities.findOne({ _id: req.params.id });
       if (!source) throw notFound('Activité');
+      if (source.google) throw new HttpError(409, 'Cette activité vient de Google Agenda : répétez-la là-bas.');
       if (dates.some((d) => d <= source.date)) throw new HttpError(400, 'Les dates doivent suivre celle de l’activité');
       const now = new Date().toISOString();
       // Toutes validées avant la première écriture.

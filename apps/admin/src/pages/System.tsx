@@ -4,6 +4,7 @@ import { toDataURL } from 'qrcode';
 import { useState } from 'react';
 import { BUILTIN_VARS, ROLE_LABELS, ROLES, type FullBackupStatus, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus, LANG_NAMES, mainLang, otherLang } from '@ologic/shared';
 import { api, useAction, useApi, useCan, useMe, type PageSummary } from '../api';
+import { GoogleCalendarCard } from '../components/GoogleCalendarCard';
 import { MailCard } from '../components/MailCard';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
@@ -244,6 +245,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
       <Members key={`membres-${rev}`} settings={d} disabled={!admin} onChange={(registration) => setD({ ...d, registration })} />
       <Variables key={`variables-${rev}`} settings={d} disabled={!admin} onChange={(patch) => setD({ ...d, ...patch })} />
       {admin && <MailCard />}
+      {admin && <GoogleCalendarCard />}
       {admin && <Updates />}
     </>
   );

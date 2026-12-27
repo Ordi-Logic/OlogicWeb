@@ -33,6 +33,7 @@ import { removeUnusedThemes, upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
 import { prefixed, secondLang, translate } from '@ologic/shared';
 import { registerCheck } from './check';
+import { CALENDAR_INTERVAL, createGoogleCalendar, registerGoogleCalendar } from './google-calendar';
 import { requestLang, stripLang, translateIssue } from './i18n';
 import { getSettings } from './render/context';
 
@@ -90,6 +91,10 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   const activities = createActivities(store, env, mailer, app.log);
   registerResources(app, store, data, activities);
   registerActivities(app, store, activities);
+  const calendar = createGoogleCalendar(store, env, activities, app.log);
+  registerGoogleCalendar(app, calendar);
+  calendar.start(CALENDAR_INTERVAL);
+  app.addHook('onClose', () => calendar.stop());
   registerTranslations(app, store);
   const images = createImages(store);
   // Les pages qui citent un fichier remplacé en demandent la nouvelle version.

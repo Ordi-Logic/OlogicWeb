@@ -256,6 +256,8 @@ export const zActivity = z
     open: z.boolean().default(true),
     /** Jours avant l'activité où les inscrits confirmés reçoivent un rappel; 0 : aucun. */
     reminderDays: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(7)]).default(0),
+    /** Événement importé de Google Agenda : ses dates et ses textes s'y gèrent. `removed` : annulé, mais il a des inscrits. */
+    google: z.object({ key: z.string().max(600), removed: z.boolean().default(false) }).optional(),
     translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default('') })),
     ...zStamps,
   })
@@ -281,7 +283,13 @@ export function moveActivity(a: Activity, date: string): Activity {
 }
 
 /** Les inscriptions sont acceptées ce jour-là. */
-export const signupOpen = (a: Pick<Activity, 'open' | 'deadline' | 'date'>, today: string) => a.open && today <= (a.deadline || a.date);
+export const signupOpen = (a: Pick<Activity, 'open' | 'deadline' | 'date' | 'google'>, today: string) => a.open && !a.google?.removed && today <= (a.deadline || a.date);
+
+/** Champs d'une activité importée que Google Agenda détermine. */
+export const GOOGLE_FIELDS = ['title', 'date', 'endDate', 'time', 'place', 'description'] as const;
+
+/** État de la synchronisation vu par l'administration, sans l'adresse secrète. */
+export interface CalendarStatus { configured: boolean; lastSync: string; error: string; result: { created: number; updated: number; removed: number } | null }
 
 export type RegistrationStatus = 'confirmed' | 'waiting';
 /** Plus grand groupe qu'une inscription peut annoncer : jamais plus que les places de l'activité. */

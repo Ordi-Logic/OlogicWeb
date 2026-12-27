@@ -15,7 +15,7 @@ export const test = base.extend<{ admin: Page; problems: string[] }, { isolate: 
       void isolate;
       // E2E_STORE=files fait tourner les mêmes tests avec l'enregistrement en fichiers.
       const storage = await tempStorage(process.env.E2E_STORE ?? 'mongo');
-      const server = spawn('node', [resolve('apps/server/dist/server.js')], { env: { ...process.env, MONGODB_URI: '', ...storage.env, PORT: '0', HOST: '127.0.0.1' } });
+      const server = spawn('node', [resolve('apps/server/dist/server.js')], { env: { ...process.env, MONGODB_URI: '', ...storage.env, PORT: '0', HOST: '127.0.0.1', API_ALLOW_PRIVATE_HOSTS: '127.0.0.1' } });
       const site = await new Promise<Site>((ok, fail) => {
         let out = '';
         const read = (d: Buffer) => {

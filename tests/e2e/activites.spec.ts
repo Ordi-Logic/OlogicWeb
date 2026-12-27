@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { expect, test } from './fixtures';
 
 // Serveur à part : les inscriptions ont leur propre limite de débit.
@@ -60,4 +62,37 @@ test('activité : création, agenda, inscription et annulation', async ({ admin,
   await admin.goto(`${ready.url}/agenda`);
   await admin.screenshot({ path: 'test-results/agenda.png' });
   expect(problems).toEqual([]);
+});
+
+test('agenda Google : import, ouverture des inscriptions et inscription', async ({ admin, ready, problems }) => {
+  const feed = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:e2e', `DTSTART;VALUE=DATE:${new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '')}`, 'SUMMARY:Corvée au parc', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  const server = createServer((_req, res) => res.end(feed));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    await admin.goto(`${ready.url}/admin/reglages`);
+    await admin.getByLabel('Adresse secrète au format iCal').fill(`http://127.0.0.1:${(server.address() as AddressInfo).port}/a.ics`);
+    await admin.getByRole('button', { name: 'Connecter', exact: true }).click();
+    await expect(admin.getByText('Créées : 1 · modifiées : 0 · retirées : 0')).toBeVisible();
+    await admin.getByRole('heading', { name: 'Google Agenda' }).locator('..').screenshot({ path: 'test-results/google-reglages.png' });
+
+    await admin.goto(`${ready.url}/admin/activites`);
+    const row = admin.getByRole('listitem').filter({ hasText: 'Corvée au parc' });
+    await expect(row).toContainText('Google Agenda');
+    await row.getByLabel('Inscriptions ouvertes').check();
+    await expect(row.getByLabel('Inscriptions ouvertes')).toBeChecked();
+    await admin.screenshot({ path: 'test-results/google-activites.png' });
+
+    await row.getByRole('link', { name: 'Corvée au parc' }).click();
+    await expect(admin.getByLabel('Titre')).toBeDisabled();
+    await expect(admin.getByRole('button', { name: 'Répéter' })).toHaveCount(0);
+    await admin.screenshot({ path: 'test-results/google-fiche.png' });
+
+    const id = admin.url().split('/').pop();
+    await admin.goto(`${ready.url}/activite/${id}`);
+    await admin.getByRole('button', { name: 'S’inscrire' }).click();
+    await expect(admin.getByText('Vous êtes inscrit à cette activité.')).toBeVisible();
+    expect(problems).toEqual([]);
+  } finally {
+    server.close();
+  }
 });

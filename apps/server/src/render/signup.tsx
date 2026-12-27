@@ -66,6 +66,7 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
     const over = (a.endDate || a.date) < today;
     const submit = full ? t('Rejoindre la liste d’attente') : t('S’inscrire');
     const action = at(req, `/activite/${a._id}`);
+    const cancelled = original.google?.removed;
     let form: ReactNode;
     if (mine) {
       form = (
@@ -75,7 +76,8 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
           {!over && <form className="ol-member" method="post" action={`${action}/annuler`}><button type="submit" className="ol-button ol-button-outline">{t('Annuler mon inscription')}</button></form>}
         </>
       );
-    } else if (!open) form = <p>{t('Les inscriptions sont fermées.')}</p>;
+    } else if (cancelled) form = null;
+    else if (!open) form = <p>{t('Les inscriptions sont fermées.')}</p>;
     else if (user)
       form = (
         <form className="ol-member" method="post" action={action}>
@@ -104,7 +106,8 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
           {[a.time, a.place].filter(Boolean).map((v) => ` · ${v}`)}
         </p>
         {a.description && <p className="ol-events-text">{a.description}</p>}
-        {a.capacity > 0 && !over && <p>{full ? t('Complet') : t('Places disponibles : {n}', { n: a.capacity - taken })}</p>}
+        {cancelled && <p className="ol-form-status" role="status" data-state="error">{t('Cette activité est annulée.')}</p>}
+        {a.capacity > 0 && !over && !cancelled && <p>{full ? t('Complet') : t('Places disponibles : {n}', { n: a.capacity - taken })}</p>}
         {a.deadline && open && <p>{t('Inscription jusqu’au {date}', { date: formatDate(a.deadline, language) })}</p>}
         {note && <p className="ol-form-status" role={note.error ? 'alert' : 'status'} data-state={note.error ? 'error' : 'ok'}>{note.text}</p>}
         {form}

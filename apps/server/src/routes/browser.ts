@@ -9,7 +9,7 @@ import { translate } from '@ologic/shared';
 import { headerLang } from '../i18n';
 
 const { EJSON } = BSON;
-const HIDDEN = new Set(['sessions', 'mail']);
+const HIDDEN = new Set(['sessions', 'mail', 'google']);
 const READ_ONLY: Record<string, string> = {
   users: 'Utilisez la page Utilisateurs pour modifier les comptes',
   revisions: 'Les révisions ne sont pas modifiables',

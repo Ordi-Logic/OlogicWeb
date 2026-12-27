@@ -51,7 +51,7 @@ export const blockTemplatesFor = async (store: Store, second: Lang | null): Prom
 
 /** Activités pour le bloc Agenda, avec l'état des inscriptions. */
 async function activitiesFor(store: Store, second: Lang | null, today: string): Promise<ActivitySummary[]> {
-  const found = await store.activities.find().sort({ date: -1 }).limit(500).toArray();
+  const found = (await store.activities.find().sort({ date: -1 }).limit(500).toArray()).filter((a) => !a.google?.removed);
   return Promise.all(
     found.map(async (a) => {
       const { _id, title, date, endDate, time, place, description } = localActivity(a, second);

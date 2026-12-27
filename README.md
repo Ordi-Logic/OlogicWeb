@@ -183,6 +183,24 @@ L'adresse `activite` est réservée.
 
 « Rappel par courriel » (aucun, la veille, 2 ou 7 jours avant) rappelle l'activité aux inscrits confirmés, à partir de 8 h dans le fuseau du site : titre, date, heure, lieu et lien d'annulation. Il faut un serveur SMTP et `PUBLIC_URL`. Qui s'inscrit, ou monte de la liste d'attente, une fois le jour du rappel arrivé n'en reçoit pas. Chaque personne le reçoit une fois, et de nouveau si la date de l'activité change. Un désabonnement ne l'arrête pas. Les rappels partagent la file des courriels groupés et passent avant eux; après 5 échecs de suite, ils attendent 15 minutes (les messages en échec ne sont pas renvoyés).
 
+#### Google Agenda
+
+Les événements d'un agenda Google peuvent être importés comme activités. Rien n'est écrit dans Google, et aucun projet Google Cloud n'est nécessaire.
+
+1. Dans Google Agenda, ouvrez les paramètres de l'agenda, section « Intégrer l'agenda », et copiez l'**adresse secrète au format iCal**.
+2. Dans « Réglages » du CMS, section « Google Agenda », collez-la et choisissez « Connecter » (administrateur).
+3. Dans « Activités », activez « Inscriptions ouvertes » sur les événements voulus.
+
+**Tous les événements non privés paraissent sur le site** : utilisez un agenda réservé aux activités publiques. L'adresse secrète donne accès à tout l'agenda ; le CMS ne la réaffiche jamais. Si elle fuit, réinitialisez-la dans Google et collez la nouvelle.
+
+La synchronisation a lieu toutes les 15 minutes, ou avec « Synchroniser maintenant ». Elle importe les dates des 12 prochains mois, 200 au plus ; les activités passées ne changent plus.
+
+- Le titre, les dates, l'heure, le lieu et la description se modifient dans Google ; les réglages d'inscription, les traductions et les inscrits restent dans le CMS.
+- Une activité importée a les inscriptions fermées et réservées aux membres. Chaque date d'un événement récurrent est une activité distincte.
+- Un événement supprimé, annulé ou rendu privé disparaît. S'il a des inscrits, l'activité est gardée, retirée du site et marquée « Annulée » : avisez-les par « Courriels », aucun avis n'est envoyé d'office, pas plus que lors d'un changement de date.
+- Une activité saisie à la main avec le même titre, la même date et la même heure est rattachée à l'événement, sans doublon.
+- Si l'agenda ne peut pas être lu, rien ne change et l'erreur s'affiche dans les réglages.
+
 ### Courriels aux membres
 
 Dans « Courriels », un administrateur écrit un message en texte simple, ou reprend le titre, le résumé et le lien d'un article, puis l'envoie à tous les membres actifs ou aux inscrits d'une activité. Il faut un serveur SMTP et `PUBLIC_URL`. « M'envoyer un essai » montre le message tel qu'il partira.

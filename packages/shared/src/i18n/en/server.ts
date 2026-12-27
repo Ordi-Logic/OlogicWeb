@@ -352,4 +352,13 @@ export const server = {
   "Heure : {time}": "Time: {time}",
   "Lieu : {place}": "Location: {place}",
   "Les dates doivent suivre celle de l’activité": "The dates must be after the activity date",
+  "Cette activité est annulée.": "This activity is cancelled.",
+  "Cette activité vient de Google Agenda : répétez-la là-bas.": "This activity comes from Google Calendar: repeat it there.",
+  "Adresse requise": "Address required",
+  "Adresse invalide : collez l’adresse au format iCal (https://…)": "Invalid address: paste the address in iCal format (https://…)",
+  "Le fichier reçu n’est pas un agenda iCal complet": "The file received is not a complete iCal calendar",
+  "Une récurrence de l’agenda est trop longue": "A recurring event in the calendar is too long",
+  "L’agenda a répondu {status}": "The calendar replied {status}",
+  "Agenda trop volumineux (maximum 10 Mo)": "Calendar too large (10 MB maximum)",
+  "L’agenda n’a pas pu être lu": "The calendar could not be read",
 };

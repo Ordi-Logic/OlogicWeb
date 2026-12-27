@@ -19,6 +19,13 @@ export function Activities() {
   const navigate = useNavigate();
   const create = useAction(() => api.post<Activity>('/api/activities', { title: tr('Nouvelle activité'), date: today() }), 'activities');
   const remove = useAction((id: string) => api.del(`/api/activities/${id}`), 'activities', 'registrations');
+  const toggle = useAction((a: Activity) => api.put<Activity>(`/api/activities/${a._id}`, a), 'activities');
+  // La case suit le clic sans attendre la réponse.
+  const [clicked, setClicked] = useState<{ id: string; open: boolean } | null>(null);
+  const setOpen = (a: Activity, open: boolean) => {
+    setClicked({ id: a._id, open });
+    toggle.mutate({ ...a, open }, { onError: showError, onSettled: () => setClicked(null) });
+  };
   const summary = (a: Activity) => {
     const c = counts.data?.[a._id];
     const taken = c?.confirmed ?? 0;
@@ -33,8 +40,8 @@ export function Activities() {
         {() => list.data!.length ? (
           <ul className="list">
             {list.data!.map((a) => (
-              <li key={a._id}><span><Link to={`/activites/${a._id}`}>{a.title}</Link> <small>{summary(a)}</small></span>
-                {canEdit && <div className="row"><Link className="btn" to={`/activites/${a._id}/inscriptions`}><Users size={15} />{tr('Inscriptions')}</Link><Button variant="ghost" icon={<Trash2 size={16} />} aria-label={tr('Supprimer {name}', { name: a.title })} onClick={async () => { if (await confirmAction({ title: tr('Supprimer « {name} »?', { name: a.title }), text: tr('L’activité et toutes ses inscriptions seront supprimées définitivement. Les inscrits ne sont pas avisés.'), action: tr('Supprimer'), danger: true })) remove.mutate(a._id, { onError: showError }); }} /></div>}
+              <li key={a._id}><span><Link to={`/activites/${a._id}`}>{a.title}</Link> <small>{summary(a)}{a.google && ` · ${a.google.removed ? tr('Annulée dans Google Agenda') : tr('Google Agenda')}`}</small></span>
+                {canEdit && <div className="row">{!a.google?.removed && <Toggle label={tr('Inscriptions ouvertes')} checked={clicked?.id === a._id ? clicked.open : a.open} disabled={!!clicked} onChange={(open) => setOpen(a, open)} />}<Link className="btn" to={`/activites/${a._id}/inscriptions`}><Users size={15} />{tr('Inscriptions')}</Link><Button variant="ghost" icon={<Trash2 size={16} />} aria-label={tr('Supprimer {name}', { name: a.title })} onClick={async () => { if (await confirmAction({ title: tr('Supprimer « {name} »?', { name: a.title }), text: `${tr('L’activité et toutes ses inscriptions seront supprimées définitivement. Les inscrits ne sont pas avisés.')}${a.google && !a.google.removed ? ` ${tr('Elle sera recréée à la prochaine synchronisation tant que l’événement est dans Google Agenda.')}` : ''}`, action: tr('Supprimer'), danger: true })) remove.mutate(a._id, { onError: showError }); }} /></div>}
               </li>
             ))}
           </ul>
@@ -100,11 +107,13 @@ function ActivityForm({ activity }: { activity: Activity }) {
     <>
       <PageHead title={d.title || tr('Activité')}>
         {canEdit && <Link className="btn" to="inscriptions"><Users size={15} />{tr('Inscriptions')}</Link>}
-        {canEdit && <Button icon={<Repeat size={15} />} disabled={dirty} title={dirty ? tr('Enregistrez d’abord vos modifications.') : undefined} onClick={() => setRepeating(true)}>{tr('Répéter')}</Button>}
+        {canEdit && !d.google && <Button icon={<Repeat size={15} />} disabled={dirty} title={dirty ? tr('Enregistrez d’abord vos modifications.') : undefined} onClick={() => setRepeating(true)}>{tr('Répéter')}</Button>}
         {canEdit && <Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button>}
       </PageHead>
       <fieldset key={rev} className="plain split" disabled={!canEdit}>
         <div>
+          {d.google && <p className="hint">{d.google.removed ? tr('Annulée dans Google Agenda : elle n’est plus affichée sur le site. Avisez les inscrits par « Courriels ».') : tr('Importée de Google Agenda : modifiez le titre, les dates, l’heure, le lieu et la description là-bas.')}</p>}
+          <fieldset className="plain" disabled={!!d.google}>
           <TextField label={tr('Titre')} value={d.title} onChange={(title) => setD({ ...d, title })} />
           <div className="two">
             <TextField label={tr('Date')} type="date" value={d.date} onChange={(date) => setD({ ...d, date })} />
@@ -113,10 +122,11 @@ function ActivityForm({ activity }: { activity: Activity }) {
             <TextField label={tr('Lieu')} value={d.place} onChange={(place) => setD({ ...d, place })} />
           </div>
           <TextArea label={tr('Description')} rows={6} value={d.description} onChange={(description) => setD({ ...d, description })} />
+          </fieldset>
           {second && <ActivityTranslation activity={d} lang={second} onChange={(translations) => setD({ ...d, translations })} />}
         </div>
         <div>
-          <Toggle label={tr('Inscriptions ouvertes')} checked={d.open} onChange={(open) => setD({ ...d, open })} />
+          <Toggle label={tr('Inscriptions ouvertes')} checked={d.open} disabled={d.google?.removed} onChange={(open) => setD({ ...d, open })} />
           <SelectField label={tr('Qui peut s’inscrire')} value={d.access} options={[{ value: 'members', label: tr('Les membres seulement') }, { value: 'public', label: tr('Tout le monde (nom et courriel)') }]} onChange={(access) => setD({ ...d, access: access as Activity['access'] })} />
           <NumberField label={tr('Nombre de places')} min={0} max={100000} value={d.capacity} help={tr('0 : illimité. Les personnes en trop vont sur la liste d’attente.')} onChange={(capacity) => setD({ ...d, capacity })} />
           <NumberField label={tr('Personnes par inscription (maximum)')} min={1} max={50} value={d.maxPersons ?? 1} help={tr('Au-delà de 1, le formulaire demande le nombre de personnes.')} onChange={(maxPersons) => setD({ ...d, maxPersons })} />
