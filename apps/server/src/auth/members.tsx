@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { createT, newId, zEmail, zPassword, msg, prefixed, type T } from '@ologic/shared';
+import { createT, newId, zEmail, zPassword, zPhone, msg, prefixed, type T } from '@ologic/shared';
 import { createLock, HttpError } from '../errors';
 import type { Env } from '../env';
 import type { Mailings } from '../mailings';
@@ -18,6 +18,7 @@ const zName = z.string().trim().min(1, 'Nom requis').max(200);
 export const LOGIN_PATH = '/espace-membre/connexion';
 const TOKEN_HOURS = 48;
 const MAX_UNCONFIRMED = 500;
+type Applicant = { name: string; email: string; phone?: string };
 const EXPIRES = msg("Ce lien est valable {n} heures. Si vous n'avez rien demandé, ignorez ce message.");
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 /** Seulement un chemin de ce site. */
@@ -74,7 +75,8 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
         <p>{user.email}</p>
         <form className="ol-member" method="post" action={at(req, '/espace-membre/profil')}>
           <Field label={t('Nom')} name="name" autoComplete="name" value={user.name} />
-          <Submit>{t('Enregistrer le nom')}</Submit>
+          <Field label={t('Téléphone (facultatif)')} name="phone" type="tel" autoComplete="tel" value={user.phone} required={false} />
+          <Submit>{t('Enregistrer mon profil')}</Submit>
         </form>
         {/* Un compte d'administration change son mot de passe dans l'administration. */}
         {user.role === 'membre' ? (
@@ -105,13 +107,14 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
   app.post('/espace-membre/profil', limit(10), async (req, reply) => {
     const user = await sessionUser(store, req);
     if (!user) return reply.redirect(LOGIN_PATH, 303);
-    const name = zName.safeParse(body(req).name);
-    if (!name.success) {
+    const parsed = z.object({ name: zName, phone: zPhone.optional() }).safeParse(body(req));
+    if (!parsed.success) {
       reply.code(400);
-      return account(req, reply, user, { text: await issue(req, name.error), error: true });
+      return account(req, reply, user, { text: await issue(req, parsed.error), error: true });
     }
-    await store.users.updateOne({ _id: user._id }, { $set: { name: name.data } });
-    return account(req, reply, { ...user, name: name.data }, { text: (await tOf(req))('Nom enregistré.') });
+    const profile = { name: parsed.data.name, phone: parsed.data.phone ?? user.phone ?? '' };
+    await store.users.updateOne({ _id: user._id }, { $set: profile });
+    return account(req, reply, { ...user, ...profile }, { text: (await tOf(req))('Profil enregistré.') });
   });
   app.post('/espace-membre/profil/courriels', limit(10), async (req, reply) => {
     const user = await sessionUser(store, req);
@@ -190,6 +193,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
         <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
         <Field label={t('Nom')} name="name" autoComplete="name" />
         <Field label={t('Courriel')} name="email" type="email" autoComplete="email" />
+        <Field label={t('Téléphone (facultatif)')} name="phone" type="tel" autoComplete="tel" required={false} />
         {!canMail() && (
           <>
             <Field label={t('Mot de passe')} name="password" type="password" autoComplete="new-password" help={t('Au moins 10 caractères.')} />
@@ -205,13 +209,13 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     return view(req, reply, t('Consultez vos courriels'), <p>{t("Si l'adresse le permet, un message vient d'y être envoyé. Le lien qu'il contient est valable {n} heures.", { n: TOKEN_HOURS })}</p>);
   };
 
-  const newMember = (name: string, email: string, passwordHash: string): UserDoc => ({ _id: newId(), name, email, role: 'membre', passwordHash, createdAt: new Date().toISOString(), lastLoginAt: null });
+  const newMember = ({ name, email, phone }: Applicant, passwordHash: string): UserDoc => ({ _id: newId(), name, email, ...(phone && { phone }), role: 'membre', passwordHash, createdAt: new Date().toISOString(), lastLoginAt: null });
   const assertRoom = async (status: 'unconfirmed' | 'pending') => {
     if ((await store.users.countDocuments({ status })) >= MAX_UNCONFIRMED) throw new HttpError(429, 'Trop de demandes en attente. Réessayez plus tard.');
   };
 
   /** Sans courriel : le mot de passe est choisi tout de suite, et l'approbation reste le seul contrôle. */
-  const registerDirect = async (req: FastifyRequest, reply: FastifyReply, name: string, email: string) => {
+  const registerDirect = async (req: FastifyRequest, reply: FastifyReply, who: Applicant) => {
     const b = body(req);
     const password = zPassword.safeParse(b.password);
     const t = await tOf(req);
@@ -223,9 +227,9 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     // Calculé même pour une adresse connue : la durée de la réponse ne doit pas la révéler.
     const passwordHash = await hashPassword(password.data!);
     await lock(async () => {
-      if (await store.users.findOne({ email })) return;
+      if (await store.users.findOne({ email: who.email })) return;
       await assertRoom('pending');
-      await store.users.insertOne({ ...newMember(name, email, passwordHash), status: 'pending' });
+      await store.users.insertOne({ ...newMember(who, passwordHash), status: 'pending' });
     });
     return view(req, reply, t('Demande enregistrée'), <p>{t('Un administrateur doit maintenant approuver votre compte. Vous pourrez ensuite')} <a href={at(req, LOGIN_PATH)}>{t('vous connecter')}</a>.</p>);
   };
@@ -238,13 +242,13 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     await assertOpen();
     const b = body(req);
     if (b._site_web) return checkMailView(req, reply);
-    const parsed = z.object({ name: zName, email: zEmail }).safeParse(b);
+    const parsed = z.object({ name: zName, email: zEmail, phone: zPhone.optional() }).safeParse(b);
     if (!parsed.success) {
       reply.code(400);
       return registerForm(req, reply, await issue(req, parsed.error));
     }
-    const { name, email } = parsed.data;
-    if (!canMail()) return registerDirect(req, reply, name, email);
+    const { name, email, phone } = parsed.data;
+    if (!canMail()) return registerDirect(req, reply, parsed.data);
     await lock(async () => {
       await store.users.deleteMany({ status: 'unconfirmed', 'token.expiresAt': { $lt: new Date().toISOString() } });
       const known = await store.users.findOne({ email });
@@ -252,10 +256,10 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
         return send(req, email, (t) => [t('Vous avez déjà un compte'), `${t('Une inscription a été demandée avec votre adresse, qui a déjà un compte.')}\n\n${t('Connexion : {url}', { url: env.publicUrl + at(req, LOGIN_PATH) })}\n`]);
       }
       const { token, stored } = newToken();
-      if (known) await store.users.updateOne({ _id: known._id }, { $set: { name, token: stored } });
+      if (known) await store.users.updateOne({ _id: known._id }, { $set: { name, phone: phone ?? '', token: stored } });
       else {
         await assertRoom('unconfirmed');
-        await store.users.insertOne({ ...newMember(name, email, await hashPassword(randomBytes(32).toString('hex'))), status: 'unconfirmed', token: stored });
+        await store.users.insertOne({ ...newMember(parsed.data, await hashPassword(randomBytes(32).toString('hex'))), status: 'unconfirmed', token: stored });
       }
       send(req, email, (t) => [t('Confirmez votre adresse'), `${t('Pour confirmer votre adresse et choisir votre mot de passe :')}\n${passwordLink(req, token)}\n\n${t(EXPIRES, { n: TOKEN_HOURS })}\n`]);
     });

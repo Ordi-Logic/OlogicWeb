@@ -185,11 +185,33 @@ describe('inscription sans courriel', () => {
     const { cookie, status } = await send('/espace-membre/connexion', fields);
     expect(status).toBe(303);
 
-    expect((await send('/espace-membre/profil', { name: 'Noa B.' }, cookie)).body).toContain('Nom enregistré');
+    expect((await send('/espace-membre/profil', { name: 'Noa B.' }, cookie)).body).toContain('Profil enregistré');
+    expect((await send('/espace-membre/profil', { name: 'Noa B.', phone: '450 555-1234 poste 12' }, cookie)).body).toContain('value="450 555-1234 poste 12"');
+    expect((await send('/espace-membre/profil', { name: 'Noa B.', phone: 'pas un numéro' }, cookie)).body).toContain('Numéro de téléphone invalide');
+    expect((await solo.store.users.findOne({ name: 'Noa B.' }))?.phone).toBe('450 555-1234 poste 12');
     const change = { current: PASSWORD, password: 'nouveau-mot-de-passe', again: 'nouveau-mot-de-passe' };
     expect((await send('/espace-membre/profil/mot-de-passe', { ...change, current: 'faux' }, cookie)).status).toBe(400);
     expect((await send('/espace-membre/profil/mot-de-passe', change, cookie)).body).toContain('Mot de passe changé');
     expect((await send('/espace-membre/connexion', { email: fields.email, password: 'nouveau-mot-de-passe' })).status).toBe(303);
     await solo.stop();
+  });
+});
+
+describe('téléphone', () => {
+  it('s’inscrit et se modifie dans l’administration', async () => {
+    const created = await t.admin('POST', '/api/users', { name: 'Tél', email: 'tel@exemple.test', password: PASSWORD, role: 'membre', phone: ' +1 (450) 555-1234 ' });
+    expect(created.body.phone).toBe('+1 (450) 555-1234');
+    const url = `/api/users/${created.body._id}`;
+    const base = { name: 'Tél', email: 'tel@exemple.test', role: 'membre' };
+    // Champ absent : le numéro est conservé; vide : il est retiré.
+    expect((await t.admin('PUT', url, base)).body.phone).toBe('+1 (450) 555-1234');
+    expect((await t.admin('PUT', url, { ...base, phone: '123' })).status).toBe(400);
+    expect((await t.admin('PUT', url, { ...base, phone: '' })).body.phone).toBeUndefined();
+  });
+
+  it('est facultatif à l’inscription sur le site', async () => {
+    await openRegistration(true);
+    expect((await post('/espace-membre/inscription', { name: 'Ana', email: 'ana@exemple.test', phone: '819 555-0000' })).status).toBe(200);
+    await expect.poll(async () => (await t.store.users.findOne({ email: 'ana@exemple.test' }))?.phone).toBe('819 555-0000');
   });
 });

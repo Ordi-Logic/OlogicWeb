@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createT, LANGS, newId, zEmail, zPassword, zRole } from '@ologic/shared';
+import { createT, LANGS, newId, zEmail, zPassword, zPhone, zRole } from '@ologic/shared';
 import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
 import { memberMail, type Mailer } from '../mail';
@@ -27,8 +27,8 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   }
   const dummyHash = await hashPassword(randomBytes(16).toString('hex'));
 
-  const createUser = async (u: { name: string; email: string; password: string; role: UserDoc['role'] }) => {
-    const user: UserDoc = { _id: newId(), name: u.name, email: u.email, role: u.role, passwordHash: await hashPassword(u.password), createdAt: new Date().toISOString(), lastLoginAt: null };
+  const createUser = async (u: { name: string; email: string; password: string; role: UserDoc['role']; phone?: string }) => {
+    const user: UserDoc = { _id: newId(), name: u.name, email: u.email, ...(u.phone && { phone: u.phone }), role: u.role, passwordHash: await hashPassword(u.password), createdAt: new Date().toISOString(), lastLoginAt: null };
     if (await store.users.findOne({ email: u.email })) throw new HttpError(409, 'Cette adresse courriel est déjà utilisée');
     await store.users.insertOne(user);
     return user;
@@ -154,20 +154,20 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   app.get('/api/users', admin, async () => (await store.users.find().sort({ name: 1 }).toArray()).map(publicUser));
 
   app.post('/api/users', admin, async (req) => {
-    const body = z.object({ name: zUserName, email: zEmail, password: zPassword, role: zRole }).parse(req.body);
+    const body = z.object({ name: zUserName, email: zEmail, password: zPassword, role: zRole, phone: zPhone.optional() }).parse(req.body);
     return publicUser(await lock(() => createUser(body)));
   });
 
   app.put<{ Params: { id: string } }>('/api/users/:id', admin, async (req) => {
     const { id } = req.params;
-    const body = z.object({ name: zUserName, email: zEmail, role: zRole, password: z.union([zPassword, z.literal('')]).default('') }).parse(req.body);
+    const body = z.object({ name: zUserName, email: zEmail, role: zRole, password: z.union([zPassword, z.literal('')]).default(''), phone: zPhone.optional() }).parse(req.body);
     return lock(async () => {
       const user = await store.users.findOne({ _id: id });
       if (!user) throw notFound('Utilisateur');
       if (body.role !== 'admin') await assertAnotherAdmin(id);
       if (await store.users.findOne({ email: body.email, _id: { $ne: id } })) throw new HttpError(409, 'Cette adresse courriel est déjà utilisée');
       // Un compte d'administration est toujours actif : « il doit rester un administrateur » en dépend.
-      const next: UserDoc = { ...user, ...(body.role !== 'membre' ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, role: body.role, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
+      const next: UserDoc = { ...user, ...(body.role !== 'membre' ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, phone: body.phone ?? user.phone, role: body.role, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
       await store.users.replaceOne({ _id: id }, next);
       if (body.password) await store.sessions.deleteMany({ userId: id, _id: { $ne: req.sessionId! } });
       return publicUser(next);

@@ -313,6 +313,7 @@ export const admin = {
   "Envoyer": "Send",
   "Courriel": "Email",
   "Téléphone": "Phone",
+  "Facultatif.": "Optional.",
   "Date souhaitée": "Preferred date",
   "Nombre de personnes": "Number of people",
   "Sujet": "Subject",

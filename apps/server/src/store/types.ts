@@ -6,7 +6,7 @@ import type { Mailing, Activity, Registration, Lang, BlockTemplate, Category, Co
  * décrites ici, avec le sens qu'elles ont dans MongoDB : toute opération ajoutée doit exister dans les deux.
  */
 
-export interface UserDoc { _id: string; name: string; email: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null;
+export interface UserDoc { _id: string; name: string; email: string; phone?: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null;
   /** Langue de l'administration choisie par la personne. */
   language?: Lang;
   /** Absent : actif. */

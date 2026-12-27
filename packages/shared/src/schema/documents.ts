@@ -483,6 +483,13 @@ export type Settings = z.infer<typeof zSettings>;
 export const zPassword = z.string().min(10, 'Le mot de passe doit compter au moins 10 caractères').max(200);
 export const zEmail = z.string().trim().toLowerCase().pipe(z.email('Adresse courriel invalide')).pipe(z.string().max(200));
 
+/** Facultatif, gardé tel que saisi : chiffres et séparateurs usuels, avec un poste au besoin. Vide : aucun. */
+export const zPhone = z
+  .string()
+  .trim()
+  .max(40, 'Numéro de téléphone invalide')
+  .refine((v) => !v || (/^\+?[\d ().-]+(?: *(?:poste|ext\.?|x|#) *\d{1,6})?$/i.test(v) && v.replace(/\D/g, '').length >= 7), 'Numéro de téléphone invalide');
+
 /** Serveur d'envoi saisi dans l'administration. Enregistré à part des réglages : il n'est ni exporté ni consultable. */
 export const zSmtp = z
   .object({
@@ -505,6 +512,7 @@ export interface PublicUser {
   _id: string;
   name: string;
   email: string;
+  phone?: string;
   role: Role;
   createdAt: string;
   lastLoginAt: string | null;

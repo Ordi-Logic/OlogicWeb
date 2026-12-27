@@ -1,6 +1,8 @@
 export const server = {
   "Ce lien est valable {n} heures. Si vous n'avez rien demandé, ignorez ce message.": "This link is valid for {n} hours. If you did not ask for anything, ignore this message.",
-  "Enregistrer le nom": "Save name",
+  "Enregistrer mon profil": "Save my profile",
+  "Téléphone (facultatif)": "Phone (optional)",
+  "Numéro de téléphone invalide": "Invalid phone number",
   "Mot de passe et double authentification": "Password and two-factor authentication",
   "Aller sur le site": "Go to the site",
   "Le mot de passe actuel est incorrect.": "The current password is incorrect.",
@@ -110,7 +112,7 @@ export const server = {
   "Cette adresse d'API n'existe pas": "This API address does not exist",
   "Nom requis": "Name required",
   "L'envoi de courriels n'est pas configuré": "Email sending is not configured",
-  "Nom enregistré.": "Name saved.",
+  "Profil enregistré.": "Profile saved.",
   "Les inscriptions ne sont pas ouvertes": "Registration is not open",
   "Trop de demandes en attente. Réessayez plus tard.": "Too many pending requests. Try again later.",
   "Connexion requise": "Sign-in required",
