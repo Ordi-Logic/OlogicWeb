@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileUp, Pencil, Plus, ShieldOff, Trash2 } from 'lucide-react';
 import { toDataURL } from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { BUILTIN_VARS, ROLE_LABELS, ROLES, type FullBackupStatus, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus, LANG_NAMES, mainLang, otherLang } from '@ologic/shared';
 import { api, useAction, useApi, useCan, useMe, type PageSummary } from '../api';
 import { MailCard } from '../components/MailCard';
@@ -9,6 +9,7 @@ import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { tr, trx } from '../i18n';
 import { LangSelect } from '../components/LangSelect';
+import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
 /* ---------- Utilisateurs ---------- */
 const ROLE_HELP: Record<Role, string> = {
@@ -210,17 +211,24 @@ function Variables({ settings, disabled, onChange }: { settings: Settings; disab
 
 export function SettingsPage() {
   const settings = useApi<Settings>('settings');
+  return <Loader query={settings}>{() => <SettingsForm settings={settings.data!} />}</Loader>;
+}
+
+function SettingsForm({ settings }: { settings: Settings }) {
   const pages = useApi<PageSummary[]>('pages');
   const admin = useCan('admin');
-  const [d, setD] = useState<Settings | null>(null);
-  useEffect(() => { if (settings.data) setD(settings.data); }, [settings.data]);
-  const save = useAction((s: Settings) => api.put('/api/settings', s), 'settings', 'editor');
-  if (!d) return <Loader query={settings}>{() => null}</Loader>;
+  const { d, setD, dirty, rev, saved, reload } = useDraft(settings);
+  const save = useAction((s: Settings) => api.put<Settings>('/api/settings', s), 'settings', 'editor');
+  const submit = (updatedAt = d.updatedAt) => {
+    if (!admin || save.isPending) return;
+    save.mutate({ ...d, updatedAt }, { onSuccess: (s) => { saved(s, d); toast(tr('Réglages enregistrés')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Settings>('/api/settings'))) });
+  };
+  useUnsaved(dirty, () => submit());
   const home = pages.data?.find((p) => p._id === d.homePageId);
   return (
     <>
-      <PageHead title={tr('Réglages')}>{admin && <Button variant="primary" busy={save.isPending} onClick={() => save.mutate(d, { onSuccess: () => toast(tr('Réglages enregistrés')), onError: showError })}>{tr('Enregistrer')}</Button>}</PageHead>
-      <fieldset className="plain card narrow" disabled={!admin}>
+      <PageHead title={tr('Réglages')}>{admin && <Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button>}</PageHead>
+      <fieldset key={rev} className="plain card narrow" disabled={!admin}>
         <TextField label={tr('Nom du site')} value={d.siteName} onChange={(siteName) => setD({ ...d, siteName })} />
         <TextArea label={tr('Description')} help={tr('Utilisée par les moteurs de recherche pour la page d\'accueil.')} value={d.description} onChange={(description) => setD({ ...d, description })} />
         <SelectField label={tr('Page d\'accueil')} value={d.homePageId} help={home && !home.published ? tr('Cette page n\'est pas publiée : l\'accueil du site affichera « Page introuvable ».') : undefined} options={(pages.data ?? []).filter((p) => p.kind === 'page' && !p.translationOf).map((p) => ({ value: p._id, label: p.title }))} onChange={(homePageId) => setD({ ...d, homePageId })} />
@@ -231,9 +239,9 @@ export function SettingsPage() {
         <Toggle label={tr('Mesurer la fréquentation')} checked={d.statistics !== false} onChange={(statistics) => setD({ ...d, statistics })} />
         <p className="hint">{tr('Sans témoins ni adresses IP. Les résultats sont dans « Statistiques ».')}</p>
       </fieldset>
-      {d.bilingual && <SecondLanguage settings={d} disabled={!admin} onChange={(translations) => setD({ ...d, translations })} />}
-      <Members settings={d} disabled={!admin} onChange={(registration) => setD({ ...d, registration })} />
-      <Variables settings={d} disabled={!admin} onChange={(patch) => setD({ ...d, ...patch })} />
+      {d.bilingual && <SecondLanguage key={`langue-${rev}`} settings={d} disabled={!admin} onChange={(translations) => setD({ ...d, translations })} />}
+      <Members key={`membres-${rev}`} settings={d} disabled={!admin} onChange={(registration) => setD({ ...d, registration })} />
+      <Variables key={`variables-${rev}`} settings={d} disabled={!admin} onChange={(patch) => setD({ ...d, ...patch })} />
       {admin && <MailCard />}
       {admin && <Updates />}
     </>

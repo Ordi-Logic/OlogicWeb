@@ -1,5 +1,5 @@
 import { Copy, Download, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { RenderContext } from '@ologic/blocks';
 import { fontFaces, zTokens, type Content, type Device, type FontKey, type Page, type Settings, type Theme, type Tokens } from '@ologic/shared';
@@ -13,6 +13,7 @@ import { CssInput } from '../editor/StylePanel';
 import { themeSample } from '../editor/themeSample';
 import { Button, confirmAction, download, Field, Loader, PageHead, SelectField, showError, TextArea, TextField, toast } from '../ui';
 import { tr, trx } from '../i18n';
+import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
 function ThemeSample({ t }: { t: Tokens }) {
   const c = t.colors;
@@ -91,7 +92,7 @@ const COLORS: [keyof Tokens['colors'], string][] = [['background', tr('Fond')], 
 const FONT_OPTIONS = Object.entries(FONTS).map(([value, f]) => ({ value, label: f.label }));
 
 function ThemeForm({ theme }: { theme: Theme }) {
-  const [d, setD] = useState(theme);
+  const { d, setD, dirty, rev, saved, reload } = useDraft(theme);
   const [tab, setTab] = useState<'reglages' | 'composants' | 'css'>('reglages');
   const [preview, setPreview] = useState<'accueil' | 'composants'>('accueil');
   const [device, setDevice] = useState<Device>('desktop');
@@ -100,12 +101,11 @@ function ThemeForm({ theme }: { theme: Theme }) {
   const home = useApi<Page>(`pages/${settings.data?.homePageId}`, Boolean(settings.data?.homePageId));
   const admin = useCan('admin');
   const save = useAction((t: Theme) => api.put<Theme>(`/api/themes/${t._id}`, t), 'themes', 'editor');
-  const dirty = JSON.stringify(d) !== JSON.stringify(theme);
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const submit = (updatedAt = d.updatedAt) => {
+    if (!admin || save.isPending) return;
+    save.mutate({ ...d, updatedAt }, { onSuccess: (t) => { saved(t, d); toast(tr('Thème enregistré')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Theme>(`/api/themes/${theme._id}`))) });
+  };
+  useUnsaved(dirty, () => submit());
   const tokens = (patch: Partial<Tokens>) => setD({ ...d, tokens: { ...d.tokens, ...patch } });
   const size = (key: 'baseSize' | 'lineHeight' | 'radius' | 'space' | 'containerWidth' | 'headingWeight', label: string) => <CssInput label={label} value={d.tokens[key]} onChange={(v) => v && tokens({ [key]: v })} />;
   const homeContent = home.data?.published ?? home.data?.draft;
@@ -115,10 +115,10 @@ function ThemeForm({ theme }: { theme: Theme }) {
       <PageHead title={d.name || tr('Thème')}>
         <SelectField label={tr('Aperçu')} value={preview} options={[{ value: 'accueil', label: tr('Page d’accueil') }, { value: 'composants', label: tr('Composants') }]} onChange={(v) => setPreview(v as typeof preview)} />
         <SelectField label={tr('Écran')} value={device} options={[{ value: 'desktop', label: tr('Ordinateur') }, { value: 'tablet', label: tr('Tablette') }, { value: 'mobile', label: tr('Mobile') }]} onChange={(v) => setDevice(v as Device)} />
-        {admin && <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => save.mutate(d, { onSuccess: () => toast(tr('Thème enregistré')), onError: showError })}>{tr('Enregistrer')}</Button>}
+        {admin && <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => submit()}>{tr('Enregistrer')}</Button>}
       </PageHead>
       <div className="theme-main">
-        <div className="panel">
+        <div key={rev} className="panel">
           <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={tab === 'reglages'} onClick={() => setTab('reglages')}>{tr('Réglages')}</button><button type="button" role="tab" aria-selected={tab === 'composants'} onClick={() => { setTab('composants'); setPreview('composants'); }}>{tr('Composants')}</button><button type="button" role="tab" aria-selected={tab === 'css'} onClick={() => setTab('css')}>{tr('CSS du site')}</button></div>
           <fieldset className="plain panel-body" disabled={!admin}>
             {tab === 'css' ? (

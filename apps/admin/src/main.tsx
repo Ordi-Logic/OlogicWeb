@@ -1,12 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, type LucideIcon } from 'lucide-react';
-import { lazy, StrictMode, Suspense, useEffect } from 'react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon } from 'lucide-react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useRouteError } from 'react-router';
-import { hasRole, type Role, type Settings } from '@ologic/shared';
+import { hasRole, type PublicUser, type Role, type Settings } from '@ologic/shared';
 import { api, queryClient, useApi, useMe } from './api';
 import { Empty, Feedback } from './ui';
-import { Login, Setup } from './pages/Access';
+import { Login, Relogin, Setup } from './pages/Access';
+import { anyUnsaved, confirmLeave, UnsavedGuard } from './components/Unsaved';
 import { Pages, Templates } from './pages/Pages';
 import './styles.css';
 import { setLang, tr } from './i18n';
@@ -28,6 +29,7 @@ const BlockTemplates = load(() => import('./pages/BlockTemplates'), 'BlockTempla
 const activities = () => import('./pages/Activities');
 const Activities = load(activities, 'Activities'), ActivityEditor = load(activities, 'ActivityEditor'), ActivityRegistrations = load(activities, 'ActivityRegistrations');
 const Mailings = load(() => import('./pages/Mailings'), 'Mailings');
+const Check = load(() => import('./pages/Check'), 'Check');
 const Stats = load(() => import('./pages/Stats'), 'Stats');
 const Redirects = load(() => import('./pages/Redirects'), 'Redirects');
 const Categories = load(() => import('./pages/Categories'), 'Categories');
@@ -40,13 +42,16 @@ const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
   { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/activites', tr('Activités'), CalendarCheck], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
   { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
-  { title: tr('Système'), items: [['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin']] },
+  { title: tr('Système'), items: [['/verification', tr('Vérification'), ListChecks], ['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin']] },
 ];
 
 function Shell() {
   const me = useMe();
   const settings = useApi<Settings>('settings', Boolean(me.data));
-  const logout = () => api.post('/api/auth/logout').finally(() => queryClient.resetQueries());
+  const logout = async () => {
+    if (anyUnsaved() && !(await confirmLeave())) return;
+    await api.post('/api/auth/logout').finally(() => queryClient.resetQueries());
+  };
   return (
     <div className="shell">
       <nav className="sidebar" aria-label={tr('Administration')}>
@@ -65,18 +70,29 @@ function Shell() {
 }
 
 function Root() {
-  return <><Outlet /><Feedback /></>;
+  return <><Outlet /><UnsavedGuard /><Feedback /></>;
 }
 function Guard() {
   const me = useMe();
   // La langue du compte suit la personne d'un navigateur à l'autre.
   const preferred = me.data?.language;
   useEffect(() => { if (preferred) setLang(preferred); }, [preferred]);
+  // La dernière personne connectée : si sa session expire, l'écran reste en place derrière la connexion.
+  const [last, setLast] = useState<PublicUser | null>(null);
+  if (me.data && me.data !== last) setLast(me.data);
+  // Une déconnexion volontaire vide le cache : rien à garder.
+  if (me.isPending && last) setLast(null);
   if (me.isPending) return <p className="loading">{tr('Chargement…')}</p>;
-  if (me.error) return <Empty><Server size={28} />{me.error.message}</Empty>;
+  if (me.error && !last) return <Empty><Server size={28} />{me.error.message}</Empty>;
   if (me.data?.role === 'membre')
     return <Empty>{tr('Votre compte n\'a pas accès à l\'administration.')}<a className="btn" href="/espace-membre">{tr('Aller à mon espace membre')}</a></Empty>;
-  return me.data ? <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense> : <Login />;
+  if (!me.data && !last) return <Login />;
+  return (
+    <>
+      <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense>
+      {!me.data && last && <Relogin user={last} />}
+    </>
+  );
 }
 function Crash() {
   const error = useRouteError();
@@ -115,6 +131,7 @@ const router = createBrowserRouter([
         { path: '/api', element: <Sources /> },
         { path: '/base/:name?', element: <Browser /> },
         { path: '/utilisateurs', element: <Users /> },
+        { path: '/verification', element: <Check /> },
         { path: '/statistiques', element: <Stats /> },
         { path: '/redirections', element: <Redirects /> },
         { path: '/reglages', element: <SettingsPage /> },

@@ -40,6 +40,16 @@ function keepLink(name: string, doc: object, prev: object | null) {
   if (lang) Object.assign(next, { lang, translationOf });
 }
 
+/** Refuse d'écraser ce qui a changé depuis son ouverture. Un client qui n'envoie pas `updatedAt` n'est pas contrôlé. */
+const stale = (updatedAt: unknown) => new HttpError(409, 'Ce contenu a été modifié depuis son ouverture', { updatedAt });
+function sentStamp(body: Record<string, unknown> | undefined, prev: object): string | undefined {
+  const sent = body?.updatedAt;
+  if (typeof sent !== 'string') return undefined;
+  const current = (prev as { updatedAt?: string }).updatedAt;
+  if (current !== undefined && sent !== current) throw stale(current);
+  return current;
+}
+
 export function registerResources(app: FastifyInstance, store: Store, data: DataService, activities: Activities) {
   const lookup = typeLookup(store);
 
@@ -67,10 +77,13 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     app.put<{ Params: { id: string }; Body: Record<string, unknown> }>(`${url}/:id`, write, async (req) => {
       const prev = (await col.findOne({ _id: req.params.id })) as Docs[C] | null;
       if (!prev) throw notFound();
+      const stamp = sentStamp(req.body, prev);
       const doc = await normalize(name, { ...req.body, _id: prev._id, createdAt: prev.createdAt, updatedAt: new Date().toISOString() }, lookup);
       keepLink(name, doc, prev);
       const ready = o.before ? await o.before(doc, prev, req.user!.name) : doc;
-      await col.replaceOne({ _id: prev._id }, ready);
+      // La date dans le filtre départage deux enregistrements simultanés.
+      const { matchedCount } = await col.replaceOne(stamp ? { _id: prev._id, updatedAt: stamp } : { _id: prev._id }, ready);
+      if (stamp && !matchedCount) throw stale((await col.findOne({ _id: prev._id }) as { updatedAt?: string } | null)?.updatedAt);
       await o.after?.(ready, prev);
       return view(ready);
     });
@@ -174,7 +187,9 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   /* ---------- Réglages ---------- */
   app.get('/api/settings', { config: { access: 'lecture' } }, () => getSettings(store));
   app.put<{ Body: Record<string, unknown> }>('/api/settings', { config: { access: 'admin' } }, async (req) => {
-    const next = zSettings.parse({ ...(await getSettings(store)), ...req.body, _id: 'site', updatedAt: new Date().toISOString() });
+    const prev = await getSettings(store);
+    sentStamp(req.body, prev);
+    const next = zSettings.parse({ ...prev, ...req.body, _id: 'site', updatedAt: new Date().toISOString() });
     if (next.homePageId && !(await store.pages.findOne({ _id: next.homePageId, kind: 'page', lang: null }))) throw new HttpError(400, "La page d'accueil choisie n'existe pas");
     // Les traductions sont rangées par langue : la principale ne peut pas devenir la leur.
     if (mainLang(await getSettings(store)) !== mainLang(next) && (await hasTranslations(store))) throw new HttpError(409, 'Supprimez les traductions avant de changer la langue principale du site');

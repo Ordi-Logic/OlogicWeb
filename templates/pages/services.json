@@ -80,7 +80,7 @@
                       "images": [
                         {
                           "src": "/assets/demo/atelier.svg",
-                          "alt": "",
+                          "alt": "Illustration d’un atelier",
                           "caption": ""
                         }
                       ],
@@ -204,7 +204,7 @@
                       "images": [
                         {
                           "src": "/assets/demo/ville.svg",
-                          "alt": "",
+                          "alt": "Illustration d’une ville",
                           "caption": ""
                         }
                       ],

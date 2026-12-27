@@ -187,6 +187,7 @@ function collection(root: string, name: string, loaded: Entry[]): Collection<Doc
           if (value._id !== undefined && !isDeepStrictEqual(value._id, prev._id)) throw new Error('L’identifiant d’un document ne peut pas changer');
           await save({ ...value, _id: prev._id }, false);
         } else if (options?.upsert) await save(withId({ ...seedOf(filter), ...value }), true);
+        return { matchedCount: prev ? 1 : 0 };
       });
     },
     updateOne: (filter, update, options) =>

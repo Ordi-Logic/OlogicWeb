@@ -1,11 +1,11 @@
 import { Download, Plus, Trash2, Users } from 'lucide-react';
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { LANG_NAMES, type Activity, type Lang, type Registration, type RegistrationStatus } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
 import { Button, confirmAction, download, Empty, fmtDate, Loader, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { useSecondLang } from '../components/Translations';
 import { locale, tr } from '../i18n';
+import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
 type Counts = Record<string, Record<RegistrationStatus, number>>;
 const day = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
@@ -57,18 +57,23 @@ function ActivityTranslation({ activity, lang, onChange }: { activity: Activity;
 }
 
 function ActivityForm({ activity }: { activity: Activity }) {
-  const [d, setD] = useState(activity);
+  const { d, setD, dirty, rev, saved, reload } = useDraft(activity);
   const canEdit = useCan('ecriture');
   const second = useSecondLang();
   const mail = useApi<{ configured: boolean; links: boolean }>('mail');
   const save = useAction((a: Activity) => api.put<Activity>(`/api/activities/${a._id}`, a), 'activities', 'registrations');
+  const submit = (updatedAt = d.updatedAt) => {
+    if (!canEdit || save.isPending) return;
+    save.mutate({ ...d, updatedAt }, { onSuccess: (a) => { saved(a, d); toast(tr('Activité enregistrée')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Activity>(`/api/activities/${activity._id}`))) });
+  };
+  useUnsaved(dirty, () => submit());
   return (
     <>
       <PageHead title={d.title || tr('Activité')}>
         {canEdit && <Link className="btn" to="inscriptions"><Users size={15} />{tr('Inscriptions')}</Link>}
-        {canEdit && <Button variant="primary" busy={save.isPending} onClick={() => save.mutate(d, { onSuccess: (a) => { setD(a); toast(tr('Activité enregistrée')); }, onError: showError })}>{tr('Enregistrer')}</Button>}
+        {canEdit && <Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button>}
       </PageHead>
-      <fieldset className="plain split" disabled={!canEdit}>
+      <fieldset key={rev} className="plain split" disabled={!canEdit}>
         <div>
           <TextField label={tr('Titre')} value={d.title} onChange={(title) => setD({ ...d, title })} />
           <div className="two">

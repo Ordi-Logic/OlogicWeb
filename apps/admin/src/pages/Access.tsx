@@ -3,7 +3,8 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { LangSelect } from '../components/LangSelect';
 import { api, ApiError, useApi } from '../api';
-import { Button, TextField } from '../ui';
+import { Button, Modal, TextField } from '../ui';
+import type { PublicUser } from '@ologic/shared';
 import { tr } from '../i18n';
 
 /** Pistes de circuit qui entrent par un côté de l'écran; le côté droit est le miroir du gauche. */
@@ -38,25 +39,56 @@ function Gate({ title, intro, children, onSubmit, error, busy, action }: { title
   );
 }
 
-export function Login() {
-  const client = useQueryClient();
-  const setup = useApi<{ needed: boolean }>('setup');
+function useLogin(done: () => unknown) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [needsCode, setNeedsCode] = useState(false);
   const login = useMutation({
-    mutationFn: () => api.post('/api/auth/login', { email, password, code }),
-    onSuccess: () => client.resetQueries(),
+    mutationFn: () => api.post<{ user?: PublicUser }>('/api/auth/login', { email, password, code }),
+    onSuccess: done,
     onError: (e) => { if (e instanceof ApiError && e.details?.totp) setNeedsCode(true); },
   });
-  if (setup.data?.needed) return <Navigate to="/setup" replace />;
-  return (
-    <Gate title={tr('Connexion')} onSubmit={() => login.mutate()} error={login.error} busy={login.isPending} action={tr('Se connecter')}>
+  const fields = (
+    <>
       <TextField label={tr('Courriel')} type="email" autoComplete="username" required value={email} onChange={setEmail} />
       <TextField label={tr('Mot de passe')} type="password" autoComplete="current-password" required value={password} onChange={setPassword} />
       {needsCode && <TextField label={tr('Code de vérification')} help={tr('Les 6 chiffres de votre application, ou un code de secours.')} autoComplete="one-time-code" required value={code} onChange={setCode} />}
+    </>
+  );
+  return { login, fields };
+}
+
+export function Login() {
+  const client = useQueryClient();
+  const setup = useApi<{ needed: boolean }>('setup');
+  const { login, fields } = useLogin(() => client.resetQueries());
+  if (setup.data?.needed) return <Navigate to="/setup" replace />;
+  return (
+    <Gate title={tr('Connexion')} onSubmit={() => login.mutate()} error={login.error} busy={login.isPending} action={tr('Se connecter')}>
+      {fields}
     </Gate>
+  );
+}
+
+/** Session expirée : la connexion s'ouvre par-dessus l'écran en cours, qui garde sa saisie. */
+export function Relogin({ user }: { user: PublicUser }) {
+  const client = useQueryClient();
+  const { login, fields } = useLogin(async () => {
+    const { user: now } = await api.get<{ user: PublicUser | null }>('/api/auth/me');
+    // Une autre personne ne doit pas hériter de la saisie de la précédente.
+    if (now?._id !== user._id) return client.resetQueries();
+    await client.invalidateQueries();
+  });
+  return (
+    <Modal title={tr('Session expirée')} onClose={() => undefined}>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); login.mutate(); }}>
+        <p>{tr('Reconnectez-vous pour continuer. Ce que vous avez saisi est toujours là.')}</p>
+        {fields}
+        {login.error && <p className="error" role="alert">{login.error.message}</p>}
+        <Button type="submit" variant="primary" busy={login.isPending}>{tr('Se connecter')}</Button>
+      </form>
+    </Modal>
   );
 }
 

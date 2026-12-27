@@ -536,3 +536,18 @@ export interface MediaItem {
   url: string;
   uploadedAt: string;
 }
+
+/* ---------- Vérification du site ---------- */
+export interface CheckIssue {
+  kind: 'link' | 'menu' | 'button' | 'image' | 'alt' | 'description';
+  /** Contenu à corriger. */
+  type: 'page' | 'post' | 'menu' | 'settings';
+  id: string;
+  title: string;
+  lang?: 'fr' | 'en';
+  /** Type du bloc en cause. */
+  block?: string;
+  /** Adresse, libellé ou image en cause. */
+  detail: string;
+}
+export interface CheckReport { issues: CheckIssue[]; checked: number }

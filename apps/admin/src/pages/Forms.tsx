@@ -5,6 +5,7 @@ import { FORM_FIELD_TYPES, newId, slugify, type Form, type FormField, LANG_NAMES
 import { api, useAction, useApi, useCan } from '../api';
 import { Button, confirmAction, download, Empty, fmtDate, Loader, moveItem, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { useSecondLang } from '../components/Translations';
+import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 import { tr } from '../i18n';
 
 const TYPES: Record<(typeof FORM_FIELD_TYPES)[number], string> = { text: tr('Texte court'), email: tr('Courriel'), tel: tr('Téléphone'), textarea: tr('Texte long'), select: tr('Liste déroulante'), radio: tr('Choix unique'), checkbox: tr('Case à cocher'), checkboxes: tr('Choix multiples'), date: tr('Date'), number: tr('Nombre') };
@@ -90,7 +91,7 @@ function FormTranslation({ form, lang, onChange }: { form: Form; lang: Lang; onC
 }
 
 function Builder({ form }: { form: Form }) {
-  const [d, setD] = useState(form);
+  const { d, setD, dirty, rev, saved, reload } = useDraft(form);
   const canEdit = useCan('ecriture');
   const save = useAction((f: Form) => api.put<Form>(`/api/forms/${f._id}`, f), 'forms', 'editor');
   const mail = useApi<{ configured: boolean }>('mail');
@@ -99,20 +100,22 @@ function Builder({ form }: { form: Form }) {
   const test = useAction(() => api.post<{ to: string }>('/api/mail/test'));
   const fields = (list: FormField[]) => setD({ ...d, fields: list });
   const add = (type: FormField['type']) => fields([...d.fields, { id: newId(), name: '', type, label: TYPES[type], required: false, placeholder: '', help: '', options: HAS_OPTIONS.includes(type) ? [tr('Option 1'), tr('Option 2')] : [], half: false }]);
-  const submit = () => {
+  const submit = (updatedAt = d.updatedAt) => {
+    if (!canEdit || save.isPending) return;
     // Le nom technique est fixé au premier enregistrement : les réponses déjà reçues y restent liées.
     const taken = d.fields.map((f) => f.name).filter(Boolean);
     const named = d.fields.map((f) => { if (f.name) return f; const name = fieldKey(f.label, taken); taken.push(name); return { ...f, name }; });
-    save.mutate({ ...d, fields: named }, { onSuccess: (f) => { setD(f); toast(tr('Formulaire enregistré')); }, onError: showError });
+    save.mutate({ ...d, fields: named, updatedAt }, { onSuccess: (f) => { saved(f, d); toast(tr('Formulaire enregistré')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Form>(`/api/forms/${form._id}`))) });
   };
+  useUnsaved(dirty, () => submit());
   return (
     <>
       <PageHead title={d.name || tr('Formulaire')}>
         {canEdit && <Link className="btn" to="reponses"><Inbox size={15} />{tr('Réponses')}</Link>}
         {canEdit && <Button icon={<Download size={15} />} onClick={() => download(`/api/export?scope=forms&id=${d._id}`)}>{tr('Exporter')}</Button>}
-        {canEdit && <Button variant="primary" busy={save.isPending} onClick={submit}>{tr('Enregistrer')}</Button>}
+        {canEdit && <Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button>}
       </PageHead>
-      <fieldset className="plain split" disabled={!canEdit}>
+      <fieldset key={rev} className="plain split" disabled={!canEdit}>
         <div>
           {d.fields.map((f, i) => <FieldEditor key={f.id} f={f} onChange={(x) => fields(d.fields.map((y) => (y.id === x.id ? x : y)))} onMove={(by) => fields(moveItem(d.fields, i, by))} onRemove={() => fields(d.fields.filter((y) => y.id !== f.id))} />)}
           {!d.fields.length && <Empty>{tr('Ajoutez un premier champ.')}</Empty>}

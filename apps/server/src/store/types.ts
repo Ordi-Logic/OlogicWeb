@@ -57,7 +57,7 @@ export interface Collection<T extends object = Doc> {
   find(filter?: Filter, options?: FindOptions): Cursor<T>;
   findOne(filter?: Filter, options?: FindOptions): Promise<T | null>;
   insertOne(doc: T): Promise<unknown>;
-  replaceOne(filter: Filter, doc: T, options?: { upsert?: boolean }): Promise<unknown>;
+  replaceOne(filter: Filter, doc: T, options?: { upsert?: boolean }): Promise<{ matchedCount: number }>;
   updateOne(filter: Filter, update: Update<T>, options?: { upsert?: boolean }): Promise<unknown>;
   findOneAndUpdate(filter: Filter, update: Update<T>, options: { returnDocument: 'after' }): Promise<T | null>;
   deleteOne(filter: Filter): Promise<{ deletedCount: number }>;

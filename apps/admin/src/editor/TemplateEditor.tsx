@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Redo2, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import type { BlockTemplate } from '@ologic/shared';
 import { api, useApi, useCan } from '../api';
-import { Button, confirmAction, Empty, showError, toast } from '../ui';
+import { Button, Empty, showError, toast } from '../ui';
 import { Canvas, handleKey } from './Canvas';
 import { Inspector } from './Inspector';
 import { Palette } from './Palette';
@@ -13,6 +13,7 @@ import { DeviceSwitch, useRenderContext, type EditorContext } from './shared';
 import { isDirty, loadTemplate, redo, undo, useEditor } from './store';
 import { DocLang, OtherVersion } from '../components/Translations';
 import { tr } from '../i18n';
+import { useUnsaved } from '../components/Unsaved';
 
 const NO_ERRORS = {};
 
@@ -51,18 +52,6 @@ export default function TemplateEditor() {
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [canEdit]);
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (isDirty()) e.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, []);
-
-  const blocker = useBlocker(useCallback(({ nextLocation, currentLocation }: { nextLocation: { pathname: string }; currentLocation: { pathname: string } }) => canEdit && isDirty() && nextLocation.pathname !== currentLocation.pathname, [canEdit]));
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    void confirmAction({ title: tr('Quitter sans enregistrer?'), text: tr('Les modifications de ce bloc modèle seront perdues.'), action: tr('Quitter'), danger: true }).then((ok) => (ok ? blocker.proceed() : blocker.reset()));
-  }, [blocker]);
-
   const save = async () => {
     const s = useEditor.getState();
     const meta = s.template!;
@@ -79,6 +68,8 @@ export default function TemplateEditor() {
       setSaving(false);
     }
   };
+
+  useUnsaved(canEdit && dirty, () => { if (!saving && useEditor.getState().template?.name.trim()) void save(); });
 
   if (error) return <Empty>{error.message}</Empty>;
   if (loaded !== id || !template || !ctx || !base.data) return <p className="loading">{tr('Chargement de l\'éditeur…')}</p>;

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -11,6 +12,7 @@ import { Button, confirmAction, download, Empty, Field, Loader, Modal, NumberFie
 import { fieldKey, Pager } from './Forms';
 import { useSecondLang } from '../components/Translations';
 import { tr } from '../i18n';
+import { discard, saveFailed, useUnsaved } from '../components/Unsaved';
 
 type TypeField = ContentType['fields'][number];
 const TYPES: Record<TypeField['type'], string> = { text: tr('Texte court'), textarea: tr('Texte long'), richtext: tr('Texte mis en forme'), number: tr('Nombre'), boolean: tr('Oui / Non'), date: tr('Date'), image: tr('Image'), link: tr('Lien'), select: tr('Liste de choix') };
@@ -20,18 +22,25 @@ function TypeForm({ type, onClose }: { type: ContentType | null; onClose: () => 
   const [name, setName] = useState(type?.name ?? '');
   const [fields, setFields] = useState<(TypeField & { id: string; saved: boolean; optionText: string })[]>((type?.fields ?? [{ key: '', label: tr('Nom'), type: 'text' as const, required: true, options: [] }]).map((f) => ({ ...f, id: newId(), saved: Boolean(f.key), optionText: f.options.join('\n') })));
   const save = useAction((body: object) => (type ? api.put(`/api/contentTypes/${type._id}`, body) : api.post('/api/contentTypes', body)), 'contentTypes', 'entries');
-  const submit = () => {
+  const client = useQueryClient();
+  const typed = JSON.stringify([name, fields.map((f) => [f.key, f.label, f.type, f.required, f.optionText])]);
+  const [initial] = useState(typed);
+  const dirty = typed !== initial;
+  const close = () => void discard(dirty, onClose);
+  const submit = (updatedAt = type?.updatedAt) => {
+    if (save.isPending || !name.trim() || !fields.length) return;
     const taken = fields.map((f) => f.key).filter(Boolean);
     const clean = fields.map((f) => {
       const key = f.key || fieldKey(f.label, taken);
       if (!f.key) taken.push(key);
       return { key, label: f.label, type: f.type, required: f.required, options: f.optionText.split('\n').map((x) => x.trim()).filter(Boolean) };
     });
-    save.mutate({ name, fields: clean }, { onSuccess: () => { toast(tr('Collection enregistrée')); onClose(); }, onError: showError });
+    save.mutate({ name, fields: clean, updatedAt }, { onSuccess: () => { toast(tr('Collection enregistrée')); onClose(); }, onError: (e) => void saveFailed(e, submit, () => { onClose(); return client.invalidateQueries({ queryKey: ['contentTypes'] }); }) });
   };
+  useUnsaved(dirty, () => submit());
   const set = (id: string, patch: Partial<(typeof fields)[number]>) => setFields(fields.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   return (
-    <Modal wide title={type ? tr('Structure de « {name} »', { name: type.name }) : tr('Nouvelle collection')} onClose={onClose} footer={<><Button onClick={onClose}>{tr('Annuler')}</Button><Button variant="primary" busy={save.isPending} disabled={!name.trim() || !fields.length} onClick={submit}>{tr('Enregistrer')}</Button></>}>
+    <Modal wide title={type ? tr('Structure de « {name} »', { name: type.name }) : tr('Nouvelle collection')} onClose={close} footer={<><Button onClick={close}>{tr('Annuler')}</Button><Button variant="primary" busy={save.isPending} disabled={!name.trim() || !fields.length} onClick={() => submit()}>{tr('Enregistrer')}</Button></>}>
       <TextField label={tr('Nom de la collection')} placeholder={tr('Produits, Événements, Équipe…')} value={name} onChange={setName} />
       <h3>{tr('Champs')}</h3>
       {fields.map((f) => (
@@ -101,8 +110,18 @@ function EntryForm({ type, entry, onClose }: { type: ContentType; entry: Entry |
   const texts = type.fields.filter((f) => ['text', 'textarea', 'richtext'].includes(f.type));
   const translate = (key: string, v: unknown) => setTranslations((x) => ({ ...x, [second!]: { ...x?.[second!], [key]: String(v) } }));
   const save = useAction((body: object) => (entry ? api.put(`/api/entries/${entry._id}`, body) : api.post('/api/entries', body)), 'entries', 'editor');
+  const client = useQueryClient();
+  const typed = JSON.stringify([values, published, translations]);
+  const [initial] = useState(typed);
+  const dirty = typed !== initial;
+  const close = () => void discard(dirty, onClose);
+  const submit = (updatedAt = entry?.updatedAt) => {
+    if (save.isPending) return;
+    save.mutate({ typeId: type._id, values, translations, status: published ? 'published' : 'draft', updatedAt }, { onSuccess: () => { toast(tr('Entrée enregistrée')); onClose(); }, onError: (e) => void saveFailed(e, submit, () => { onClose(); return client.invalidateQueries({ queryKey: ['entries'] }); }) });
+  };
+  useUnsaved(dirty, () => submit());
   return (
-    <Modal wide title={entry ? tr('Modifier l\'entrée') : tr('Ajouter à « {name} »', { name: type.name })} onClose={onClose} footer={<><Button onClick={onClose}>{tr('Annuler')}</Button><Button variant="primary" busy={save.isPending} onClick={() => save.mutate({ typeId: type._id, values, translations, status: published ? 'published' : 'draft' }, { onSuccess: () => { toast(tr('Entrée enregistrée')); onClose(); }, onError: showError })}>{tr('Enregistrer')}</Button></>}>
+    <Modal wide title={entry ? tr('Modifier l\'entrée') : tr('Ajouter à « {name} »', { name: type.name })} onClose={close} footer={<><Button onClick={close}>{tr('Annuler')}</Button><Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button></>}>
       {type.fields.map((f) => <EntryField key={f.key} f={f} value={values[f.key]} onChange={(v) => setValues((x) => ({ ...x, [f.key]: v }))} />)}
       {second && texts.length > 0 && (
         <>
@@ -147,9 +166,18 @@ function SourceForm({ source, onClose }: { source: DataSource | null; onClose: (
   const [d, setD] = useState<Omit<DataSource, '_id' | 'createdAt' | 'updatedAt'>>(source ?? { name: '', url: '', headers: [], itemsPath: '', cacheSeconds: 300 });
   const save = useAction((body: object) => (source ? api.put(`/api/dataSources/${source._id}`, body) : api.post('/api/dataSources', body)), 'dataSources', 'data', 'editor');
   const test = useAction((body: object) => api.post<TestResult>('/api/data/test', body));
+  const client = useQueryClient();
+  const [initial] = useState(() => JSON.stringify(d));
+  const dirty = JSON.stringify(d) !== initial;
+  const close = () => void discard(dirty, onClose);
+  const submit = (updatedAt = source?.updatedAt) => {
+    if (save.isPending || !d.name.trim() || !d.url) return;
+    save.mutate({ ...d, updatedAt }, { onSuccess: () => { toast(tr('Source enregistrée')); onClose(); }, onError: (e) => void saveFailed(e, submit, () => { onClose(); return client.invalidateQueries({ queryKey: ['dataSources'] }); }) });
+  };
+  useUnsaved(dirty, () => submit());
   const header = (i: number, patch: Partial<DataSource['headers'][number]>) => setD({ ...d, headers: d.headers.map((h, n) => (n === i ? { ...h, ...patch } : h)) });
   return (
-    <Modal wide title={source ? tr('Modifier « {name} »', { name: source.name }) : tr('Nouvelle source d\'API')} onClose={onClose} footer={<><Button busy={test.isPending} disabled={!d.url} onClick={() => test.mutate({ ...d, name: d.name || tr('Essai'), _id: source?._id })}>{tr('Essayer')}</Button><Button variant="primary" busy={save.isPending} disabled={!d.name.trim() || !d.url} onClick={() => save.mutate(d, { onSuccess: () => { toast(tr('Source enregistrée')); onClose(); }, onError: showError })}>{tr('Enregistrer')}</Button></>}>
+    <Modal wide title={source ? tr('Modifier « {name} »', { name: source.name }) : tr('Nouvelle source d\'API')} onClose={close} footer={<><Button busy={test.isPending} disabled={!d.url} onClick={() => test.mutate({ ...d, name: d.name || tr('Essai'), _id: source?._id })}>{tr('Essayer')}</Button><Button variant="primary" busy={save.isPending} disabled={!d.name.trim() || !d.url} onClick={() => submit()}>{tr('Enregistrer')}</Button></>}>
       <TextField label={tr('Nom')} value={d.name} onChange={(name) => setD({ ...d, name })} />
       <TextField label={tr('Adresse (GET, réponse JSON)')} type="url" placeholder="https://api.exemple.com/produits" value={d.url} onChange={(url) => setD({ ...d, url })} />
       <div className="two">

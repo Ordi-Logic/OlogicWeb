@@ -5,11 +5,17 @@ import { api, useAction, useApi, useCan } from '../api';
 import { Button, confirmAction, Empty, Loader, PageHead, SelectField, showError, TextField, toast } from '../ui';
 import { useSecondLang } from '../components/Translations';
 import { tr } from '../i18n';
+import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
 function CategoryForm({ category, all, count, canEdit }: { category: Category; all: Category[]; count: number; canEdit: boolean }) {
-  const [d, setD] = useState(category);
+  const { d, setD, dirty, rev, saved, reload } = useDraft(category);
   const save = useAction((c: Category) => api.put<Category>(`/api/categories/${c._id}`, c), 'categories', 'editor');
   const remove = useAction((id: string) => api.del(`/api/categories/${id}`), 'categories', 'posts', 'editor');
+  const submit = (updatedAt = d.updatedAt) => {
+    if (!canEdit || save.isPending || !d.name.trim()) return;
+    save.mutate({ ...d, updatedAt }, { onSuccess: (c) => { saved(c, d); toast(tr('Catégorie enregistrée')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Category>(`/api/categories/${category._id}`))) });
+  };
+  useUnsaved(dirty, () => submit());
   const hasChildren = all.some((c) => c.parentId === category._id);
   const second = useSecondLang();
   const own = (second && d.translations?.[second]) || { name: '', description: '' };
@@ -17,7 +23,7 @@ function CategoryForm({ category, all, count, canEdit }: { category: Category; a
   const parents = all.filter((c) => !c.parentId && c._id !== category._id);
   return (
     <section className={category.parentId ? 'card category sub' : 'card category'} aria-label={category.name}>
-      <fieldset className="plain" disabled={!canEdit}>
+      <fieldset key={rev} className="plain" disabled={!canEdit}>
         <div className="category-row">
           <TextField label={tr('Nom')} value={d.name} onChange={(name) => setD({ ...d, name })} />
           <TextField label={tr('Adresse')} value={d.slug} help={tr('Sous /categories/')} onChange={(slug) => setD({ ...d, slug })} />
@@ -35,7 +41,7 @@ function CategoryForm({ category, all, count, canEdit }: { category: Category; a
           {canEdit && (
             <div className="row">
               <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Supprimer {name}', { name: category.name })} onClick={async () => { if (await confirmAction({ title: tr('Supprimer « {name} »?', { name: category.name }), text: tr('Les articles sont conservés, sans cette catégorie. Les sous-catégories deviennent des catégories principales.'), action: tr('Supprimer'), danger: true })) remove.mutate(category._id, { onError: showError }); }}>{tr('Supprimer')}</Button>
-              <Button variant="primary" busy={save.isPending} disabled={!d.name.trim() || JSON.stringify(d) === JSON.stringify(category)} onClick={() => save.mutate(d, { onSuccess: () => toast(tr('Catégorie enregistrée')), onError: showError })}>{tr('Enregistrer')}</Button>
+              <Button variant="primary" busy={save.isPending} disabled={!d.name.trim() || !dirty} onClick={() => submit()}>{tr('Enregistrer')}</Button>
             </div>
           )}
         </div>
@@ -62,7 +68,7 @@ export function Categories() {
       )}
       <Loader query={categories}>
         {() => !categories.data!.length ? <Empty>{tr('Aucune catégorie.')}</Empty> : categoryTree(categories.data!).map(({ category }) => (
-          <CategoryForm key={category._id + category.updatedAt + category.parentId} category={category} all={categories.data!} count={posts.filter((p) => p.categories.includes(category._id)).length} canEdit={canEdit} />
+          <CategoryForm key={category._id + category.parentId} category={category} all={categories.data!} count={posts.filter((p) => p.categories.includes(category._id)).length} canEdit={canEdit} />
         ))}
       </Loader>
     </>

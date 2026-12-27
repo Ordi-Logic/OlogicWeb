@@ -31,6 +31,7 @@ import { registerTranslations } from './translations';
 import { removeUnusedThemes, upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
 import { prefixed, secondLang, translate } from '@ologic/shared';
+import { registerCheck } from './check';
 import { requestLang, stripLang, translateIssue } from './i18n';
 import { getSettings } from './render/context';
 
@@ -94,6 +95,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerBrowser(app, store);
   await registerTrash(app, store);
   registerRedirects(app, store);
+  registerCheck(app, store);
   registerTransfer(app, store);
   registerUpdate(app, fetchRelease);
   registerMail(app, mailer, env.publicUrl);

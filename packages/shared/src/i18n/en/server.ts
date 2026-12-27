@@ -338,4 +338,5 @@ export const server = {
   "Choix enregistré.": "Choice saved.",
   "Les envois se gèrent dans Courriels": "Mailings are managed in Emails",
   "Les désabonnements sont faits par les destinataires": "Unsubscribing is done by recipients",
+  "Ce contenu a été modifié depuis son ouverture": "This content was changed since you opened it",
 };

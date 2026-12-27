@@ -7,6 +7,7 @@ import { LinkInput } from '../components/LinkInput';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, Empty, fmtDate, Loader, moveItem, NumberField, PageHead, SelectField, showError, TextField, toast, Toggle } from '../ui';
 import { DocLang, OtherVersion, useSecondLang } from '../components/Translations';
+import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 import { tr } from '../i18n';
 
 /** Élément à n'importe quel niveau; seuls les deux premiers ont des sous-éléments. */
@@ -94,12 +95,16 @@ const useRemoveMenu = () => {
 };
 
 function MenuForm({ menu, choices, canEdit }: { menu: Menu; choices: Choices; canEdit: boolean }) {
-  const [d, setD] = useState(menu);
+  const { d, setD, dirty, rev, saved, reload } = useDraft(menu);
   const navigate = useNavigate();
   const save = useAction((m: Menu) => api.put<Menu>(`/api/menus/${m._id}`, m), 'menus', 'editor');
   const remove = useRemoveMenu();
+  const submit = (updatedAt = d.updatedAt) => {
+    if (!canEdit || save.isPending) return;
+    save.mutate({ ...d, updatedAt }, { onSuccess: (m) => { saved(m, d); toast(tr('Menu enregistré')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Menu>(`/api/menus/${menu._id}`))) });
+  };
+  const release = useUnsaved(dirty, () => submit());
   const items = (list: Node[]) => setD({ ...d, items: list as MenuItem[] });
-  const changed = JSON.stringify(d) !== JSON.stringify(menu);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const folding: Folding = {
     closed,
@@ -114,10 +119,10 @@ function MenuForm({ menu, choices, canEdit }: { menu: Menu; choices: Choices; ca
       <PageHead title={d.name || tr('Menu')} intro={tr('Les changements enregistrés apparaissent tout de suite sur le site.')}>
         <OtherVersion collection="menus" doc={menu} />
         <Link className="btn" to="/menus">{tr('Tous les menus')}</Link>
-        {canEdit && <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => void remove(menu, () => navigate('/menus'))}>{tr('Supprimer le menu')}</Button>}
-        {canEdit && <Button variant="primary" busy={save.isPending} disabled={!changed} onClick={() => save.mutate(d, { onSuccess: (m) => { setD(m); toast(tr('Menu enregistré')); }, onError: showError })}>{tr('Enregistrer')}</Button>}
+        {canEdit && <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => void remove(menu, () => { release(); navigate('/menus'); })}>{tr('Supprimer le menu')}</Button>}
+        {canEdit && <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => submit()}>{tr('Enregistrer')}</Button>}
       </PageHead>
-      <section className="card">
+      <section key={rev} className="card">
         <fieldset className="plain" disabled={!canEdit}>
           <TextField label={tr('Nom du menu')} value={d.name} onChange={(name) => setD({ ...d, name })} />
         </fieldset>

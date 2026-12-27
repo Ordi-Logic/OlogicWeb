@@ -3,8 +3,10 @@ import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/re
 import { hasRole, type PublicUser, type Role } from '@ologic/shared';
 import { lang, tr } from './i18n';
 
+export interface ErrorDetails { version?: number; totp?: boolean; updatedAt?: string }
+
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public details?: { version?: number; totp?: boolean }) {
+  constructor(public status: number, message: string, public details?: ErrorDetails) {
     super(message);
   }
 }
@@ -17,7 +19,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   } catch {
     throw new ApiError(0, tr('Le serveur ne répond pas. Vérifiez votre connexion.'));
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string; details?: { version?: number; totp?: boolean } };
+  const data = (await res.json().catch(() => ({}))) as { error?: string; details?: ErrorDetails };
   if (!res.ok) {
     // Session expirée : l'écran de connexion prend le relais.
     if (res.status === 401 && !url.startsWith('/api/auth')) void queryClient.invalidateQueries({ queryKey: ['me'] });

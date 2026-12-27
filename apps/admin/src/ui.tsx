@@ -76,7 +76,8 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 }
 
 /* ---------- Messages et confirmations ---------- */
-interface Ask { title: string; text: string; action: string; danger?: boolean; resolve: (ok: boolean) => void }
+type Answer = 'ok' | 'other' | null;
+interface Ask { title: string; text: string; action: string; /** Troisième choix, à côté d'« Annuler ». */ other?: string; danger?: boolean; resolve: (answer: Answer) => void }
 const useFeedback = create<{ toasts: { id: number; text: string; kind: 'ok' | 'error' }[]; ask: Ask | null }>(() => ({ toasts: [], ask: null }));
 let nextToast = 1;
 export function toast(text: string, kind: 'ok' | 'error' = 'ok') {
@@ -86,18 +87,19 @@ export function toast(text: string, kind: 'ok' | 'error' = 'ok') {
 }
 const dismiss = (id: number) => useFeedback.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
 export const showError = (e: unknown) => toast(e instanceof Error ? e.message : String(e), 'error');
-export const confirmAction = (o: Omit<Ask, 'resolve'>) => new Promise<boolean>((resolve) => useFeedback.setState({ ask: { ...o, resolve } }));
+export const askChoice = (o: Omit<Ask, 'resolve'>) => new Promise<Answer>((resolve) => useFeedback.setState({ ask: { ...o, resolve } }));
+export const confirmAction = (o: Omit<Ask, 'resolve' | 'other'>) => askChoice(o).then((a) => a === 'ok');
 
 export function Feedback() {
   const { toasts, ask } = useFeedback();
-  const answer = (ok: boolean) => {
-    ask?.resolve(ok);
+  const answer = (a: Answer) => {
+    ask?.resolve(a);
     useFeedback.setState({ ask: null });
   };
   return (
     <>
       {ask && (
-        <Modal title={ask.title} onClose={() => answer(false)} footer={<><Button onClick={() => answer(false)}>{tr('Annuler')}</Button><Button variant={ask.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>{ask.action}</Button></>}>
+        <Modal title={ask.title} onClose={() => answer(null)} footer={<><Button onClick={() => answer(null)}>{tr('Annuler')}</Button>{ask.other && <Button onClick={() => answer('other')}>{ask.other}</Button>}<Button variant={ask.danger ? 'danger' : 'primary'} onClick={() => answer('ok')}>{ask.action}</Button></>}>
           <p>{ask.text}</p>
         </Modal>
       )}
@@ -113,8 +115,9 @@ export const PageHead = ({ title, children, intro }: { title: string; children?:
   <header className="page-head"><div><h1>{title}</h1>{intro && <p>{intro}</p>}</div><div className="actions">{children}</div></header>
 );
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
-export function Loader({ query, children }: { query: { isPending: boolean; error: Error | null }; children: () => ReactNode }) {
-  if (query.error) return <Empty>{query.error.message}</Empty>;
+export function Loader({ query, children }: { query: { isPending: boolean; error: Error | null; data?: unknown }; children: () => ReactNode }) {
+  // Un rafraîchissement raté ne doit pas faire disparaître ce qui est affiché, ni la saisie en cours.
+  if (query.error && query.data === undefined) return <Empty>{query.error.message}</Empty>;
   if (query.isPending) return <p className="loading">{tr('Chargement…')}</p>;
   return <>{children()}</>;
 }

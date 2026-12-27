@@ -44,7 +44,7 @@ export async function recordMove(store: Store, collection: Target, id: string, l
 }
 
 /** Adresse actuelle visée par une redirection; `null` si la cible n'est plus publiée. */
-async function targetOf(store: Store, { _id: from, to, ref }: RedirectDoc): Promise<string | null> {
+export async function targetOf(store: Store, { _id: from, to, ref }: RedirectDoc): Promise<string | null> {
   if (!ref) return to ?? null;
   const settings = await getSettings(store);
   let path: string | null = null;

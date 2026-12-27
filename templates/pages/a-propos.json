@@ -81,7 +81,7 @@
                       "images": [
                         {
                           "src": "/assets/demo/plante.svg",
-                          "alt": "",
+                          "alt": "Illustration d’une plante",
                           "caption": ""
                         }
                       ],
@@ -254,22 +254,22 @@
                       "images": [
                         {
                           "src": "/assets/demo/formes.svg",
-                          "alt": "",
+                          "alt": "Illustration de formes géométriques",
                           "caption": "Prénom Nom, rôle"
                         },
                         {
                           "src": "/assets/demo/vagues.svg",
-                          "alt": "",
+                          "alt": "Illustration de vagues",
                           "caption": "Prénom Nom, rôle"
                         },
                         {
                           "src": "/assets/demo/plante.svg",
-                          "alt": "",
+                          "alt": "Illustration d’une plante",
                           "caption": "Prénom Nom, rôle"
                         },
                         {
                           "src": "/assets/demo/collines.svg",
-                          "alt": "",
+                          "alt": "Illustration de collines",
                           "caption": "Prénom Nom, rôle"
                         }
                       ]

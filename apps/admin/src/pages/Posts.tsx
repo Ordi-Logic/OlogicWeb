@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { categoryTree, dayIn, postPeriod, slugify, type Block, type Category, type Post, type Settings } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
@@ -8,6 +9,7 @@ import { BlockList, postBlocks, postLayout } from '../components/BlockList';
 import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, showError, TextArea, TextField, toast } from '../ui';
 import { DocLang, OtherVersion, useSecondLang } from '../components/Translations';
 import { tr, locale } from '../i18n';
+import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
 /** `AAAA-MM-JJ` en date lisible; midi évite de changer de jour avec le fuseau. */
 const day = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString(locale, { dateStyle: 'medium' });
@@ -56,7 +58,7 @@ export function Posts() {
   );
 }
 
-type Draft = Partial<Pick<Post, '_id' | 'lang' | 'translationOf'>> & Pick<Post, 'title' | 'slug' | 'excerpt' | 'cover' | 'categories' | 'html' | 'layout' | 'author' | 'status' | 'publishedAt' | 'startDate' | 'endDate'>;
+type Draft = Partial<Pick<Post, '_id' | 'lang' | 'translationOf' | 'updatedAt'>> & Pick<Post, 'title' | 'slug' | 'excerpt' | 'cover' | 'categories' | 'html' | 'layout' | 'author' | 'status' | 'publishedAt' | 'startDate' | 'endDate'>;
 const BLANK: Draft = { title: '', slug: '', excerpt: '', cover: '', categories: [], html: '', layout: { sections: [] }, author: '', status: 'draft', publishedAt: null, startDate: '', endDate: '' };
 
 function CategoryPicker({ value, canEdit, onChange }: { value: string[]; canEdit: boolean; onChange: (v: string[]) => void }) {
@@ -83,22 +85,45 @@ function CategoryPicker({ value, canEdit, onChange }: { value: string[]; canEdit
   );
 }
 
+type Edited = Draft & { blocks: Block[] };
+const toEdited = (p: Draft): Edited => ({ ...p, blocks: postBlocks(p) });
+
 export function PostEditor() {
   const id = useParams().id!;
   const isNew = id === 'nouveau';
   const post = useApi<Post>(`posts/${id}`, !isNew);
+  if (isNew) return <PostForm key={id} id={id} source={BLANK} />;
+  return <Loader query={post}>{() => <PostForm key={id} id={id} source={post.data!} />}</Loader>;
+}
+
+function PostForm({ id, source }: { id: string; source: Draft }) {
+  const isNew = id === 'nouveau';
   const canEdit = useCan('ecriture');
   const today = useToday();
   const navigate = useNavigate();
-  const [d, setD] = useState<Draft | null>(isNew ? BLANK : null);
-  const [blocks, setBlocks] = useState<Block[]>(() => postBlocks(BLANK));
-  useEffect(() => { if (post.data && (!d || (d._id && d._id !== post.data._id))) { setD(post.data); setBlocks(postBlocks(post.data)); } }, [post.data, d]);
+  const client = useQueryClient();
+  const { d, setD, dirty, rev, saved, reload } = useDraft<Draft, Edited>(source, toEdited);
   const save = useAction((next: Draft) => (isNew ? api.post<Post>('/api/posts', next) : api.put<Post>(`/api/posts/${id}`, next)), 'posts');
-  // En passant à l'autre version, l'article précédent ne doit pas être enregistré sous la nouvelle adresse.
-  if (!d || (d._id && d._id !== id)) return <Loader query={post}>{() => null}</Loader>;
-  const set = (patch: Partial<Draft>) => setD({ ...d, ...patch });
-  const submit = (status: Post['status'], done?: (p: Post) => void, failed?: () => void) =>
-    save.mutate({ ...d, status, html: '', layout: postLayout(blocks, d.layout), slug: d.slug || slugify(d.title) || 'article' }, { onSuccess: (p) => { setD(p); setBlocks(postBlocks(p)); toast(status === 'published' ? tr('Article publié') : tr('Brouillon enregistré')); done?.(p); if (isNew) navigate(`/articles/${p._id}`, { replace: true }); }, onError: (e) => { failed?.(); showError(e); } });
+  const set = (patch: Partial<Edited>) => setD((x) => ({ ...x, ...patch }));
+  const submit = (status: Post['status'], done?: (p: Post) => void, failed?: () => void, updatedAt = d.updatedAt) => {
+    const { blocks, ...post } = d;
+    save.mutate({ ...post, updatedAt, status, html: '', layout: postLayout(blocks, d.layout), slug: d.slug || slugify(d.title) || 'article' }, {
+      onSuccess: (p) => {
+        saved(p, d);
+        toast(status === 'published' ? tr('Article publié') : tr('Brouillon enregistré'));
+        done?.(p);
+        if (!isNew) return;
+        release();
+        client.setQueryData(['posts', p._id], p);
+        navigate(`/articles/${p._id}`, { replace: true });
+      },
+      onError: (e) => {
+        failed?.();
+        void saveFailed(e, (stamp) => submit(status, undefined, undefined, stamp), async () => reload(await api.get<Post>(`/api/posts/${id}`)));
+      },
+    });
+  };
+  const release = useUnsaved(dirty, () => { if (canEdit && !save.isPending && d.title.trim()) submit(d.status); });
   // L'onglet s'ouvre tout de suite : après l'enregistrement, le navigateur le bloquerait.
   const preview = () => {
     const tab = window.open('', '_blank');
@@ -107,7 +132,7 @@ export function PostEditor() {
   return (
     <DocLang value={d.lang}>
       <PageHead title={isNew ? tr('Nouvel article') : d.title || tr('Article')}>
-        {d.status === 'published' && !isNew && (post.data && postPeriod(post.data, today) !== 'en-ligne'
+        {d.status === 'published' && !isNew && (postPeriod(source as Post, today) !== 'en-ligne'
           // Hors période, la page publique répond 404 : on montre la version enregistrée.
           ? <a className="btn" href={`/api/posts/${id}/preview`} target="_blank" rel="noreferrer">{tr('Aperçu')}</a>
           : <a className="btn" href={`${d.lang ? `/${d.lang}` : ''}/articles/${d.slug}`} target="_blank" rel="noreferrer">{tr('Voir')}</a>)}
@@ -116,15 +141,15 @@ export function PostEditor() {
         {canEdit && <Button variant="primary" busy={save.isPending} disabled={!d.title.trim()} onClick={() => submit('published')}>{d.status === 'published' ? tr('Mettre à jour') : tr('Publier')}</Button>}
         {!isNew && <OtherVersion collection="posts" doc={d} />}
       </PageHead>
-      <fieldset className="plain split" disabled={!canEdit}>
+      <fieldset key={rev} className="plain split" disabled={!canEdit}>
         <div>
           <TextField label={tr('Titre')} value={d.title} help={tr('Le titre, le résumé et le texte acceptent les variables, comme {{site}}.')} onChange={(title) => set({ title })} />
-          <BlockList blocks={blocks} canEdit={canEdit} onChange={(fn) => setBlocks(fn)} />
+          <BlockList blocks={d.blocks} canEdit={canEdit} onChange={(fn) => setD((x) => ({ ...x, blocks: fn(x.blocks) }))} />
         </div>
         <div>
           <TextField label={tr('Adresse')} value={d.slug} placeholder={slugify(d.title)} help={d.lang ? tr('Sous /{lang}/articles/', { lang: d.lang }) : tr('Sous /articles/')} onChange={(slug) => set({ slug })} />
           <TextArea label={tr('Résumé')} value={d.excerpt} onChange={(excerpt) => set({ excerpt })} />
-          <CategoryPicker value={d.categories} canEdit={canEdit} onChange={(categories) => setD((x) => ({ ...x!, categories }))} />
+          <CategoryPicker value={d.categories} canEdit={canEdit} onChange={(categories) => set({ categories })} />
           <ImageInput label={tr('Image principale')} value={d.cover} onChange={(cover) => set({ cover })} />
           <TextField label={tr('Auteur')} value={d.author} onChange={(author) => set({ author })} />
           <TextField label={tr('Date de publication')} type="date" value={d.publishedAt?.slice(0, 10) ?? ''} onChange={(v) => set({ publishedAt: v ? new Date(`${v}T12:00:00Z`).toISOString() : null })} />
