@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { currentLayout, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
 import { allBlocks, createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Lang, type Layout, type Page, type Poll, type Post, type Settings } from '@ologic/shared';
 import type { Activities } from '../activities';
+import { registerFeeds } from './feeds';
 import { registerSignup } from './signup';
 import { registerUnsubscribe } from './unsubscribe';
 import { registerPollPages, voterOf } from './poll';
@@ -165,6 +166,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     if (!page) throw notFound('Page');
     return sendPage(req, reply, page, true);
   });
+
+  registerFeeds(app, store, base);
 
   app.get('/robots.txt', async (req, reply) => reply.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${base(req)}/sitemap.xml\n`));
 

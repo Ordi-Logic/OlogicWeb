@@ -93,33 +93,45 @@ export const events = defineBlock({
         })
       : (rows ?? props.items);
     const items = listed(source, ctx.today, props.showPast).slice(0, props.limit);
+    const t = createT(ctx.lang);
+    // L'abonnement suit les changements de dates, contrairement au fichier d'un seul événement.
+    const feed = `${ctx.base}/calendrier.ics`;
+    const absolute = ctx.url ? new URL(feed, ctx.url) : null;
+    const subscribe = activities && props.calendar && (
+      <p className="ol-events-subscribe">
+        <a href={absolute ? `webcal://${absolute.host}${feed}` : feed}>{t('S’abonner au calendrier')}</a>
+        <span className="ol-meta"> {t('Google Agenda : ajoutez par URL l’adresse')} <a href={absolute?.href ?? feed}>{absolute?.href ?? feed}</a></span>
+      </p>
+    );
     if (!items.length) {
       if (ctx.mode === 'edit' && !source.length) return <Placeholder ctx={ctx} text={activities ? msg('Aucune activité : créez-en une dans « Activités »') : rows ? msg('Aucun événement à venir : vérifiez la source et les champs Titre et Date') : msg('Ajoutez un événement dans le panneau Contenu')} />;
-      return props.emptyText ? <p>{props.emptyText}</p> : null;
+      return <>{props.emptyText && <p>{props.emptyText}</p>}{subscribe}</>;
     }
-    const t = createT(ctx.lang);
     return (
-      <ul className="ol-events">
-        {items.map((e, n) => (
-          <li key={n}>
-            <p className="ol-events-date">
-              <time dateTime={e.date}>{formatDate(e.date, ctx.language)}</time>
-              {e.endDate && <> – <time dateTime={e.endDate}>{formatDate(e.endDate, ctx.language)}</time></>}
-            </p>
-            <h3>{e.href ? <a href={e.href}>{e.title}</a> : e.title}</h3>
-            {(e.time || e.place) && <p className="ol-meta">{[e.time && formatTime(e.time, ctx.language), e.place].filter(Boolean).join(' · ')}</p>}
-            {e.description && <p className="ol-events-text">{e.description}</p>}
-            {e.signupHref && (e.endDate || e.date) >= ctx.today && (
-              <p><a className="ol-events-signup" href={e.signupHref}>{e.full ? t('Complet : liste d’attente') : t('S’inscrire')}<span className="ol-sr-only"> : {e.title}</span></a></p>
-            )}
-            {props.calendar && (
-              <a className="ol-events-add" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(toIcs(e, `${blockId}-${e.date}-${n}`, ctx.today))}`} download={`${e.date}.ics`}>
-                {t('Ajouter au calendrier')}<span className="ol-sr-only"> : {e.title}</span>
-              </a>
-            )}
-          </li>
-        ))}
-      </ul>
+      <>
+        <ul className="ol-events">
+          {items.map((e, n) => (
+            <li key={n}>
+              <p className="ol-events-date">
+                <time dateTime={e.date}>{formatDate(e.date, ctx.language)}</time>
+                {e.endDate && <> – <time dateTime={e.endDate}>{formatDate(e.endDate, ctx.language)}</time></>}
+              </p>
+              <h3>{e.href ? <a href={e.href}>{e.title}</a> : e.title}</h3>
+              {(e.time || e.place) && <p className="ol-meta">{[e.time && formatTime(e.time, ctx.language), e.place].filter(Boolean).join(' · ')}</p>}
+              {e.description && <p className="ol-events-text">{e.description}</p>}
+              {e.signupHref && (e.endDate || e.date) >= ctx.today && (
+                <p><a className="ol-events-signup" href={e.signupHref}>{e.full ? t('Complet : liste d’attente') : t('S’inscrire')}<span className="ol-sr-only"> : {e.title}</span></a></p>
+              )}
+              {props.calendar && (
+                <a className="ol-events-add" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(toIcs(e, `${blockId}-${e.date}-${n}`, ctx.today))}`} download={`${e.date}.ics`}>
+                  {t('Ajouter au calendrier')}<span className="ol-sr-only"> : {e.title}</span>
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+        {subscribe}
+      </>
     );
   },
 });

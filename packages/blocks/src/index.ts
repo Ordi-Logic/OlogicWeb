@@ -8,6 +8,7 @@ export { formatDate, imageProps, localHref, pageHref } from './util';
 export * from './vars';
 export * from './templates';
 export * from './categories';
+export { calendar, vevent } from './events/ics';
 export { menuNodes } from './menu';
 export { Field } from './form';
 export { PollView } from './poll';

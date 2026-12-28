@@ -206,6 +206,8 @@ Avec un serveur SMTP et `PUBLIC_URL`, chaque personne reçoit une confirmation a
 
 L'adresse `activite` est réservée.
 
+**Calendrier abonnable.** `/calendrier.ics` (`/en/calendrier.ics` dans la seconde langue) donne les activités à venir et celles des 90 derniers jours, pour Google Agenda, Apple Calendrier ou Outlook : un changement de date ou de lieu suit, au rythme où le logiciel relit l'adresse (quelques heures à une journée pour Google). Le bloc Agenda relié aux activités propose l'abonnement quand « Proposer « Ajouter au calendrier » » est coché. Les heures sont converties à partir du fuseau du site. Cette adresse est publique, comme les activités. Derrière un reverse proxy, réglez `PUBLIC_URL`.
+
 « Rappel par courriel » (aucun, la veille, 2 ou 7 jours avant) rappelle l'activité aux inscrits confirmés, à partir de 8 h dans le fuseau du site : titre, date, heure, lieu et lien d'annulation. Il faut un serveur SMTP et `PUBLIC_URL`. Qui s'inscrit, ou monte de la liste d'attente, une fois le jour du rappel arrivé n'en reçoit pas. Chaque personne le reçoit une fois, et de nouveau si la date de l'activité change. Un désabonnement ne l'arrête pas. Les rappels partagent la file des courriels groupés et passent avant eux; après 5 échecs de suite, ils attendent 15 minutes (les messages en échec ne sont pas renvoyés).
 
 #### Google Agenda

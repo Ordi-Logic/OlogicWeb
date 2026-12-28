@@ -350,6 +350,8 @@ export const labels = {
   "Aucun événement à venir : vérifiez la source et les champs Titre et Date": "No upcoming event: check the source and the Title and Date fields",
   "Ajoutez un événement dans le panneau Contenu": "Add an event in the Content panel",
   "Ajouter au calendrier": "Add to calendar",
+  "S’abonner au calendrier": "Subscribe to the calendar",
+  "Google Agenda : ajoutez par URL l’adresse": "Google Calendar: add this address from URL",
   "Sondage créé dans la page Sondages, avec ses résultats": "Poll created on the Polls page, with its results",
   "Sondage à afficher": "Poll to display",
   "Afficher le titre et la description": "Show the title and description",
