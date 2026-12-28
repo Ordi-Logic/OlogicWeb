@@ -16,7 +16,10 @@ export interface UserDoc { _id: string; name: string; email: string; phone?: str
 /** Double authentification : `lastStep` est le dernier intervalle utilisé, `recovery` les empreintes des codes de secours restants. */
 export interface TotpState { secret: string; lastStep: number; recovery: string[] }
 export interface SessionDoc { _id: string; userId: string; expiresAt: Date }
-export interface RevisionDoc { _id: string; pageId: string; content: Page['draft']; publishedAt: string; by: string }
+/** Ce qu'une version d'article permet de reprendre : ses textes et ses blocs, pas son adresse ni ses dates. */
+export type PostContent = Pick<Post, 'title' | 'excerpt' | 'cover' | 'layout' | 'html'>;
+/** Version publiée d'une page ou d'un article; `pageId` désigne l'une ou l'autre. */
+export interface RevisionDoc { _id: string; pageId: string; content: Page['draft'] | PostContent; publishedAt: string; by: string }
 /** Page ou article supprimé, gardé le temps de pouvoir le restaurer. `_id` : « collection:identifiant ». */
 export type TrashDoc = { _id: string; deletedAt: string; by: string } & ({ collection: 'pages'; doc: Page } | { collection: 'posts'; doc: Post });
 export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }

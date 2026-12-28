@@ -250,6 +250,8 @@ La case « Mettre à jour les blocs déjà insérés » décide du sort des bloc
 
 Le texte d'un article est une liste de blocs placés l'un sous l'autre. « Aperçu » enregistre le brouillon et l'affiche avant publication. Un article écrit avec une version antérieure s'ouvre comme un seul paragraphe.
 
+Chaque enregistrement d'un article publié garde une version, 50 au plus. « Versions » les liste; « Reprendre » remet le titre, le résumé, l'image principale et le texte d'une version dans l'éditeur, sans rien publier : l'article en ligne ne change qu'au clic sur « Mettre à jour » (« Repasser en brouillon » le retire du site). L'adresse, les catégories, l'auteur et les dates restent ceux d'aujourd'hui. Comme celles des pages, ces versions sont dans la copie complète, pas dans l'export JSON.
+
 Un article publié peut avoir une période de mise en ligne : « Mise en ligne à partir du » et « Jusqu'au (inclus) », chacun facultatif. Les jours sont ceux du fuseau du site. En dehors de cette période, l'article est « Programmé » ou « Expiré » dans l'administration : son adresse répond 404 et il disparaît des listes, des menus, des catégories, de la recherche et du plan du site, sans rien à relancer. Un article programmé est daté du jour de sa mise en ligne, sauf si une date de publication est saisie.
 
 ### Corbeille

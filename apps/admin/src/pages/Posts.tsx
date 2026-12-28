@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { History, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -10,6 +10,7 @@ import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, showError, Tex
 import { DocLang, OtherVersion, useSecondLang } from '../components/Translations';
 import { tr, locale } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
+import { Revisions } from '../components/Revisions';
 
 /** `AAAA-MM-JJ` en date lisible; midi évite de changer de jour avec le fuseau. */
 const day = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString(locale, { dateStyle: 'medium' });
@@ -102,7 +103,8 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
   const today = useToday();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { d, setD, dirty, rev, saved, reload } = useDraft<Draft, Edited>(source, toEdited);
+  const { d, setD, dirty, rev, saved, reload, apply } = useDraft<Draft, Edited>(source, toEdited);
+  const [versions, setVersions] = useState(false);
   const save = useAction((next: Draft) => (isNew ? api.post<Post>('/api/posts', next) : api.put<Post>(`/api/posts/${id}`, next)), 'posts');
   const set = (patch: Partial<Edited>) => setD((x) => ({ ...x, ...patch }));
   const submit = (status: Post['status'], done?: (p: Post) => void, failed?: () => void, updatedAt = d.updatedAt) => {
@@ -124,6 +126,18 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
     });
   };
   const release = useUnsaved(dirty, () => { if (canEdit && !save.isPending && d.title.trim()) submit(d.status); });
+  /** La version reprise reste à enregistrer : un article en ligne ne change pas avant « Mettre à jour ». */
+  const restore = async (revision: string) => {
+    setVersions(false);
+    if (dirty && !(await confirmAction({ title: tr('Remplacer la saisie en cours?'), text: tr('Les modifications non enregistrées du titre, du résumé, de l\'image et du texte seront perdues.'), action: tr('Remplacer'), danger: true }))) return;
+    try {
+      const content = await api.get<Pick<Post, 'title' | 'excerpt' | 'cover' | 'html' | 'layout'>>(`/api/posts/${id}/revisions/${revision}`);
+      apply((x) => ({ ...x, ...content, blocks: postBlocks(content) }));
+      toast(tr('Version reprise : enregistrez pour la garder'));
+    } catch (e) {
+      showError(e);
+    }
+  };
   // L'onglet s'ouvre tout de suite : après l'enregistrement, le navigateur le bloquerait.
   const preview = () => {
     const tab = window.open('', '_blank');
@@ -139,6 +153,7 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
         {d.status === 'draft' && canEdit && <Button disabled={!d.title.trim() || save.isPending} onClick={preview}>{tr('Aperçu')}</Button>}
         {canEdit && <Button busy={save.isPending} disabled={!d.title.trim()} onClick={() => submit('draft')}>{d.status === 'published' ? tr('Repasser en brouillon') : tr('Enregistrer le brouillon')}</Button>}
         {canEdit && <Button variant="primary" busy={save.isPending} disabled={!d.title.trim()} onClick={() => submit('published')}>{d.status === 'published' ? tr('Mettre à jour') : tr('Publier')}</Button>}
+        {!isNew && <Button icon={<History size={16} />} onClick={() => setVersions(true)}>{tr('Versions')}</Button>}
         {!isNew && <OtherVersion collection="posts" doc={d} />}
       </PageHead>
       <fieldset key={rev} className="plain split" disabled={!canEdit}>
@@ -157,6 +172,7 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
           <TextField label={tr('Jusqu\'au (inclus)')} type="date" value={d.endDate ?? ''} min={d.startDate || undefined} help={tr('Facultatif. Le lendemain, l\'article est retiré du site.')} onChange={(endDate) => set({ endDate })} />
         </div>
       </fieldset>
+      {versions && <Revisions url={`posts/${id}/revisions`} action={tr('Reprendre')} onClose={() => setVersions(false)} onRestore={restore} />}
     </DocLang>
   );
 }

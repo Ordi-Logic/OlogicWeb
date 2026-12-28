@@ -28,6 +28,8 @@ export function useDraft<S extends Stamped, D extends Stamped = S>(source: S, lo
     rev: state.rev,
     dirty,
     setD: (next: D | ((d: D) => D)) => set((s) => ({ ...s, d: typeof next === 'function' ? (next as (d: D) => D)(s.d) : next })),
+    /** Remplace une partie de la saisie, sans l'enregistrer, et rafraîchit les champs. */
+    apply: (change: (d: D) => D) => set((s) => ({ ...s, d: change(s.d), rev: s.rev + 1 })),
     /** Après un enregistrement : ce qui a été saisi pendant l'envoi est gardé. */
     saved: (doc: S, sent: D) => {
       const fresh = load(doc);

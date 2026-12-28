@@ -13,8 +13,8 @@ import { translate } from '@ologic/shared';
 import { headerLang } from '../i18n';
 import { assertNoTranslation } from '../translations';
 import { recordMove } from '../redirects';
+import { keepRevision, listRevisions } from '../revisions';
 
-const KEEP_REVISIONS = 50;
 const zLangQuery = z.object({ lang: z.enum(LANGS).optional() });
 type ById = { Params: { id: string } };
 
@@ -81,9 +81,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const page = await find(req.params.id);
     const now = new Date().toISOString();
     const next = await update(page._id, version, { published: page.draft, publishedAt: now, updatedAt: now, updatedBy: req.user!.name });
-    await store.revisions.insertOne({ _id: newId(), pageId: page._id, content: page.draft, publishedAt: now, by: req.user!.name });
-    const old = await store.revisions.find({ pageId: page._id }, { projection: { _id: 1 } }).sort({ publishedAt: -1 }).skip(KEEP_REVISIONS).toArray();
-    if (old.length) await store.revisions.deleteMany({ _id: { $in: old.map((r) => r._id) } });
+    await keepRevision(store, page._id, page.draft, now, req.user!.name);
     return next;
   });
 
@@ -92,13 +90,13 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     return update(req.params.id, version, { published: null, publishedAt: null, updatedBy: req.user!.name });
   });
 
-  app.get<ById>('/api/pages/:id/revisions', read, (req) => store.revisions.find({ pageId: req.params.id }, { projection: { content: 0 } }).sort({ publishedAt: -1 }).toArray());
+  app.get<ById>('/api/pages/:id/revisions', read, (req) => listRevisions(store, req.params.id));
 
   app.post<{ Params: { id: string; rev: string } }>('/api/pages/:id/restore/:rev', write, async (req) => {
     const { version } = zVersion.parse(req.body);
     const rev = await store.revisions.findOne({ _id: req.params.rev, pageId: req.params.id });
     if (!rev) throw notFound('Révision');
-    return update(req.params.id, version, { draft: rev.content, updatedAt: new Date().toISOString(), updatedBy: req.user!.name });
+    return update(req.params.id, version, { draft: rev.content as Page['draft'], updatedAt: new Date().toISOString(), updatedBy: req.user!.name });
   });
 
   app.delete<ById>('/api/pages/:id', write, async (req) => {

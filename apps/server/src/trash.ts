@@ -21,10 +21,11 @@ export async function toTrash(store: Store, item: Trashed, userName: string): Pr
   await store.trash.replaceOne({ _id }, { ...item, _id, deletedAt: new Date().toISOString(), by: userName }, { upsert: true });
 }
 
-/** Efface pour de bon, avec les versions d'une page. */
+/** Efface pour de bon, avec les versions. */
 async function erase(store: Store, item: TrashDoc) {
-  // Un import a pu recréer la page entre-temps : ses versions lui restent.
-  if (item.collection === 'pages' && !(await store.pages.findOne({ _id: item.doc._id }, { projection: { _id: 1 } }))) await store.revisions.deleteMany({ pageId: item.doc._id });
+  // Un import a pu recréer l'élément entre-temps : ses versions lui restent.
+  const col = store.collection<{ _id: string }>(item.collection);
+  if (!(await col.findOne({ _id: item.doc._id }, { projection: { _id: 1 } }))) await store.revisions.deleteMany({ pageId: item.doc._id });
   await store.trash.deleteOne({ _id: item._id });
 }
 

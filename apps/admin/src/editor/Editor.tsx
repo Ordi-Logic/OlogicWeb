@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { zSlug, type Content, type Page } from '@ologic/shared';
 import { api, ApiError, useApi, useCan } from '../api';
-import { Button, confirmAction, download, Empty, fmtDate, Loader, Modal, showError, TextField, toast } from '../ui';
+import { Button, confirmAction, download, Empty, Modal, showError, TextField, toast } from '../ui';
 import { Canvas, handleKey } from './Canvas';
 import { InsertTemplate } from './InsertTemplate';
 import { Inspector } from './Inspector';
@@ -14,6 +14,7 @@ import { DeviceSwitch, useRenderContext, type EditorContext } from './shared';
 import { useClipboard } from './clipboard';
 import { isDirty, loadPage, paste, redo, undo, useEditor } from './store';
 import { DocLang, OtherVersion } from '../components/Translations';
+import { Revisions } from '../components/Revisions';
 import { tr } from '../i18n';
 
 type SaveState = { status: 'saved' | 'dirty' | 'saving' } | { status: 'error'; message: string } | { status: 'conflict'; message: string; version: number };
@@ -60,20 +61,6 @@ function useAutosave(id: string, enabled: boolean) {
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
   return { state, setState, save };
-}
-
-function Revisions({ id, onClose, onRestore }: { id: string; onClose: () => void; onRestore: (rev: string) => void }) {
-  const list = useApi<{ _id: string; publishedAt: string; by: string }[]>(`pages/${id}/revisions`);
-  const canEdit = useCan('ecriture');
-  return (
-    <Modal title={tr('Versions publiées')} onClose={onClose}>
-      <Loader query={list}>
-        {() => list.data!.length ? (
-          <ul className="list">{list.data!.map((r) => <li key={r._id}><span>{fmtDate(r.publishedAt)} <small>{r.by}</small></span>{canEdit && <Button onClick={() => onRestore(r._id)}>{tr('Reprendre comme brouillon')}</Button>}</li>)}</ul>
-        ) : <Empty>{tr('Chaque publication sera conservée ici.')}</Empty>}
-      </Loader>
-    </Modal>
-  );
 }
 
 function SaveTemplate({ content, onClose }: { content: Content; onClose: () => void }) {
@@ -182,7 +169,7 @@ export default function Editor() {
         <Resizer panel="inspector" width={inspectorWidth} onChange={setInspectorWidth} />
         <Inspector errors={errors} />
       </div>
-      {modal === 'revisions' && <Revisions id={id} onClose={() => setModal(null)} onRestore={async (rev) => { setModal(null); await act(`restore/${rev}`, tr('Version reprise comme brouillon')); }} />}
+      {modal === 'revisions' && <Revisions url={`pages/${id}/revisions`} action={tr('Reprendre comme brouillon')} onClose={() => setModal(null)} onRestore={async (rev) => { setModal(null); await act(`restore/${rev}`, tr('Version reprise comme brouillon')); }} />}
       <InsertTemplate />
       {modal === 'template' && <SaveTemplate content={content} onClose={() => setModal(null)} />}
     </div>

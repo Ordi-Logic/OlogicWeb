@@ -15,6 +15,7 @@ import { createT, type T } from '@ologic/shared';
 import { headerLang } from '../i18n';
 import { assertNoTranslation, hasTranslations, isLinked } from '../translations';
 import { recordMove } from '../redirects';
+import { keepPostRevision, listRevisions } from '../revisions';
 
 type Resource = Exclude<keyof Docs, 'pages'>;
 interface Options<C extends Resource> {
@@ -24,8 +25,10 @@ interface Options<C extends Resource> {
   /** Transformation avant écriture; `prev` est null à la création. */
   before?: (next: Docs[C], prev: Docs[C] | null, userName: string) => Promise<Docs[C]> | Docs[C];
   beforeDelete?: (id: string, userName: string) => Promise<void>;
+  /** Après une création enregistrée. */
+  created?: (doc: Docs[C], userName: string) => Promise<void>;
   /** Après une modification enregistrée. */
-  after?: (next: Docs[C], prev: Docs[C]) => Promise<void>;
+  after?: (next: Docs[C], prev: Docs[C], userName: string) => Promise<void>;
   view?: (doc: Docs[C]) => Docs[C];
   /** Valeurs par défaut calculées à la création. */
   fill?: (body: Record<string, unknown>) => Record<string, unknown>;
@@ -73,6 +76,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       keepLink(name, doc, null);
       const ready = o.before ? await o.before(doc, null, req.user!.name) : doc;
       await col.insertOne(ready);
+      await o.created?.(ready, req.user!.name);
       return view(ready);
     });
     app.put<{ Params: { id: string }; Body: Record<string, unknown> }>(`${url}/:id`, write, async (req) => {
@@ -85,7 +89,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       // La date dans le filtre départage deux enregistrements simultanés.
       const { matchedCount } = await col.replaceOne(stamp ? { _id: prev._id, updatedAt: stamp } : { _id: prev._id }, ready);
       if (stamp && !matchedCount) throw stale((await col.findOne({ _id: prev._id }) as { updatedAt?: string } | null)?.updatedAt);
-      await o.after?.(ready, prev);
+      await o.after?.(ready, prev, req.user!.name);
       return view(ready);
     });
     app.delete<{ Params: { id: string } }>(`${url}/:id`, write, async (req) => {
@@ -188,8 +192,10 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       const post = await store.posts.findOne({ _id: id });
       if (post) await toTrash(store, { collection: 'posts', doc: post }, userName);
     },
-    after: async (next, prev) => {
+    created: (post, userName) => keepPostRevision(store, post, null, userName),
+    after: async (next, prev, userName) => {
       if (prev.status === 'published') await recordMove(store, 'posts', next._id, prev.lang, prev.slug, next.slug);
+      await keepPostRevision(store, next, prev, userName);
     },
     before: (next, prev, userName) => {
       const now = new Date().toISOString();
@@ -197,6 +203,13 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       const since = next.startDate > now.slice(0, 10) ? `${next.startDate}T12:00:00.000Z` : now;
       return { ...next, category: undefined, author: next.author || prev?.author || userName, publishedAt: next.publishedAt ?? (next.status === 'published' ? since : null) };
     },
+  });
+
+  app.get<{ Params: { id: string } }>('/api/posts/:id/revisions', { config: { access: 'lecture' } }, (req) => listRevisions(store, req.params.id));
+  app.get<{ Params: { id: string; rev: string } }>('/api/posts/:id/revisions/:rev', { config: { access: 'lecture' } }, async (req) => {
+    const rev = await store.revisions.findOne({ _id: req.params.rev, pageId: req.params.id });
+    if (!rev) throw notFound('Révision');
+    return rev.content;
   });
 
   app.get('/api/templates/builtin', { config: { access: 'lecture' } }, () => builtinTemplates);
