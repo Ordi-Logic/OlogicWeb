@@ -10,3 +10,4 @@ export * from './templates';
 export * from './categories';
 export { menuNodes } from './menu';
 export { Field } from './form';
+export { PollView } from './poll';

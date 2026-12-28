@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { BlockDefinition, BlockField, ItemField } from '@ologic/blocks';
-import { categoryTree, type Category, type Form, type Menu } from '@ologic/shared';
+import { categoryTree, type Category, type Form, type Menu, type Poll } from '@ologic/shared';
 import { useApi } from '../api';
 import { ColorInput } from '../components/ColorInput';
 import { LinkInput } from '../components/LinkInput';
@@ -74,6 +74,7 @@ function ItemsField({ f, value, onChange }: { f: Extract<BlockField, { kind: 'it
 function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; value: unknown; onChange: (v: unknown) => void; blockId: string; readOnly?: boolean }) {
   const menus = useApi<Menu[]>('menus', f.kind === 'menu');
   const forms = useApi<Form[]>('forms', f.kind === 'form');
+  const polls = useApi<Poll[]>('polls', f.kind === 'poll');
   const categories = useApi<Category[]>('categories', f.kind === 'category');
   const text = String(value ?? '');
   const named = (list?: { _id: string; name: string }[]) => [{ value: '', label: tr('Aucun') }, ...(list ?? []).map((m) => ({ value: m._id, label: m.name }))];
@@ -92,6 +93,7 @@ function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; v
     case 'color': return <ColorInput label={f.label} value={text} onChange={onChange} />;
     case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data?.filter((m) => !m.translationOf))} onChange={onChange} />;
     case 'form': return <SelectField label={f.label} value={text} options={named(forms.data)} onChange={onChange} />;
+    case 'poll': return <SelectField label={f.label} value={text} options={named(polls.data)} onChange={onChange} />;
     case 'category': {
       const options = categoryTree(categories.data ?? []).map(({ category, depth }) => ({ value: category._id, label: `${depth ? '— ' : ''}${category.name}` }));
       // Les blocs enregistrés avant les identifiants désignent la catégorie par son nom.

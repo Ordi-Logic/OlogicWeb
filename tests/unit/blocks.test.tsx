@@ -261,3 +261,23 @@ describe('mise en page du jour', () => {
     expect(out.sections[0].blocks[0].props.items).toEqual([]);
   });
 });
+
+describe('sondage', () => {
+  const def = { _id: 's1', name: 'Sortie', description: '', fields: [{ id: 'q', name: 'jour', type: 'radio' as const, label: 'Quel jour?', required: false, placeholder: '', help: '', options: ['Samedi', 'Dimanche'], half: false }], access: 'public' as const, results: 'voted' as const, open: true, closesOn: '', createdAt: '', updatedAt: '' };
+  const show = (extra: Partial<RenderContext> = {}, poll: Partial<typeof def> = {}) => html('poll', { pollId: 's1' }, { polls: [{ ...def, ...poll }], ...extra });
+
+  it('propose les choix, avec le captcha pour un visiteur seulement', () => {
+    expect(show()).toContain('data-captcha="/sondages/s1/captcha"');
+    expect(show({ viewer: { name: 'Ada' } })).not.toContain('data-captcha');
+  });
+  it('invite à se connecter pour un sondage des membres', () => {
+    const out = show({}, { access: 'members' as never });
+    expect(out).toContain('Connectez-vous pour voter.');
+    expect(out).not.toContain('<form');
+  });
+  it('montre les résultats reçus et la clôture', () => {
+    const results = { total: 4, counts: { jour: [3, 1] }, answered: { jour: 4 } };
+    expect(show({ pollStates: { s1: { voted: true, results } } })).toContain('75 % (3)');
+    expect(show({}, { closesOn: '2026-06-14' })).toContain('Ce sondage est terminé.');
+  });
+});

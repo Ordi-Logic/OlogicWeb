@@ -2,7 +2,7 @@
 // modèles traduits sont des documents à part, marqués `lang` et `translationOf`; l'original n'a ni l'un ni l'autre.
 // Les catégories, formulaires et entrées gardent leur traduction dans `translations`.
 import { langOf, type Lang } from './i18n';
-import type { Activity, Category, FieldTexts, Form, FormField, Settings } from './schema/documents';
+import type { Activity, Category, FieldTexts, Form, FormField, Poll, Settings } from './schema/documents';
 
 export const otherLang = (lang: Lang): Lang => (lang === 'fr' ? 'en' : 'fr');
 export const mainLang = (settings: Pick<Settings, 'language'>): Lang => langOf(settings.language);
@@ -39,6 +39,12 @@ const localFields = (fields: FormField[], texts: FieldTexts = {}): FormField[] =
 export function localActivity<A extends Pick<Activity, 'title' | 'place' | 'description' | 'translations'> & { fields?: FormField[] }>(activity: A, lang: Lang | null): A {
   const own = lang ? activity.translations?.[lang] : undefined;
   return own ? { ...activity, title: own.title || activity.title, place: own.place || activity.place, description: own.description || activity.description, fields: localFields(activity.fields ?? [], own.fields) } : activity;
+}
+
+export function localPoll(poll: Poll, lang: Lang | null): Poll {
+  const own = lang ? poll.translations?.[lang] : undefined;
+  if (!own) return poll;
+  return { ...poll, name: own.name || poll.name, description: own.description || poll.description, fields: localFields(poll.fields, own.fields) };
 }
 
 /** Formulaire affiché dans une langue. Les valeurs des choix restent celles d'origine; seuls leurs libellés changent. */

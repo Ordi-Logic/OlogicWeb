@@ -252,7 +252,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
 }
 
 /* ---------- Import et export ---------- */
-const NAMES: Record<string, string> = { site: tr('Site complet'), themes: tr('Thèmes'), categories: tr('Catégories'), menus: tr('Menus'), forms: tr('Formulaires'), contentTypes: tr('Collections'), entries: tr('Entrées'), dataSources: tr('Sources d\'API'), blockTemplates: tr('Blocs modèles'), templates: tr('Modèles de page'), posts: tr('Articles'), pages: tr('Pages') };
+const NAMES: Record<string, string> = { site: tr('Site complet'), themes: tr('Thèmes'), categories: tr('Catégories'), menus: tr('Menus'), forms: tr('Formulaires'), polls: tr('Sondages'), contentTypes: tr('Collections'), entries: tr('Entrées'), dataSources: tr('Sources d\'API'), blockTemplates: tr('Blocs modèles'), templates: tr('Modèles de page'), posts: tr('Articles'), pages: tr('Pages') };
 interface Backup { _id: string; createdAt: string; size: number; reason: string }
 
 function FullBackup() {

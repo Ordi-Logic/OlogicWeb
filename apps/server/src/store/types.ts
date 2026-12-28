@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux deux modes (MongoDB et fichiers). Seules les opérations dont le CMS se sert sont
@@ -20,6 +20,9 @@ export interface RevisionDoc { _id: string; pageId: string; content: Page['draft
 /** Page ou article supprimé, gardé le temps de pouvoir le restaurer. `_id` : « collection:identifiant ». */
 export type TrashDoc = { _id: string; deletedAt: string; by: string } & ({ collection: 'pages'; doc: Page } | { collection: 'posts'; doc: Post });
 export interface SubmissionDoc { _id: string; formId: string; values: Record<string, unknown>; page: string; createdAt: string }
+
+/** Vote d'un sondage. Pour un membre, `_id` est une empreinte du sondage et du compte : un seul vote, sans dire de qui. */
+export interface PollVoteDoc { _id: string; pollId: string; values: Record<string, unknown>; createdAt: string }
 
 /**
  * `token` et `reminderToken` : empreintes des liens d'annulation envoyés par courriel; `lang` : langue des courriels.
@@ -105,6 +108,8 @@ export interface Store {
   forms: Collection<Form>;
   submissions: Collection<SubmissionDoc>;
   captchas: Collection<CaptchaDoc>;
+  polls: Collection<Poll>;
+  pollVotes: Collection<PollVoteDoc>;
   activities: Collection<Activity>;
   registrations: Collection<RegistrationDoc>;
   mailings: Collection<MailingDoc>;
@@ -139,6 +144,8 @@ export function withCollections(core: Core): Store {
     forms: core.collection('forms'),
     submissions: core.collection('submissions'),
     captchas: core.collection('captchas'),
+    polls: core.collection('polls'),
+    pollVotes: core.collection('pollVotes'),
     activities: core.collection('activities'),
     registrations: core.collection('registrations'),
     mailings: core.collection('mailings'),

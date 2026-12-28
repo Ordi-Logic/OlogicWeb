@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { Activity, Block, BlockTemplate, Category, Form, Lang, Menu } from '@ologic/shared';
+import type { Activity, Block, BlockTemplate, Category, Form, Lang, Menu, Poll, PollState } from '@ologic/shared';
 
 export type BlockFieldKind =
-  | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'color' | 'category' | 'date' }
+  | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'poll' | 'color' | 'category' | 'date' }
   | { kind: 'number'; min: number; max: number }
   | { kind: 'select'; options: { value: string; label: string }[] }
   | { kind: 'images' }
@@ -53,6 +53,9 @@ export interface RenderContext {
   menus: Menu[];
   forms: Form[];
   posts: PostSummary[];
+  polls?: Poll[];
+  /** Ce que la personne courante voit des sondages affichés; absent dans l'éditeur. */
+  pollStates?: Record<string, PollState>;
   categories: CategoryRef[];
   activities?: ActivitySummary[];
   /** Sert à déplier les blocs modèles. */

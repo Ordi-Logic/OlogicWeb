@@ -14,14 +14,16 @@ export const publicLayout = (layout: Layout): Layout => ({
 });
 export const publicContent = <C extends Content | null>(content: C): C => content && { ...content, layout: publicLayout(content.layout) };
 
-const hasForm = (layout: Layout, formId: string) => allBlocks(layout).some((b) => b.type === 'form' && b.props.formId === formId);
+/** Blocs qui reçoivent des envois, avec la propriété qui désigne leur cible. */
+const TARGETS = { form: 'formId', poll: 'pollId' } as const;
+const has = (layout: Layout, type: keyof typeof TARGETS, id: string) => allBlocks(layout).some((b) => b.type === type && b.props[TARGETS[type]] === id);
 
 /**
- * Vrai si le formulaire n'est publié que dans du contenu réservé. Les mises en page reçues sont déjà dépliées;
+ * Vrai si le formulaire ou le sondage n'est publié que dans du contenu réservé. Les mises en page reçues sont déjà dépliées;
  * `open` contient celles des articles en ligne, qui ne sont jamais réservés.
  */
-export function isReservedForm(pages: Page[], open: Layout[], formId: string): boolean {
-  if (open.some((l) => hasForm(publicLayout(l), formId))) return false;
-  const shown = pages.filter((p) => p.published && hasForm(p.published.layout, formId));
-  return shown.length > 0 && shown.every((p) => (p.kind === 'page' && p.published!.visibility === 'members') || !hasForm(publicLayout(p.published!.layout), formId));
+export function isReserved(pages: Page[], open: Layout[], type: keyof typeof TARGETS, id: string): boolean {
+  if (open.some((l) => has(publicLayout(l), type, id))) return false;
+  const shown = pages.filter((p) => p.published && has(p.published.layout, type, id));
+  return shown.length > 0 && shown.every((p) => (p.kind === 'page' && p.published!.visibility === 'members') || !has(publicLayout(p.published!.layout), type, id));
 }

@@ -14,7 +14,7 @@ export class HttpError extends Error {
 }
 const format = (lang: Lang, key: string, params?: ErrorParams) => translate(lang, key, typeof params === 'function' ? params(createT(lang), lang) : params);
 
-export const notFound = (what: 'Élément' | 'Activité' | 'Inscription' | 'Page' | 'Article' | 'Formulaire' | 'Réponse' | 'Redirection' | 'Utilisateur' | 'Révision' | 'Fichier' | 'Collection' | 'Document' | 'Sauvegarde' | 'Élément de la corbeille' | 'Modèle' = 'Élément') =>
+export const notFound = (what: 'Élément' | 'Activité' | 'Inscription' | 'Page' | 'Article' | 'Formulaire' | 'Réponse' | 'Redirection' | 'Utilisateur' | 'Révision' | 'Fichier' | 'Collection' | 'Document' | 'Sauvegarde' | 'Élément de la corbeille' | 'Modèle' | 'Sondage' = 'Élément') =>
   new HttpError(404, '{what} introuvable', undefined, (t) => ({ what: t(what) }));
 
 /** Exécute les opérations une à la fois : utile aux règles qui portent sur plusieurs documents. */

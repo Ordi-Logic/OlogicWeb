@@ -23,7 +23,7 @@ export function nameFields(fields: FormField[]): FormField[] {
 
 export const showValue = (v: unknown) => (Array.isArray(v) ? v.join(', ') : v === true ? tr('Oui') : v === false ? tr('Non') : String(v ?? ''));
 
-function FieldEditor({ f, onChange, onMove, onRemove }: { f: FormField; onChange: (f: FormField) => void; onMove: (by: number) => void; onRemove: () => void }) {
+function FieldEditor({ f, types, onChange, onMove, onRemove }: { f: FormField; types: readonly FormField['type'][]; onChange: (f: FormField) => void; onMove: (by: number) => void; onRemove: () => void }) {
   // Texte brut pendant la saisie : une ligne vide en cours de frappe ne doit pas disparaître.
   const [options, setOptions] = useState(f.options.join('\n'));
   return (
@@ -31,7 +31,7 @@ function FieldEditor({ f, onChange, onMove, onRemove }: { f: FormField; onChange
       <legend>{f.label || tr('Nouveau champ')}</legend>
       <div className="two">
         <TextField label={tr('Libellé')} value={f.label} onChange={(label) => onChange({ ...f, label })} />
-        <SelectField label={tr('Type')} value={f.type} options={FORM_FIELD_TYPES.map((t) => ({ value: t, label: TYPES[t] }))} onChange={(type) => onChange({ ...f, type: type as FormField['type'] })} />
+        <SelectField label={tr('Type')} value={f.type} options={types.map((t) => ({ value: t, label: TYPES[t] }))} onChange={(type) => onChange({ ...f, type: type as FormField['type'] })} />
         {!['radio', 'checkbox', 'checkboxes', 'date'].includes(f.type) && <TextField label={tr('Texte indicatif')} value={f.placeholder} onChange={(placeholder) => onChange({ ...f, placeholder })} />}
         <TextField label={tr('Aide sous le champ')} value={f.help} onChange={(help) => onChange({ ...f, help })} />
       </div>
@@ -44,14 +44,14 @@ function FieldEditor({ f, onChange, onMove, onRemove }: { f: FormField; onChange
   );
 }
 
-export function FieldList({ fields, onChange }: { fields: FormField[]; onChange: (fields: FormField[]) => void }) {
+export function FieldList({ fields, types = FORM_FIELD_TYPES, onChange }: { fields: FormField[]; types?: readonly FormField['type'][]; onChange: (fields: FormField[]) => void }) {
   const add = (type: FormField['type']) => onChange([...fields, { id: newId(), name: '', type, label: TYPES[type], required: false, placeholder: '', help: '', options: HAS_OPTIONS.includes(type) ? [tr('Option 1'), tr('Option 2')] : [], half: false }]);
   return (
     <>
-      {fields.map((f, i) => <FieldEditor key={f.id} f={f} onChange={(x) => onChange(fields.map((y) => (y.id === x.id ? x : y)))} onMove={(by) => onChange(moveItem(fields, i, by))} onRemove={() => onChange(fields.filter((y) => y.id !== f.id))} />)}
+      {fields.map((f, i) => <FieldEditor key={f.id} f={f} types={types} onChange={(x) => onChange(fields.map((y) => (y.id === x.id ? x : y)))} onMove={(by) => onChange(moveItem(fields, i, by))} onRemove={() => onChange(fields.filter((y) => y.id !== f.id))} />)}
       {!fields.length && <Empty>{tr('Ajoutez un premier champ.')}</Empty>}
       <h3>{tr('Ajouter un champ')}</h3>
-      <div className="chips">{FORM_FIELD_TYPES.map((t) => <Button key={t} icon={<Plus size={14} />} onClick={() => add(t)}>{TYPES[t]}</Button>)}</div>
+      <div className="chips">{types.map((t) => <Button key={t} icon={<Plus size={14} />} onClick={() => add(t)}>{TYPES[t]}</Button>)}</div>
     </>
   );
 }

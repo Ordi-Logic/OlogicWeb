@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role } from '@ologic/shared';
+import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role, type Poll } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { toCsv } from '../csv';
 import { HttpError, notFound } from '../errors';
 import type { Activities } from '../activities';
+import { assertVotedQuestionsKept } from '../polls';
 import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../normalize';
 import { getSettings } from '../render/context';
 import { toTrash } from '../trash';
@@ -132,6 +133,14 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   resource('forms', {
     write: 'ecriture',
     beforeDelete: async (id) => void (await store.submissions.deleteMany({ formId: id })),
+  });
+  resource('polls', {
+    write: 'ecriture',
+    before: async (next: Poll, prev) => {
+      if (prev) await assertVotedQuestionsKept(store, prev, next);
+      return next;
+    },
+    beforeDelete: async (id) => void (await store.pollVotes.deleteMany({ pollId: id })),
   });
   resource('activities', {
     write: 'ecriture',

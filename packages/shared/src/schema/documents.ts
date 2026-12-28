@@ -242,6 +242,33 @@ export const zForm = z.object({
 });
 export type Form = z.infer<typeof zForm>;
 
+/* ---------- Sondages ---------- */
+export const POLL_FIELD_TYPES = ['radio', 'checkboxes', 'select', 'text', 'textarea'] as const satisfies readonly (typeof FORM_FIELD_TYPES)[number][];
+/** Questions dont les réponses se comptent, et dont le résultat peut être montré au public. */
+export const isChoice = (f: Pick<FormField, 'type'>) => f.type === 'radio' || f.type === 'checkboxes' || f.type === 'select';
+export const POLL_ACCESS = ['members', 'public'] as const;
+/** Quand les résultats sont montrés : après son vote, après la clôture, ou jamais. */
+export const POLL_RESULTS = ['voted', 'closed', 'never'] as const;
+export const zPoll = z.object({
+  _id: zId,
+  name: zName,
+  description: z.string().max(2000).default(''),
+  fields: zFormFields(30).refine((list) => list.every((f) => (POLL_FIELD_TYPES as readonly string[]).includes(f.type)), 'Type de question non permis').refine((list) => list.every((f) => !isChoice(f) || f.options.length), 'Une question à choix a besoin d’au moins un choix'),
+  access: z.enum(POLL_ACCESS).default('members'),
+  results: z.enum(POLL_RESULTS).default('voted'),
+  open: z.boolean().default(true),
+  /** Dernier jour pour voter; vide : sans limite. */
+  closesOn: z.union([z.literal(''), z.iso.date('Date invalide')]).default(''),
+  translations: byLang(z.object({ name: z.string().max(200).default(''), description: z.string().max(2000).default(''), fields: zFieldTexts })),
+  ...zStamps,
+});
+export type Poll = z.infer<typeof zPoll>;
+export const pollOpen = (p: Pick<Poll, 'open' | 'closesOn'>, today: string) => p.open && (!p.closesOn || today <= p.closesOn);
+/** `counts` : votes de chaque choix, par nom technique de question et dans l'ordre des choix. `answered` : votes ayant répondu à la question. */
+export interface PollTally { total: number; counts: Record<string, number[]>; answered: Record<string, number> }
+/** Ce que la personne courante peut voir d'un sondage; `results` : null tant qu'ils ne lui sont pas montrés. */
+export interface PollState { voted: boolean; results: PollTally | null }
+
 /* ---------- Activités ---------- */
 export const ACTIVITY_ACCESS = ['members', 'public'] as const;
 export const zActivity = z

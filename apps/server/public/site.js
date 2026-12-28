@@ -398,6 +398,8 @@ document.addEventListener('submit', async (e) => {
     const res = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body: data });
     const body = await res.json();
     if (res.ok) {
+      // Un vote change ce que la page montre.
+      if (body.reload) return location.reload();
       form.reset();
       show('ok', body.message);
     } else {

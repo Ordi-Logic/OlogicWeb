@@ -14,6 +14,7 @@ const READ_ONLY: Record<string, string> = {
   users: 'Utilisez la page Utilisateurs pour modifier les comptes',
   revisions: 'Les révisions ne sont pas modifiables',
   submissions: 'Les réponses se gèrent dans Formulaires',
+  pollVotes: 'Les votes se gèrent dans Sondages',
   trash: 'Utilisez la page Corbeille',
   registrations: 'Les inscriptions se gèrent dans Activités',
   mailings: 'Les envois se gèrent dans Courriels',

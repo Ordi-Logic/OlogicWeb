@@ -45,6 +45,7 @@ export async function exportData(store: Store, scope: 'site' | TransferCollectio
         text += JSON.stringify(used);
       }
       data.forms = await docsOf(store, 'forms', { _id: { $in: refs('formId') } });
+      data.polls = await docsOf(store, 'polls', { _id: { $in: refs('pollId') } });
       data.menus = await docsOf(store, 'menus', withTranslations(refs('menuId')));
     }
     // Les articles et les menus emportent les catégories qu'ils citent, parents compris.

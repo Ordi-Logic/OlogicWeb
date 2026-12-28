@@ -1,5 +1,5 @@
 import { collectHeadings, dateVars, expandLayout, fillPost, type ActivitySummary, type PageRef, type RenderContext } from '@ologic/blocks';
-import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localSettings, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localPoll, localSettings, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -68,10 +68,11 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
   const second = lang && lang === bilingual ? lang : null;
   const local = second ? localSettings(settings, second) : settings;
   const today = dayIn(local.timeZone);
-  const [pages, menus, forms, posts, categories, blockTemplates, activities] = await Promise.all([
+  const [pages, menus, forms, polls, posts, categories, blockTemplates, activities] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, lang: 1, translationOf: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
     store.forms.find().toArray(),
+    store.polls.find().toArray(),
     store.posts.find({ ...onlinePosts(settings), ...inLang(second) }, { projection: { html: 0, layout: 0 } }).sort({ publishedAt: -1 }).limit(1000).toArray(),
     store.categories.find().sort({ name: 1 }).toArray(),
     blockTemplatesFor(store, second),
@@ -94,6 +95,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     // La lecture complète les menus enregistrés avant l'ajout de nouveaux réglages.
     menus: translated(menus.map((m) => zMenu.parse(m)), second).map((m) => (mode === 'edit' ? m : menuFor(m, Boolean(viewer)))),
     forms: forms.map((f) => localForm(f, second)),
+    polls: polls.map((p) => localPoll(p, second)),
     blockTemplates,
     activities,
     posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => fillPost({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt }, vars)),

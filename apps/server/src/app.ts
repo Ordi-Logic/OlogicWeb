@@ -8,6 +8,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { ZodError } from 'zod';
 import { createActivities, registerActivities } from './activities';
+import { createPolls, registerPolls } from './polls';
 import { createMailings, MAIL_INTERVAL, registerMailings } from './mailings';
 import { registerAuth } from './auth/plugin';
 import { createBackups, registerBackups, type Backups } from './backup';
@@ -91,6 +92,8 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   const activities = createActivities(store, env, mailer, app.log);
   registerResources(app, store, data, activities);
   registerActivities(app, store, activities);
+  const polls = createPolls(store);
+  registerPolls(app, store, polls);
   const calendar = createGoogleCalendar(store, env, activities, app.log);
   registerGoogleCalendar(app, calendar);
   calendar.start(CALENDAR_INTERVAL);
@@ -125,6 +128,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings);
+  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls);
   return app;
 }

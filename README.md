@@ -167,6 +167,18 @@ Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un 
 
 Dans l'éditeur d'un formulaire, « Captcha anti-robot » ajoute une vérification invisible : à l'envoi, le navigateur résout un petit calcul que le serveur contrôle, sans service tiers ni clé. Elle arrête les robots simples, pas une attaque qui vise le site, et demande JavaScript. Elle s'ajoute au champ piège et à la limite de 8 envois par minute.
 
+### Sondages
+
+Dans « Sondages », créez un sondage d'une ou plusieurs questions (choix unique, choix multiples, liste déroulante, texte court ou long), puis placez le bloc **Sondage** dans une page ou un article. Chaque sondage a aussi sa page, `/sondages/<identifiant>`.
+
+Chaque sondage règle **qui peut voter** (les membres connectés ou tout le monde), **quand les résultats sont montrés** (après avoir voté, après la clôture ou jamais) et la fin du vote (case « Vote ouvert » ou dernier jour). Un sondage publié seulement dans du contenu réservé reste réservé aux membres.
+
+- Un membre vote une fois par compte.
+- Un visiteur vote une fois par navigateur, grâce à un témoin `ol_poll_…` conservé un an, après la vérification anti-robot (JavaScript requis). Effacer ses témoins ou changer de navigateur permet de voter de nouveau : ne vous en servez pas pour une décision qui engage.
+- Le vote est définitif. Les votes ne gardent ni le nom ni l'adresse IP; les réponses en texte libre ne paraissent que dans l'administration.
+
+Une fois des votes reçus, on peut ajouter des questions ou des choix, mais pas retirer ni renommer ceux qui existent : « Remettre à zéro », dans les résultats, efface d'abord les votes. Les votes, comme les réponses aux formulaires, ne sont pas dans l'export JSON.
+
 ### Activités et inscriptions
 
 Les activités se créent dans « Activités » : date, lieu, nombre de places (0 : illimité), dernier jour pour s'inscrire, et qui peut s'inscrire (les membres seulement, ou tout le monde avec un nom et un courriel). Pour les afficher, réglez « Origine des événements » d'un bloc Agenda sur « Activités ». Chaque activité a sa page `/activite/identifiant`. Les activités réservées aux membres sont visibles de tous ; seule l'inscription est réservée.
@@ -330,7 +342,7 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 |---|---|
 | Membre du site | Voir le contenu réservé du site. Aucun accès à l'administration |
 | Lecture | Consulter l'administration, les brouillons et le contenu |
-| Écriture | Créer, modifier et publier pages, articles, catégories, médias, menus, formulaires et entrées; voir les réponses aux formulaires |
+| Écriture | Créer, modifier et publier pages, articles, catégories, médias, menus, formulaires, sondages et entrées; voir les réponses aux formulaires et les résultats des sondages |
 | Administrateur | Tout, dont utilisateurs, thèmes, CSS du site, réglages, collections, API, base de données et import |
 
 Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse de démarrer si une route l'oublie.
