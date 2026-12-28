@@ -12,7 +12,8 @@ try {
   const { values } = parseArgs({ options: { email: { type: 'string' }, 'disable-2fa': { type: 'boolean', default: false } } });
   if (!values.email) throw new Error(USAGE);
   const env = readEnv();
-  if (!env.mongoUri && !existsSync(env.dataDir)) throw new Error(`Le dossier de données ${env.dataDir} n'existe pas.`);
+  if (env.sqlitePath && !existsSync(env.sqlitePath)) throw new Error(`La base SQLite ${env.sqlitePath} n'existe pas.`);
+  if (!env.mongoUri && !env.sqlitePath && !existsSync(env.dataDir)) throw new Error(`Le dossier de données ${env.dataDir} n'existe pas.`);
   store = await openStore(env);
   const result = await resetPassword(store, values.email, { disable2fa: values['disable-2fa'] });
   console.log(`Compte : ${result.email}\nNouveau mot de passe : ${result.password}\nChangez-le dans « Mon compte » après la connexion.`);

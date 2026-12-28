@@ -3,37 +3,18 @@ import { createReadStream, readFileSync } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, writeFile, type FileHandle } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Writable } from 'node:stream';
-import { isDeepStrictEqual } from 'node:util';
-import { Query } from 'mingo';
 import { BSON } from 'mongodb';
-import { HttpError } from '../errors';
-import { BUCKETS, CACHE_BUCKET, withCollections, type Bucket, type Collection, type Cursor, type Doc, type Filter, type FindOptions, type Sort, type Store, type StoredFile, type Update } from './types';
+import { copy, cursor, duplicate, idKey, isBucket, memoryStore, NAME_RE, queue, type Persist } from './memory';
+import { CACHE_BUCKET, type Bucket, type Doc, type Store, type StoredFile } from './types';
 
 /*
- * Mode fichiers : un dossier par collection, un fichier JSON par document. Les documents sont chargés en mémoire à
- * l'ouverture ; chaque écriture passe d'abord par le disque. Un seul processus peut utiliser un dossier à la fois.
+ * Mode fichiers : un dossier par collection, un fichier JSON par document (voir `memory.ts`).
  */
 
-const { EJSON, ObjectId } = BSON;
-const NAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,100}$/;
-/** Équivalents des index uniques de MongoDB. */
-const UNIQUE: Record<string, string[]> = { users: ['email'], pages: ['slug', 'lang'], posts: ['slug', 'lang'], categories: ['slug'] };
-/** Collections listées même vides, comme dans MongoDB où leurs index les créent. */
-const INDEXED = ['users', 'pages', 'posts', 'categories', 'entries', 'submissions', 'revisions', 'registrations', 'pollVotes'];
-const PURGE_MS = 3600_000;
+const { EJSON } = BSON;
 
-/** Copie un document sans ses champs `undefined`, comme le pilote MongoDB réglé avec `ignoreUndefined`. */
-function copy<T>(v: T): T {
-  if (Array.isArray(v)) return v.map(copy) as T;
-  if (v instanceof Date) return new Date(v) as T;
-  if (v === null || typeof v !== 'object' || (Object.getPrototypeOf(v) !== Object.prototype && Object.getPrototypeOf(v) !== null)) return v;
-  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, copy(x)])) as T;
-}
-
-const idKey = (id: unknown): string => EJSON.stringify({ id }, { relaxed: true });
 /** Nom de fichier sûr : l'identifiant lui-même s'il est simple, sinon son empreinte. */
 const fileName = (id: unknown): string => (typeof id === 'string' && /^[a-z0-9_][a-z0-9_-]{0,99}$/.test(id) ? id : `~${createHash('sha256').update(idKey(id)).digest('hex').slice(0, 40)}`);
-const duplicate = (what: string) => Object.assign(new Error(`Valeur en double : ${what}`), { code: 11000 });
 const isMissing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
 
 const makeDir = (dir: string) => mkdir(dir, { recursive: true, mode: 0o700 });
@@ -49,16 +30,6 @@ async function writeAtomic(path: string, content: string): Promise<void> {
     await rm(tmp, { force: true });
     throw e;
   }
-}
-
-/** Exécute les tâches l'une après l'autre. */
-function queue() {
-  let tail: Promise<unknown> = Promise.resolve();
-  return <T>(task: () => Promise<T>): Promise<T> => {
-    const run = tail.then(task);
-    tail = run.catch(() => undefined);
-    return run;
-  };
 }
 
 async function readDocs(dir: string): Promise<{ file: string; doc: Doc }[]> {
@@ -82,141 +53,23 @@ async function readDocs(dir: string): Promise<{ file: string; doc: Doc }[]> {
   return out;
 }
 
-const matcher = (filter: Filter) => new Query(filter, { scriptEnabled: false });
-
-/** Curseur paresseux : la requête n'est évaluée qu'à la lecture. */
-function cursor<T>(source: () => Doc[], filter: Filter, options: FindOptions = {}): Cursor<T> {
-  let order: Sort | undefined;
-  let skipped = 0;
-  let max = 0;
-  let locale: string | undefined;
-  const run = (): T[] => {
-    let found = new Query(filter, { scriptEnabled: false, ...(locale ? { collation: { locale } } : {}) }).find<Doc>(source());
-    if (order) found = found.sort(order);
-    if (skipped) found = found.skip(skipped);
-    if (max) found = found.limit(max);
-    // La projection vient après le tri, qui peut porter sur un champ non retourné.
-    // Copier d'abord : la projection de mingo modifie les objets imbriqués, ici ceux de la mémoire.
-    const docs = copy(found.all() as Doc[]);
-    return (options.projection ? new Query({}).find(docs, options.projection).all() : docs) as T[];
-  };
-  const self: Cursor<T> = {
-    sort: (s) => ((order = s), self),
-    skip: (n) => ((skipped = n), self),
-    limit: (n) => ((max = n), self),
-    collation: (c) => ((locale = c.locale), self),
-    toArray: async () => run(),
-    hasNext: async () => run().length > 0,
-    async *[Symbol.asyncIterator]() {
-      yield* run();
-    },
-  };
-  return self;
-}
-
-interface Entry { file: string; doc: Doc }
-
-function collection(root: string, name: string, loaded: Entry[]): Collection<Doc> & { size: () => number } {
-  const dir = join(root, name);
-  const items = new Map<string, Entry>(loaded.map((e) => [idKey(e.doc._id), e]));
-  const serial = queue();
-  const unique = UNIQUE[name];
+/** Fichiers d'une collection. Un document déjà lu garde le nom de son fichier. */
+function persister(dir: string, files: Map<string, string>): Persist {
   let made = false;
-
-  const all = () => [...items.values()].map((e) => e.doc);
-  /** Documents visés par un filtre ; la recherche par identifiant ne parcourt pas la collection. */
-  const candidates = (filter: Filter): Doc[] => {
-    const id = filter._id;
-    if (id === undefined || (typeof id !== 'string' && !(id instanceof ObjectId))) return all();
-    const hit = items.get(idKey(id));
-    return hit ? [hit.doc] : [];
-  };
-  const matching = (filter: Filter) => {
-    const query = matcher(filter);
-    return candidates(filter).filter((d) => query.test(d));
-  };
-
-  /** À appeler dans la file d'écriture : vérifie l'unicité, écrit le fichier puis met la mémoire à jour. */
-  async function save(doc: Doc, isNew: boolean): Promise<Doc> {
-    const key = idKey(doc._id);
-    if (isNew && items.has(key)) throw duplicate('_id');
-    // Comme un index unique de MongoDB : un champ absent vaut `null`.
-    const same = (d: Doc) => unique!.every((field) => isDeepStrictEqual(d[field] ?? null, doc[field] ?? null));
-    if (unique && doc[unique[0]] !== undefined && all().some((d) => idKey(d._id) !== key && same(d))) throw duplicate(unique.join(', '));
-    if (!made) {
-      await makeDir(dir);
-      made = true;
-    }
-    const file = items.get(key)?.file ?? fileName(doc._id);
-    await writeAtomic(join(dir, `${file}.json`), EJSON.stringify(doc, undefined, 2, { relaxed: true }));
-    items.set(key, { file, doc });
-    return doc;
-  }
-
-  async function remove(doc: Doc) {
-    const key = idKey(doc._id);
-    await rm(join(dir, `${items.get(key)!.file}.json`), { force: true });
-    items.delete(key);
-  }
-
-  function apply(doc: Doc, update: Update<Doc>, inserting: boolean): Doc {
-    const unknown = Object.keys(update).find((k) => !['$set', '$setOnInsert', '$inc'].includes(k));
-    if (unknown) throw new Error(`Opérateur de mise à jour non pris en charge : ${unknown}`);
-    const next: Doc = { ...doc, ...copy(update.$set), ...(inserting ? copy(update.$setOnInsert) : {}) };
-    for (const [k, n] of Object.entries(update.$inc ?? {})) next[k] = Number(next[k] ?? 0) + n;
-    if (!inserting && !isDeepStrictEqual(next._id, doc._id)) throw new Error('L’identifiant d’un document ne peut pas changer');
-    return next;
-  }
-  /** Document créé par un `upsert` : les égalités du filtre en forment la base. */
-  const seedOf = (filter: Filter): Doc => Object.fromEntries(Object.entries(filter).filter(([k, v]) => !k.startsWith('$') && !(v && Object.getPrototypeOf(v) === Object.prototype)));
-  const withId = (doc: Doc): Doc => (doc._id === undefined ? { _id: new ObjectId(), ...doc } : doc);
-
   return {
-    size: () => items.size,
-    find: (filter = {}, options) => cursor<Doc>(() => candidates(filter), filter, options),
-    findOne: async (filter = {}, options) => (await cursor<Doc>(() => candidates(filter), filter, options).limit(1).toArray())[0] ?? null,
-    insertOne: (doc) => {
-      const value = withId(copy(doc));
-      return serial(() => save(value, true));
+    async put(doc, key) {
+      if (!made) {
+        await makeDir(dir);
+        made = true;
+      }
+      const file = files.get(key) ?? fileName(doc._id);
+      await writeAtomic(join(dir, `${file}.json`), EJSON.stringify(doc, undefined, 2, { relaxed: true }));
+      files.set(key, file);
     },
-    replaceOne: (filter, doc, options) => {
-      const value = copy(doc);
-      return serial(async () => {
-        const [prev] = matching(filter);
-        if (prev) {
-          if (value._id !== undefined && !isDeepStrictEqual(value._id, prev._id)) throw new Error('L’identifiant d’un document ne peut pas changer');
-          await save({ ...value, _id: prev._id }, false);
-        } else if (options?.upsert) await save(withId({ ...seedOf(filter), ...value }), true);
-        return { matchedCount: prev ? 1 : 0 };
-      });
+    async remove(key) {
+      await rm(join(dir, `${files.get(key)!}.json`), { force: true });
+      files.delete(key);
     },
-    updateOne: (filter, update, options) =>
-      serial(async () => {
-        const [prev] = matching(filter);
-        if (prev) {
-          const next = apply(prev, update, false);
-          if (!isDeepStrictEqual(next, prev)) await save(next, false);
-        } else if (options?.upsert) await save(withId(apply(seedOf(filter), update, true)), true);
-      }),
-    findOneAndUpdate: (filter, update) =>
-      serial(async () => {
-        const [prev] = matching(filter);
-        return prev ? copy(await save(apply(prev, update, false), false)) : null;
-      }),
-    deleteOne: (filter) =>
-      serial(async () => {
-        const [doc] = matching(filter);
-        if (doc) await remove(doc);
-        return { deletedCount: doc ? 1 : 0 };
-      }),
-    deleteMany: (filter) =>
-      serial(async () => {
-        const docs = matching(filter);
-        for (const d of docs) await remove(d);
-        return { deletedCount: docs.length };
-      }),
-    countDocuments: async (filter = {}, options) => Math.min(matching(filter).length, options?.limit ?? Infinity),
-    estimatedDocumentCount: async () => items.size,
   };
 }
 
@@ -354,30 +207,21 @@ export async function openFiles(dataDir: string): Promise<Store> {
   await makeDir(root);
   const release = await lock(root);
   try {
-    const isBucket = (name: string) => name === CACHE_BUCKET || (BUCKETS as readonly string[]).includes(name);
-    const collections = new Map<string, ReturnType<typeof collection>>();
+    const loaded = new Map<string, Doc[]>();
+    const files = new Map<string, Map<string, string>>();
     const existing = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory() && NAME_RE.test(d.name) && !isBucket(d.name));
-    for (const { name } of existing) collections.set(name, collection(root, name, await readDocs(join(root, name))));
+    for (const { name } of existing) {
+      const entries = await readDocs(join(root, name));
+      loaded.set(name, entries.map((e) => e.doc));
+      files.set(name, new Map(entries.map((e) => [idKey(e.doc._id), e.file])));
+    }
 
-    const get = (name: string) => {
-      if (!NAME_RE.test(name) || isBucket(name)) throw new HttpError(400, `Nom de collection réservé ou invalide : ${name}`);
-      let c = collections.get(name);
-      if (!c) collections.set(name, (c = collection(root, name, [])));
-      return c;
-    };
-    const purge = () => get('sessions').deleteMany({ expiresAt: { $lte: new Date() } });
-    await purge();
-    const timer = setInterval(() => void purge().catch(() => undefined), PURGE_MS).unref();
-
-    return withCollections({
+    return await memoryStore({
       kind: 'files',
       location: `fichiers dans ${root}`,
-      collection: <T extends object>(name: string) => get(name) as unknown as Collection<T>,
-      listCollections: async () => [...new Set([...INDEXED, ...[...collections].filter(([, c]) => c.size() > 0).map(([name]) => name)])],
-      close: async () => {
-        clearInterval(timer);
-        await release();
-      },
+      loaded,
+      persist: (name) => persister(join(root, name), files.get(name) ?? new Map()),
+      close: release,
       media: await bucket(root, 'media'),
       backups: await bucket(root, 'backups'),
       variants: await bucket(root, CACHE_BUCKET),

@@ -12,6 +12,7 @@ services:
       HOST: 0.0.0.0
       PORT: "3000"
       DATA_DIR: /app/data
+      SQLITE_PATH: ${SQLITE_PATH:+/app/data/ologicweb.db}
       BACKUP_DIR: ${BACKUP_DIR:+/app/backups}
     ports:
       - "${PORT:-3000}:3000"

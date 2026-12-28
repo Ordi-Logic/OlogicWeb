@@ -8,7 +8,7 @@
 .PARAMETER Mode
   native ou docker.
 .PARAMETER Storage
-  files (dossiers de l'application), uri (serveur MongoDB existant) ou container (MongoDB dans Docker).
+  files (dossiers de l'application), sqlite (base SQLite), uri (serveur MongoDB existant) ou container (MongoDB dans Docker).
 .PARAMETER MongoUri
   Adresse d'un serveur MongoDB existant (implique -Storage uri).
 .PARAMETER Port
@@ -23,7 +23,7 @@
 [CmdletBinding()]
 param(
   [ValidateSet('native', 'docker')][string]$Mode,
-  [ValidateSet('files', 'uri', 'container')][string]$Storage,
+  [ValidateSet('files', 'sqlite', 'uri', 'container')][string]$Storage,
   [string]$MongoUri,
   [ValidateRange(1, 65535)][int]$Port,
   [switch]$Service,
@@ -128,6 +128,7 @@ function Set-Configuration {
     Info '.env créé à partir de .env.example'
   } elseif (-not $choice) {
     $current = "les dossiers de l'application"
+    if (Get-EnvValue 'SQLITE_PATH') { $current = 'SQLite' }
     if (Get-EnvValue 'MONGODB_URI') { $current = 'MongoDB' }
     if (Confirm-Step ".env existe (données : $current). Garder ce stockage ?") { $choice = 'keep' }
   }
@@ -136,20 +137,30 @@ function Set-Configuration {
   if (-not $choice) {
     Write-Host 'Où enregistrer les données ?'
     Write-Host "  1) Dans les dossiers de l'application (rien à installer)"
-    Write-Host '  2) Sur un serveur MongoDB existant'
-    if ($Mode -eq 'docker') { Write-Host '  3) Dans un conteneur MongoDB' }
+    Write-Host '  2) Dans une base SQLite, un seul fichier (rien à installer)'
+    Write-Host '  3) Sur un serveur MongoDB existant'
+    if ($Mode -eq 'docker') { Write-Host '  4) Dans un conteneur MongoDB' }
     switch (Ask 'Choix' '1') {
       '1' { $choice = 'files' }
-      '2' { $choice = 'uri' }
-      '3' { $choice = 'container' }
+      '2' { $choice = 'sqlite' }
+      '3' { $choice = 'uri' }
+      '4' { $choice = 'container' }
       default { throw 'Choix invalide.' }
     }
   }
   if ($choice -eq 'container' -and $Mode -ne 'docker') { throw 'Le conteneur MongoDB demande -Mode docker.' }
 
   $before = Get-EnvValue 'MONGODB_URI'
+  $beforeSqlite = Get-EnvValue 'SQLITE_PATH'
   if ($choice -eq 'files') {
     Set-EnvValue 'MONGODB_URI' ''
+    Set-EnvValue 'SQLITE_PATH' ''
+    Set-EnvValue 'COMPOSE_PROFILES' ''
+  } elseif ($choice -eq 'sqlite') {
+    $path = $beforeSqlite
+    if (-not $path) { $path = 'data/ologicweb.db' }
+    Set-EnvValue 'MONGODB_URI' ''
+    Set-EnvValue 'SQLITE_PATH' $path
     Set-EnvValue 'COMPOSE_PROFILES' ''
   } elseif ($choice -eq 'uri') {
     $uri = $MongoUri
@@ -157,11 +168,13 @@ function Set-Configuration {
     if ($uri -notmatch '^mongodb(\+srv)?://') { throw "L'adresse doit commencer par mongodb:// ou mongodb+srv://" }
     if ($uri.Contains("'")) { throw "Encodez l'apostrophe de l'adresse : %27" }
     Set-EnvValue 'MONGODB_URI' "'$uri'"
+    Set-EnvValue 'SQLITE_PATH' ''
     Set-EnvValue 'COMPOSE_PROFILES' ''
   } elseif ($choice -eq 'container') {
     Set-MongoContainer
+    Set-EnvValue 'SQLITE_PATH' ''
   }
-  if ($choice -ne 'keep' -and $before -ne (Get-EnvValue 'MONGODB_URI') -and (Test-Path (Join-Path $AppDir 'data'))) {
+  if ($choice -ne 'keep' -and ($before -ne (Get-EnvValue 'MONGODB_URI') -or $beforeSqlite -ne (Get-EnvValue 'SQLITE_PATH')) -and (Test-Path (Join-Path $AppDir 'data'))) {
     Warn "le stockage change; le contenu existant n'est pas copié (voir « Passer d'un mode à l'autre » dans README.md)."
   }
 
@@ -296,6 +309,14 @@ function Install-Task {
     New-Item -ItemType Directory -Force $data | Out-Null
     Grant-Access $data '(OI)(CI)M'
   }
+  $sqlite = Get-EnvValue 'SQLITE_PATH'
+  if ($sqlite) {
+    # SQLite écrit aussi des fichiers à côté de la base : son dossier doit être modifiable.
+    $folder = Split-Path -Parent ([IO.Path]::GetFullPath((Resolve-AppPath $sqlite)))
+    if ($folder.TrimEnd('\') -eq $AppDir.TrimEnd('\')) { throw 'SQLITE_PATH doit être dans un dossier à part, par exemple data/ologicweb.db.' }
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    Grant-Access $folder '(OI)(CI)M'
+  }
   $backup = Get-EnvValue 'BACKUP_DIR'
   if ($backup) {
     $backup = Resolve-AppPath $backup
@@ -413,6 +434,10 @@ function Install-WithDocker {
   }
 
   Set-Configuration
+  $sqlite = Get-EnvValue 'SQLITE_PATH'
+  if ($sqlite -and $sqlite -ne 'data/ologicweb.db') {
+    Warn "avec Docker, la base SQLite est toujours data/ologicweb.db dans le volume : SQLITE_PATH sert seulement à choisir ce mode."
+  }
   if (-not (Get-EnvValue 'MONGODB_URI') -and (Test-Path (Join-Path $AppDir 'data'))) {
     Warn "le dossier data\ de cette machine n'est pas repris : le conteneur utilise son propre volume (voir README.md)."
   }

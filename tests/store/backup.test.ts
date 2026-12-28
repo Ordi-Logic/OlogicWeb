@@ -7,7 +7,7 @@ import { readEnv, type Env } from '../../apps/server/src/env';
 import { openStore, type Store } from '../../apps/server/src/store';
 import { tempStorage } from '../storage';
 
-describe.each(['mongo', 'files'])('sauvegarde complète (%s)', (mode) => {
+describe.each(['mongo', 'files', 'sqlite'])('sauvegarde complète (%s)', (mode) => {
   let storage: Awaited<ReturnType<typeof tempStorage>>;
   let store: Store;
   let env: Env;

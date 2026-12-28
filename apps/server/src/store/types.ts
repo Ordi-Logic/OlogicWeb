@@ -2,8 +2,8 @@ import type { Readable, Writable } from 'node:stream';
 import type { Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
- * Accès aux données, commun aux deux modes (MongoDB et fichiers). Seules les opérations dont le CMS se sert sont
- * décrites ici, avec le sens qu'elles ont dans MongoDB : toute opération ajoutée doit exister dans les deux.
+ * Accès aux données, commun aux trois modes (MongoDB, fichiers et SQLite). Seules les opérations dont le CMS se sert sont
+ * décrites ici, avec le sens qu'elles ont dans MongoDB : toute opération ajoutée doit exister dans les trois.
  */
 
 export interface UserDoc { _id: string; name: string; email: string; phone?: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null;
@@ -91,7 +91,7 @@ export const BUCKETS = ['media', 'backups'] as const;
 export const CACHE_BUCKET = 'variants';
 
 export interface Store {
-  kind: 'mongo' | 'files';
+  kind: 'mongo' | 'files' | 'sqlite';
   /** Description de l'emplacement des données, pour le journal de démarrage. */
   location: string;
   collection<T extends object = Doc>(name: string): Collection<T>;

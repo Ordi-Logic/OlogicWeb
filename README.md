@@ -1,6 +1,6 @@
 # OlogicWeb
 
-CMS par blocs : un site public rendu par Node.js et une administration protégée, avec éditeur visuel, thèmes, données et export JSON. Le contenu, images comprises, est enregistré au choix dans MongoDB ou dans les dossiers de l'application.
+CMS par blocs : un site public rendu par Node.js et une administration protégée, avec éditeur visuel, thèmes, données et export JSON. Le contenu, images comprises, est enregistré au choix dans MongoDB, dans une base SQLite ou dans les dossiers de l'application.
 
 ## Installation
 
@@ -16,7 +16,7 @@ Sans option, le script pose ses questions. Il peut être relancé : après un `g
 | Linux | Windows | Effet |
 |---|---|---|
 | `--mode native\|docker` | `-Mode` | Type d'installation |
-| `--storage files\|uri\|container` | `-Storage` | Dossiers de l'application, MongoDB existant, ou MongoDB dans un conteneur (Docker) |
+| `--storage files\|sqlite\|uri\|container` | `-Storage` | Dossiers de l'application, base SQLite, MongoDB existant, ou MongoDB dans un conteneur (Docker) |
 | `--mongodb-uri …` | `-MongoUri` | Adresse du serveur MongoDB existant |
 | `--port N` | `-Port` | Port du site (3000) |
 | `--service`, `--no-service` | `-Service`, `-NoService` | Natif : démarrer ou non avec la machine |
@@ -38,7 +38,7 @@ docker compose run --rm app node apps/server/dist/reset-password.js --email adre
 docker compose start app
 ```
 
-Pour reprendre dans Docker le dossier `data/` d'une installation native (mode fichiers), avant de créer un site dans le conteneur, CMS natif arrêté :
+Pour reprendre dans Docker le dossier `data/` d'une installation native (mode fichiers, ou SQLite avec la base `data/ologicweb.db`), avant de créer un site dans le conteneur, CMS natif arrêté :
 
 ```bash
 docker compose stop app
@@ -52,7 +52,7 @@ Il faut Node.js 24.7 ou plus récent. MongoDB (4.4 ou plus récent) est facultat
 
 ```bash
 npm install
-cp .env.example .env      # indiquer MONGODB_URI, ou la laisser vide
+cp .env.example .env      # indiquer MONGODB_URI ou SQLITE_PATH, ou laisser vides
 npm run build
 npm start
 ```
@@ -63,16 +63,18 @@ Au premier démarrage, la console affiche une adresse `/admin/setup` et un jeton
 
 Le choix se fait dans `.env` :
 
-| | MongoDB (`MONGODB_URI` indiquée) | Fichiers (`MONGODB_URI` vide) |
-|---|---|---|
-| À installer | un serveur MongoDB | rien |
-| Emplacement | la base indiquée | `data/`, ou le dossier `DATA_DIR` |
-| Sauvegarde complète | `mongodump` | copie du dossier, CMS arrêté |
-| Convient à | tous les volumes, plusieurs instances | un site petit ou moyen, une seule instance |
+| | MongoDB (`MONGODB_URI`) | SQLite (`SQLITE_PATH`) | Fichiers (les deux vides) |
+|---|---|---|---|
+| À installer | un serveur MongoDB | rien | rien |
+| Emplacement | la base indiquée | le fichier indiqué, ex. `data/ologicweb.db` | `data/`, ou le dossier `DATA_DIR` |
+| Sauvegarde complète | `mongodump` | copie du fichier, CMS arrêté | copie du dossier, CMS arrêté |
+| Convient à | tous les volumes, plusieurs instances | un site petit ou moyen, une seule instance | un site petit ou moyen, une seule instance |
 
-Le démarrage affiche le mode utilisé. Si l'installation vous est proposée de nouveau alors que le site existe, vérifiez `MONGODB_URI` : sans elle, le CMS ouvre le dossier de données.
+Le démarrage affiche le mode utilisé. N'indiquez pas `MONGODB_URI` et `SQLITE_PATH` à la fois. Si l'installation vous est proposée de nouveau alors que le site existe, vérifiez ces deux valeurs : sans elles, le CMS ouvre le dossier de données.
 
 **MongoDB.** Le compte doit pouvoir lire, écrire et créer des index dans la base choisie. Réservez une base au CMS : le navigateur de données montre toutes les collections de cette base aux administrateurs.
+
+**SQLite.** Tout le site, images et sauvegardes internes comprises, tient dans un seul fichier ; SQLite est fourni avec Node.js. Les documents sont chargés en mémoire. Un seul processus peut utiliser la base : arrêtez le CMS avant `reset-password`, `migrate` ou `backup`, et avant d'ouvrir le fichier avec un autre outil. Pour le copier, arrêtez le CMS et prenez aussi les fichiers `-wal` et `-shm` s'il en reste. Gardez-le sur un disque local, pas sur un partage réseau. Il contient les mots de passe hachés et les jetons d'API : ne le publiez pas.
 
 **Fichiers.** Chaque document est un fichier JSON (`data/pages/page-accueil.json`, etc.) ; les images sont dans `data/media`. Tous les documents sont chargés en mémoire. Un seul processus peut utiliser le dossier, et les fichiers ne doivent pas être modifiés à la main pendant que le CMS tourne. Ce dossier contient les mots de passe hachés et les jetons d'API : ne le publiez pas.
 
@@ -81,9 +83,9 @@ Le démarrage affiche le mode utilisé. Si l'installation vous est proposée de 
 La commande copie tout : contenu, images, comptes, réponses aux formulaires et sauvegardes internes (les utilisateurs devront se reconnecter). Elle ne modifie pas la source.
 
 1. Arrêtez le CMS.
-2. Indiquez `MONGODB_URI` dans `.env` (et `DATA_DIR` au besoin).
-3. `npm run build`, puis `npm run migrate -- --to files` ou `npm run migrate -- --to mongo`.
-4. Vers les fichiers, retirez `MONGODB_URI` de `.env`. Redémarrez le CMS.
+2. Indiquez dans `.env` la base de départ ou d'arrivée : `MONGODB_URI`, `SQLITE_PATH`, ou les deux pour passer de l'une à l'autre.
+3. `npm run build`, puis `npm run migrate -- --to files`, `--to sqlite` ou `--to mongo`. La source est l'autre base indiquée, sinon les fichiers ; `--from files|mongo|sqlite` permet de la préciser.
+4. Dans `.env`, ne gardez que la variable du nouveau mode (aucune pour les fichiers). Redémarrez le CMS.
 
 Si la destination contient déjà des données, la commande s'arrête ; `--force` les remplace.
 
@@ -100,14 +102,14 @@ Si la destination contient déjà des données, la commande s'arrête ; `--force
 | `npm run dev` | Serveur sur le port 3000 et administration sur http://localhost:5173/admin/, rechargés à chaque changement |
 | `npm run build` | Compile l'administration et le serveur |
 | `npm start` | Démarre la version compilée |
-| `npm run migrate` | Copie le site de MongoDB vers les fichiers, ou l'inverse |
+| `npm run migrate` | Copie le site d'un mode de stockage à l'autre |
 | `npm run reset-password` | Redonne accès à un compte |
 | `npm run backup`, `npm run restore` | Copie complète du site, et retour à une copie |
 | `npm test` | Tests unitaires et d'API |
 | `npm run test:e2e` | Compile, puis teste dans Chromium (`npx playwright install chromium` la première fois) |
 | `npm run typecheck`, `npm run lint` | Vérifications du code |
 
-Les tests utilisent une base MongoDB ou un dossier temporaire, jamais ceux de `.env`. Les tests d'API passent dans les deux modes ; pour les tests Chromium en mode fichiers : `E2E_STORE=files npm run test:e2e`.
+Les tests utilisent une base MongoDB ou un dossier temporaire, jamais ceux de `.env`. Les tests d'API passent dans les trois modes ; pour les tests Chromium en mode fichiers ou SQLite : `E2E_STORE=files` ou `E2E_STORE=sqlite npm run test:e2e`.
 
 ## Organisation
 

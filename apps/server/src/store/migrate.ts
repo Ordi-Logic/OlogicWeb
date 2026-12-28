@@ -20,7 +20,7 @@ export async function migrate(source: Store, dest: Store, { force = false } = {}
   const names = await collectionsOf(source);
   // Un nom refusé par la destination doit arrêter la copie avant toute écriture.
   for (const name of names) dest.collection(name);
-  if (!(await total(source))) throw new Error(`Rien à copier : la source est vide (${source.location}). Vérifiez MONGODB_URI, MONGODB_DB et DATA_DIR.`);
+  if (!(await total(source))) throw new Error(`Rien à copier : la source est vide (${source.location}). Vérifiez MONGODB_URI, MONGODB_DB, SQLITE_PATH et DATA_DIR.`);
   if (await total(dest)) {
     if (!force) throw new Error(`La destination contient déjà des données (${dest.location}). Ajoutez --force pour les remplacer.`);
     for (const name of await collectionsOf(dest)) await dest.collection(name).deleteMany({});

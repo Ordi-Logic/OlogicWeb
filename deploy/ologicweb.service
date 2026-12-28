@@ -15,8 +15,9 @@ Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
-# Sans MongoDB : seul ce dossier est modifiable. Créez-le avant le premier démarrage et donnez-le à l'utilisateur
-# du service ( install -d -o ologicweb -m 700 /mnt/OlogicWeb/data ). Adaptez le chemin si DATA_DIR est indiqué.
+# Sans MongoDB (fichiers ou SQLite) : seul ce dossier est modifiable. Créez-le avant le premier démarrage et donnez-le à l'utilisateur
+# du service ( install -d -o ologicweb -m 700 /mnt/OlogicWeb/data ). Adaptez le chemin si DATA_DIR est indiqué,
+# et ajoutez le dossier de SQLITE_PATH s'il est ailleurs.
 ReadWritePaths=-/mnt/OlogicWeb/data
 # Avec BACKUP_DIR, ajoutez aussi ce dossier (créé et donné à l'utilisateur du service) :
 #ReadWritePaths=/mnt/sauvegardes/ologicweb

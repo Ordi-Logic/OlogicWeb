@@ -4,8 +4,9 @@ import { resolve } from 'node:path';
 const appRoot = resolve(import.meta.dirname, '../../..');
 
 export interface Env {
-  /** Vide : les données sont enregistrées dans `dataDir`. */
+  /** `mongoUri` et `sqlitePath` vides : les données sont enregistrées dans `dataDir`. */
   mongoUri: string;
+  sqlitePath: string;
   dbName: string | undefined;
   dataDir: string;
   host: string;
@@ -36,6 +37,7 @@ export function readEnv(e: NodeJS.ProcessEnv = process.env): Env {
     backupKeep,
     mongoUri: e.MONGODB_URI?.trim() ?? '',
     dbName: e.MONGODB_DB || undefined,
+    sqlitePath: e.SQLITE_PATH?.trim() ? resolve(appRoot, e.SQLITE_PATH.trim()) : '',
     dataDir: resolve(appRoot, e.DATA_DIR || 'data'),
     host: e.HOST ?? '0.0.0.0',
     port,

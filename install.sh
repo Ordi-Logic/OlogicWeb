@@ -16,9 +16,9 @@ usage() {
 Utilisation : ./install.sh [options]
 
   --mode native|docker     type d'installation
-  --storage files|uri|container
-                           données : dossiers de l'application, serveur MongoDB existant,
-                           ou MongoDB dans un conteneur (Docker seulement)
+  --storage files|sqlite|uri|container
+                           données : dossiers de l'application, base SQLite, serveur MongoDB
+                           existant, ou MongoDB dans un conteneur (Docker seulement)
   --mongodb-uri ADRESSE    serveur MongoDB existant (implique --storage uri)
   --port N                 port du site (3000 par défaut)
   --service, --no-service  natif : démarrer avec la machine (systemd) ou non
@@ -55,7 +55,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case $MODE in '' | native | docker) ;; *) die "--mode : native ou docker" ;; esac
-case $STORAGE in '' | files | uri | container) ;; *) die "--storage : files, uri ou container" ;; esac
+case $STORAGE in '' | files | sqlite | uri | container) ;; *) die "--storage : files, sqlite, uri ou container" ;; esac
 
 # --- Questions ---------------------------------------------------------------
 
@@ -147,6 +147,7 @@ configure() {
     info ".env créé à partir de .env.example"
   elif [ -z "$STORAGE" ]; then
     local current="les dossiers de l'application"
+    [ -z "$(env_get SQLITE_PATH)" ] || current="SQLite"
     [ -z "$(env_get MONGODB_URI)" ] || current="MongoDB"
     if confirm ".env existe (données : $current). Garder ce stockage ?"; then STORAGE=keep; fi
   fi
@@ -155,24 +156,33 @@ configure() {
   if [ -z "$STORAGE" ]; then
     echo "Où enregistrer les données ?"
     echo "  1) Dans les dossiers de l'application (rien à installer)"
-    echo "  2) Sur un serveur MongoDB existant"
-    [ "$MODE" != docker ] || echo "  3) Dans un conteneur MongoDB"
+    echo "  2) Dans une base SQLite, un seul fichier (rien à installer)"
+    echo "  3) Sur un serveur MongoDB existant"
+    [ "$MODE" != docker ] || echo "  4) Dans un conteneur MongoDB"
     local choice
     ask choice "Choix" 1
     case $choice in
       1) STORAGE=files ;;
-      2) STORAGE=uri ;;
-      3) STORAGE=container ;;
+      2) STORAGE=sqlite ;;
+      3) STORAGE=uri ;;
+      4) STORAGE=container ;;
       *) die "Choix invalide : $choice" ;;
     esac
   fi
   [ "$STORAGE" != container ] || [ "$MODE" = docker ] || die "Le conteneur MongoDB demande --mode docker."
 
-  local before
+  local before before_sqlite
   before=$(env_get MONGODB_URI)
+  before_sqlite=$(env_get SQLITE_PATH)
   case $STORAGE in
     files)
       env_set MONGODB_URI ''
+      env_set SQLITE_PATH ''
+      env_set COMPOSE_PROFILES ''
+      ;;
+    sqlite)
+      env_set MONGODB_URI ''
+      env_set SQLITE_PATH "${before_sqlite:-data/ologicweb.db}"
       env_set COMPOSE_PROFILES ''
       ;;
     uri)
@@ -180,11 +190,16 @@ configure() {
       [[ $MONGO_URI =~ ^mongodb(\+srv)?:// ]] || die "L'adresse doit commencer par mongodb:// ou mongodb+srv://"
       [[ $MONGO_URI != *\'* ]] || die "Encodez l'apostrophe de l'adresse : %27"
       env_set MONGODB_URI "'$MONGO_URI'"
+      env_set SQLITE_PATH ''
       env_set COMPOSE_PROFILES ''
       ;;
-    container) configure_mongo_container ;;
+    container)
+      configure_mongo_container
+      env_set SQLITE_PATH ''
+      ;;
   esac
-  if [ "$STORAGE" != keep ] && [ "$before" != "$(env_get MONGODB_URI)" ] && [ -d "$APP_DIR/data" ]; then
+  if [ "$STORAGE" != keep ] && [ -d "$APP_DIR/data" ] &&
+    { [ "$before" != "$(env_get MONGODB_URI)" ] || [ "$before_sqlite" != "$(env_get SQLITE_PATH)" ]; }; then
     warn "le stockage change; le contenu existant n'est pas copié (voir « Passer d'un mode à l'autre » dans README.md)."
   fi
 
@@ -273,7 +288,7 @@ build_app() {
 has_systemd() { has systemctl && [ -d /run/systemd/system ]; }
 
 install_service() {
-  local user node_bin data backup home_mode=true path
+  local user node_bin data backup sqlite sqlite_dir='' home_mode=true path
   node_bin=$(command -v node)
   user=$(stat -c %U "$APP_DIR")
   if [ "$user" = root ] || [ "$user" = UNKNOWN ]; then
@@ -288,7 +303,16 @@ install_service() {
   backup=$(env_get BACKUP_DIR)
   [ -z "$backup" ] || backup=$(abs_path "$backup")
 
-  for path in "$APP_DIR" "$data" "$backup" "$node_bin"; do
+  # SQLite écrit aussi des fichiers à côté de la base : son dossier doit être modifiable.
+  sqlite=$(env_get SQLITE_PATH)
+  if [ -n "$sqlite" ]; then
+    sqlite=$(abs_path "$sqlite")
+    sqlite_dir=${sqlite%/*}
+    [[ $sqlite_dir/ != "$data"/* ]] || sqlite_dir=''
+    [ "$sqlite_dir" != "$APP_DIR" ] || die "SQLITE_PATH doit être dans un dossier à part, par exemple data/ologicweb.db."
+  fi
+
+  for path in "$APP_DIR" "$data" "$backup" "$sqlite_dir" "$node_bin"; do
     case $path in /home/* | /root/*) home_mode=read-only ;; esac
   done
 
@@ -304,6 +328,14 @@ install_service() {
     as_root mkdir -p "$backup"
     as_root chown "$user:" "$backup"
   fi
+  if [ -n "$sqlite_dir" ]; then
+    as_root mkdir -p "$sqlite_dir"
+    as_root chown "$user:" "$sqlite_dir"
+  fi
+  # Base créée auparavant par un autre compte (démarrage à la main, migration).
+  for path in "$sqlite" "$sqlite-wal" "$sqlite-shm"; do
+    [ -z "$sqlite" ] || [ ! -f "$path" ] || as_root chown "$user:" "$path"
+  done
 
   as_root runuser -u "$user" -- test -r "$APP_DIR/apps/server/dist/server.js" &&
     as_root runuser -u "$user" -- test -r "$ENV_FILE" &&
@@ -320,7 +352,7 @@ install_service() {
       User=*) line="User=$user" ;;
       WorkingDirectory=*) line="WorkingDirectory=$APP_DIR" ;;
       ExecStart=*) line="ExecStart=\"$node_bin\" --env-file=.env apps/server/dist/server.js" ;;
-      ReadWritePaths=*) line="ReadWritePaths=\"-$data\"" ;;
+      ReadWritePaths=*) line="ReadWritePaths=\"-$data\"${sqlite_dir:+ \"$sqlite_dir\"}" ;;
       '#ReadWritePaths='*) [ -z "$backup" ] || line="ReadWritePaths=\"$backup\"" ;;
       ProtectHome=*) line="ProtectHome=$home_mode" ;;
     esac
@@ -452,6 +484,9 @@ install_with_docker() {
   fi
 
   configure
+  if [ -n "$(env_get SQLITE_PATH)" ] && [ "$(env_get SQLITE_PATH)" != data/ologicweb.db ]; then
+    warn "avec Docker, la base SQLite est toujours data/ologicweb.db dans le volume : SQLITE_PATH sert seulement à choisir ce mode."
+  fi
   if [ -z "$(env_get MONGODB_URI)" ] && [ -d "$APP_DIR/data" ]; then
     warn "le dossier data/ de cette machine n'est pas repris : le conteneur utilise son propre volume (voir README.md)."
   fi

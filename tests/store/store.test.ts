@@ -6,7 +6,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { BSON } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFile } from '../../apps/server/src/routes/media';
-import { openFiles, openMongo, type Store } from '../../apps/server/src/store';
+import { openFiles, openMongo, openSqlite, type Store } from '../../apps/server/src/store';
 import { migrate } from '../../apps/server/src/store/migrate';
 
 let mongo: MongoMemoryServer;
@@ -14,6 +14,7 @@ let root: string;
 let n = 0;
 const newDir = () => join(root, `d${n++}`);
 const newDb = () => openMongo(mongo.getUri(), `t${n++}`);
+const newFile = () => join(newDir(), 'ologicweb.db');
 
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
@@ -33,7 +34,7 @@ const upload = (store: Store, id: string, content: string) =>
 
 type Item = { _id: string; n?: number; name?: string; tags?: { k: string }[]; box?: { a: number; b: number }; at?: Date; gone?: string | null };
 
-/** Le même scénario doit donner le même résultat avec les deux stockages. */
+/** Le même scénario doit donner le même résultat avec les trois stockages. */
 async function scenario(store: Store) {
   const c = store.collection<Item>('essais');
   await c.insertOne({ _id: 'b', n: 2, name: 'été', tags: [{ k: 'x' }], at: new Date('2026-01-02'), gone: undefined });
@@ -69,12 +70,14 @@ async function scenario(store: Store) {
 }
 
 describe('contrat du stockage', () => {
-  it('donne les mêmes résultats avec MongoDB et avec les fichiers', async () => {
+  it('donne les mêmes résultats avec MongoDB, les fichiers et SQLite', async () => {
     const a = await newDb();
     const b = await openFiles(newDir());
-    expect(await scenario(b)).toEqual(await scenario(a));
-    await a.close();
-    await b.close();
+    const c = await openSqlite(newFile());
+    const expected = await scenario(a);
+    expect(await scenario(b)).toEqual(expected);
+    expect(await scenario(c)).toEqual(expected);
+    for (const store of [a, b, c]) await store.close();
   });
 });
 
@@ -136,10 +139,56 @@ describe('stockage en fichiers', () => {
   });
 });
 
+describe('stockage SQLite', () => {
+  it('retrouve les documents et les fichiers après une réouverture', async () => {
+    const file = newFile();
+    const id = new BSON.ObjectId();
+    let store = await openSqlite(file);
+    await store.collection('libre').insertOne({ _id: id, at: new Date('2026-03-04') });
+    await store.collection<{ _id: string; n?: number }>('ordre').insertOne({ _id: 'z' });
+    await store.collection<{ _id: string; n?: number }>('ordre').insertOne({ _id: 'a' });
+    await store.collection<{ _id: string; n?: number }>('ordre').updateOne({ _id: 'z' }, { $set: { n: 1 } });
+    await upload(store, 'image-1', 'contenu');
+    await upload(store, 'vide', '');
+    await store.close();
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+
+    store = await openSqlite(file);
+    expect(await store.collection('libre').findOne({ _id: id })).toEqual({ _id: id, at: new Date('2026-03-04') });
+    expect(await store.collection('ordre').find().toArray()).toEqual([{ _id: 'z', n: 1 }, { _id: 'a' }]);
+    expect((await readFile(store.media, 'image-1')).toString()).toBe('contenu');
+    expect((await readFile(store.media, 'vide')).length).toBe(0);
+    await store.media.replace('image-1', Buffer.from('neuf'));
+    expect((await readFile(store.media, 'image-1')).toString()).toBe('neuf');
+    expect((await store.media.find({ _id: 'image-1' }).toArray())[0]).toMatchObject({ length: 4, metadata: { contentType: 'image/png' } });
+    await store.media.delete('image-1');
+    await expect(readFile(store.media, 'image-1')).rejects.toThrow('introuvable');
+    await store.close();
+  });
+
+  it('refuse les doublons et un second utilisateur, et purge les sessions expirées', async () => {
+    const file = newFile();
+    let store = await openSqlite(file);
+    await expect(openSqlite(file)).rejects.toThrow('déjà utilisée');
+    // Un autre processus est refusé lui aussi, même après la tentative ci-dessus.
+    const other = spawnSync(process.execPath, ['-e', `const { DatabaseSync } = require('node:sqlite'); new DatabaseSync(${JSON.stringify(file)}).prepare('SELECT count(*) FROM documents').get()`]);
+    expect(other.status).not.toBe(0);
+    await upload(store, 'f', 'x');
+    await expect(upload(store, 'f', 'y')).rejects.toMatchObject({ code: 11000 });
+    await store.sessions.insertOne({ _id: 'vieille', userId: 'u', expiresAt: new Date(Date.now() - 1000) });
+    await store.sessions.insertOne({ _id: 'valide', userId: 'u', expiresAt: new Date(Date.now() + 60_000) });
+    await store.close();
+    store = await openSqlite(file);
+    expect((await store.sessions.find().toArray()).map((s) => s._id)).toEqual(['valide']);
+    await store.close();
+  });
+});
+
 describe('migration', () => {
   it('fait l’aller-retour sans rien perdre', async () => {
     const start = await newDb();
     const files = await openFiles(newDir());
+    const sqlite = await openSqlite(newFile());
     const end = await newDb();
     const id = new BSON.ObjectId();
     await start.users.insertOne({ _id: 'u', email: 'a@test.ca', name: 'Ada', role: 'admin', passwordHash: 'h', createdAt: '', lastLoginAt: null });
@@ -153,16 +202,17 @@ describe('migration', () => {
     expect(await migrate(start, files)).toEqual(counts);
     await expect(migrate(start, files)).rejects.toThrow('--force');
     expect(await migrate(start, files, { force: true })).toEqual(counts);
-    expect(await migrate(files, end)).toEqual(counts);
+    expect(await migrate(files, sqlite)).toEqual(counts);
+    expect(await migrate(sqlite, end)).toEqual(counts);
 
-    for (const store of [files, end]) {
+    for (const store of [files, sqlite, end]) {
       for (const name of ['users', 'submissions', 'libre']) expect(await store.collection(name).find().toArray()).toEqual(await start.collection(name).find().toArray());
       const [file] = await store.media.find().toArray();
       expect(file).toMatchObject({ _id: 'image-1', length: 7, uploadDate: new Date('2025-05-05'), metadata: { contentType: 'image/png' } });
       expect((await readFile(store.media, 'image-1')).toString()).toBe('contenu');
       expect(await store.sessions.countDocuments()).toBe(0);
     }
-    for (const store of [start, files, end]) await store.close();
+    for (const store of [start, files, sqlite, end]) await store.close();
   });
 
   it('refuse de remplacer un site par une source vide', async () => {
