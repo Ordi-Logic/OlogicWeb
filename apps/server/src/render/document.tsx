@@ -15,7 +15,9 @@ interface DocumentArgs {
   children?: ReactNode;
   /** Mises en page affichées par `children`, pour leur CSS. */
   extra?: Pick<Content, 'layout' | 'css'>[];
-  head: { title: string; description?: string; image?: string; noindex?: boolean; canonical?: string; type?: string };
+  head: { title: string; description?: string; image?: string; noindex?: boolean; canonical?: string; type?: string;
+    /** Flux de la page, en plus de celui du site. */
+    feed?: { title: string; href: string } };
   notice?: string;
   /** Reçoit les blocs qui n'ont pas pu être affichés. */
   log?: { error: (details: object, message: string) => void };
@@ -56,6 +58,7 @@ function documentHtml({ settings, theme, ctx, header, footer, content, children,
           <meta property="og:type" content={head.type ?? 'website'} />
           {head.description && <meta property="og:description" content={head.description} />}
           {head.image && <meta property="og:image" content={absolute(head.image)} />}
+          {[{ title: settings.siteName, href: `${ctx.base}/rss.xml` }, ...(head.feed ? [head.feed] : [])].map((f) => <link key={f.href} rel="alternate" type="application/rss+xml" title={f.title} href={f.href} />)}
           {settings.favicon && <link rel="icon" href={settings.favicon} />}
           <style dangerouslySetInnerHTML={{ __html: css }} />
           <script src="/assets/site.js" />

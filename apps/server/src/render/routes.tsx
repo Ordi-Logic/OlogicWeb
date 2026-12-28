@@ -247,7 +247,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const linked = await linkLayouts(req, { ...s.ctx, title: category.name, alternates: alternates(s.stored, s.second, { main: path, other: path }) }, data, { sections: [] }, others);
     const ctx = await withImages(linked, others, linked.posts);
     stats.count(req, prefixed(s.ctx.base, path), s.stored);
-    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: category.name, description: category.description, canonical: base(req) + prefixed(ctx.base, path) }, children: <CategoryView category={category} ctx={ctx} /> }));
+    return html(reply, renderDocument({ ...s, ctx, content: null, head: { title: category.name, description: category.description, canonical: base(req) + prefixed(ctx.base, path), feed: { title: `${category.name} · ${ctx.siteName}`, href: prefixed(ctx.base, `${path}/rss.xml`) } }, children: <CategoryView category={category} ctx={ctx} /> }));
   });
 
   app.get('/recherche', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {

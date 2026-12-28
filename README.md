@@ -254,6 +254,8 @@ Le texte d'un article est une liste de blocs placés l'un sous l'autre. « Aper�
 
 Chaque enregistrement d'un article publié garde une version, 50 au plus. « Versions » les liste; « Reprendre » remet le titre, le résumé, l'image principale et le texte d'une version dans l'éditeur, sans rien publier : l'article en ligne ne change qu'au clic sur « Mettre à jour » (« Repasser en brouillon » le retire du site). L'adresse, les catégories, l'auteur et les dates restent ceux d'aujourd'hui. Comme celles des pages, ces versions sont dans la copie complète, pas dans l'export JSON.
 
+**Flux RSS.** `/rss.xml` donne les 30 derniers articles en ligne, et `/categories/adresse/rss.xml` ceux d'une catégorie et de ses sous-catégories (`/en/…` dans la seconde langue). Chaque entrée porte le titre, le résumé, la date et le lien, pas le texte complet. Les navigateurs et les lecteurs de flux trouvent ces adresses dans les pages du site. Un menu ou un bouton peut aussi les pointer.
+
 Un article publié peut avoir une période de mise en ligne : « Mise en ligne à partir du » et « Jusqu'au (inclus) », chacun facultatif. Les jours sont ceux du fuseau du site. En dehors de cette période, l'article est « Programmé » ou « Expiré » dans l'administration : son adresse répond 404 et il disparaît des listes, des menus, des catégories, de la recherche et du plan du site, sans rien à relancer. Un article programmé est daté du jour de sa mise en ligne, sauf si une date de publication est saisie.
 
 ### Corbeille
