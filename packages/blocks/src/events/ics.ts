@@ -5,9 +5,9 @@ const compact = (day: string) => day.replace(/-/g, '');
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const stampOf = (ms: number) => `${new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`;
 
-/** Heure d'un fuseau en heure universelle. Fuseau vide : celui de la machine. */
+/** Heure d'un fuseau en heure universelle. */
 function toUtc(day: string, time: string, timeZone: string): string {
-  const format = new Intl.DateTimeFormat('en-US', { timeZone: timeZone || undefined, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
   const offset = (at: number) => {
     const p = Object.fromEntries(format.formatToParts(at).map((x) => [x.type, Number(x.value)]));
     return Date.UTC(p.year!, p.month! - 1, p.day, p.hour, p.minute) - at;

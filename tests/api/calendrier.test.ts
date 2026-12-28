@@ -34,6 +34,14 @@ describe('calendrier abonnable', () => {
     expect(body).toContain(`/activite/${winter._id}`);
   });
 
+  it('laisse les heures telles quelles sans fuseau réglé', async () => {
+    const settings = (await t.admin('GET', '/api/settings')).body;
+    await add('Sans fuseau', day(7), { time: '18:00' });
+    await t.admin('PUT', '/api/settings', { ...settings, timeZone: '' });
+    expect(await feed()).toContain(`DTSTART:${day(7).replace(/-/g, '')}T180000\r\n`);
+    await t.admin('PUT', '/api/settings', { ...(await t.admin('GET', '/api/settings')).body, timeZone: 'America/Toronto' });
+  });
+
   it('garde les activités récentes, pas les anciennes, et plie les longues lignes', async () => {
     await add('Récente', day(-30));
     await add('Vieille', day(-120));

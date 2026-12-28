@@ -29,7 +29,8 @@ export function registerFeeds(app: FastifyInstance, store: Store, base: (req: Fa
     const since = dayIn(local.timeZone, new Date(Date.now() - PAST_DAYS * 86_400_000));
     const events = (await store.activities.find().sort({ date: 1 }).toArray())
       .filter((a) => !a.google?.removed && (a.endDate || a.date) >= since)
-      .flatMap((a) => vevent(localActivity(a, second), { uid: a._id, stamp: a.updatedAt, timeZone: local.timeZone, url: address(`/activite/${a._id}`) }));
+      .flatMap((a) => vevent(localActivity(a, second), { uid: a._id, stamp: a.updatedAt, // Sans fuseau réglé, celui du serveur (souvent UTC) décalerait les heures : elles restent locales.
+        timeZone: local.timeZone || undefined, url: address(`/activite/${a._id}`) }));
     return reply.type('text/calendar; charset=utf-8').header('cache-control', 'no-cache').send(calendar(events, local.siteName));
   });
 
