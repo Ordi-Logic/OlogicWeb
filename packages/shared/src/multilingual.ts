@@ -2,7 +2,7 @@
 // modèles traduits sont des documents à part, marqués `lang` et `translationOf`; l'original n'a ni l'un ni l'autre.
 // Les catégories, formulaires et entrées gardent leur traduction dans `translations`.
 import { langOf, type Lang } from './i18n';
-import type { Activity, Category, Form, Settings } from './schema/documents';
+import type { Activity, Category, FieldTexts, Form, FormField, Settings } from './schema/documents';
 
 export const otherLang = (lang: Lang): Lang => (lang === 'fr' ? 'en' : 'fr');
 export const mainLang = (settings: Pick<Settings, 'language'>): Lang => langOf(settings.language);
@@ -30,9 +30,15 @@ export function localCategory<C extends Pick<Category, 'name' | 'description' | 
   return own ? { ...category, name: own.name || category.name, description: own.description || category.description } : category;
 }
 
-export function localActivity<A extends Pick<Activity, 'title' | 'place' | 'description' | 'translations'>>(activity: A, lang: Lang | null): A {
+const localFields = (fields: FormField[], texts: FieldTexts = {}): FormField[] =>
+  fields.map((f) => {
+    const t = texts[f.id];
+    return t ? { ...f, label: t.label || f.label, placeholder: t.placeholder || f.placeholder, help: t.help || f.help, optionLabels: f.options.map((o, i) => t.options[i] || o) } : f;
+  });
+
+export function localActivity<A extends Pick<Activity, 'title' | 'place' | 'description' | 'translations'> & { fields?: FormField[] }>(activity: A, lang: Lang | null): A {
   const own = lang ? activity.translations?.[lang] : undefined;
-  return own ? { ...activity, title: own.title || activity.title, place: own.place || activity.place, description: own.description || activity.description } : activity;
+  return own ? { ...activity, title: own.title || activity.title, place: own.place || activity.place, description: own.description || activity.description, fields: localFields(activity.fields ?? [], own.fields) } : activity;
 }
 
 /** Formulaire affiché dans une langue. Les valeurs des choix restent celles d'origine; seuls leurs libellés changent. */
@@ -44,9 +50,6 @@ export function localForm(form: Form, lang: Lang | null): Form {
     name: own.name || form.name,
     submitLabel: own.submitLabel || form.submitLabel,
     successMessage: own.successMessage || form.successMessage,
-    fields: form.fields.map((f) => {
-      const t = own.fields[f.id];
-      return t ? { ...f, label: t.label || f.label, placeholder: t.placeholder || f.placeholder, help: t.help || f.help, optionLabels: f.options.map((o, i) => t.options[i] || o) } : f;
-    }),
+    fields: localFields(form.fields, own.fields),
   };
 }

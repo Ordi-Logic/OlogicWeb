@@ -3,8 +3,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { formatDate } from '@ologic/blocks';
-import { createT, dayIn, groupLimit, localActivity, prefixed, secondLang, signupOpen, zEmail, zPhone, type RegistrationStatus, type T } from '@ologic/shared';
+import { Field, formatDate } from '@ologic/blocks';
+import { createT, dayIn, groupLimit, localActivity, prefixed, secondLang, signupOpen, validateSubmission, zEmail, zPhone, type FieldValues, type FormField, type RegistrationStatus, type T } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { LOGIN_PATH, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
@@ -23,7 +23,17 @@ const zDetails = (max: number) =>
     persons: z.coerce.number('Nombre de personnes invalide').int('Nombre de personnes invalide').min(1, 'Nombre de personnes invalide').max(max, 'Nombre de personnes invalide').default(1),
   });
 
-function Details({ t, max, capacity, phone }: { t: T; max: number; capacity: number; phone?: string }) {
+/** Préfixe des champs ajoutés : un libellé « Note » ou « Courriel » ne doit pas écraser les champs fixes. */
+const PREFIX = 'q_';
+
+/** Réponses aux champs ajoutés de l'activité, ou le premier message d'erreur. */
+function readAnswers(fields: FormField[], body: Record<string, unknown>, lang: Parameters<typeof translateIssue>[0]): { values: FieldValues; error?: string } {
+  const { values, errors } = validateSubmission({ fields }, Object.fromEntries(fields.map((f) => [f.name, body[PREFIX + f.name]])));
+  const failed = fields.find((f) => errors[f.name]);
+  return { values, error: failed && `${failed.label} : ${translateIssue(lang, errors[failed.name])}` };
+}
+
+function Details({ t, max, capacity, fields, phone }: { t: T; max: number; capacity: number; fields: FormField[]; phone?: string }) {
   return (
     <>
       <div className="ol-field"><label htmlFor="a-phone">{t('Téléphone (facultatif)')}</label><input id="a-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} defaultValue={phone} /></div>
@@ -34,13 +44,14 @@ function Details({ t, max, capacity, phone }: { t: T; max: number; capacity: num
           {capacity > 0 && <small>{t('Un groupe qui dépasse les places disponibles va au complet sur la liste d’attente.')}</small>}
         </div>
       )}
+      {fields.length > 0 && <div className="ol-fields">{fields.map((f) => <Field key={f.id} t={t} f={{ ...f, name: PREFIX + f.name }} id={`a-q-${f.name}`} />)}</div>}
       <div className="ol-field"><label htmlFor="a-note">{t('Note (facultative)')}</label><textarea id="a-note" name="note" rows={3} maxLength={1000} /></div>
     </>
   );
 }
 
 export function registerSignup(app: FastifyInstance, { store, activities, view }: { store: Store; activities: Activities; view: SendView }) {
-  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 16 * 1024 });
+  const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 });
   const at = (req: FastifyRequest, path: string) => prefixed(req.raw.olLang ? `/${req.raw.olLang}` : '', path);
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
@@ -81,7 +92,7 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
     else if (user)
       form = (
         <form className="ol-member" method="post" action={action}>
-          <Details t={t} max={groupLimit(original)} capacity={original.capacity} phone={user.phone} />
+          <Details t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} phone={user.phone} />
           <button type="submit" className="ol-button ol-button-solid">{submit}</button>
         </form>
       );
@@ -92,7 +103,7 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
           <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
           <div className="ol-field"><label htmlFor="a-name">{t('Nom')}</label><input id="a-name" name="name" autoComplete="name" maxLength={200} required /></div>
           <div className="ol-field"><label htmlFor="a-email">{t('Courriel')}</label><input id="a-email" name="email" type="email" autoComplete="email" required /></div>
-          <Details t={t} max={groupLimit(original)} capacity={original.capacity} />
+          <Details t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} />
           <p className="ol-field ol-nojs">{t('Ce formulaire nécessite JavaScript.')}</p>
           <p className="ol-form-status" role="status"></p>
           <button type="submit" className="ol-button ol-button-solid">{submit}</button>
@@ -127,7 +138,7 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
 
   app.post<ById>('/activite/:id', limit(8), async (req, reply) => {
     const loaded = await load(req, req.params.id);
-    const { original, lang, t, today } = loaded;
+    const { activity, original, lang, t, today } = loaded;
     const user = await sessionUser(store, req);
     const done = (status: RegistrationStatus) => {
       const message = status === 'confirmed' ? t('Inscription enregistrée.') : t('Vous êtes sur la liste d’attente.');
@@ -143,7 +154,9 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
       if (!(await activities.of(original._id, user))) {
         const details = zDetails(groupLimit(original)).safeParse(b);
         if (!details.success) return refuse(400, translateIssue(lang, details.error.issues[0].message));
-        await activities.register(original, { ...details.data, name: user.name, email: user.email, userId: user._id }, lang);
+        const answers = readAnswers(activity.fields ?? [], b, lang);
+        if (answers.error) return refuse(400, answers.error);
+        await activities.register(original, { ...details.data, answers: answers.values, name: user.name, email: user.email, userId: user._id }, lang);
       }
       return reply.redirect(`/activite/${original._id}`, 303);
     }
@@ -152,8 +165,10 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
     if (b._site_web) return done('confirmed');
     const parsed = zVisitor.extend(zDetails(groupLimit(original)).shape).safeParse(b);
     if (!parsed.success) return refuse(400, translateIssue(lang, parsed.error.issues[0].message));
+    const answers = readAnswers(activity.fields ?? [], b, lang);
+    if (answers.error) return refuse(400, answers.error);
     if (!(await checkCaptcha(store, original._id, b._captcha))) return refuse(400, t('La vérification anti-robot a échoué. Réessayez.'));
-    return done(await activities.register(original, parsed.data, lang));
+    return done(await activities.register(original, { ...parsed.data, answers: answers.values }, lang));
   });
 
   app.post<ById>('/activite/:id/annuler', limit(10), async (req, reply) => {

@@ -1039,4 +1039,6 @@ export const admin = {
   "Agenda synchronisé": "Calendar synced",
   "Retirer cet agenda?": "Remove this calendar?",
   "Les activités importées restent et redeviennent modifiables. Celles qui sont annulées le restent.": "Imported activities stay and become editable again. Cancelled ones stay cancelled.",
+  "Formulaire d’inscription": "Sign-up form",
+  "Le nom, le courriel, le téléphone et la note sont toujours proposés. Ajoutez ici vos propres questions.": "Name, email, phone and note are always offered. Add your own questions here.",
 };

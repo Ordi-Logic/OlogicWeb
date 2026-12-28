@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createT, dayIn, headCount, localActivity, MAX_REPEATS, moveActivity, newId, prefixed, secondLang, zActivity, type Activity, type Lang, type Registration, type RegistrationStatus, type T } from '@ologic/shared';
+import { createT, dayIn, headCount, localActivity, MAX_REPEATS, moveActivity, newId, prefixed, secondLang, zActivity, type Activity, type FieldValues, type Lang, type Registration, type RegistrationStatus, type T } from '@ologic/shared';
 import { toCsv } from './csv';
 import type { Env } from './env';
 import { createLock, HttpError, notFound } from './errors';
@@ -23,7 +23,7 @@ const MAX_FAILURES = 5;
 const FAILURE_PAUSE = 15 * 60_000;
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-const view = ({ _id, activityId, name, email, phone, note, persons, userId, status, createdAt }: RegistrationDoc): Registration => ({ _id, activityId, name, email, phone, note, persons, userId, status, createdAt });
+const view = ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt }: RegistrationDoc): Registration => ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt });
 
 export function createActivities(store: Store, env: Env, mailer: Mailer, log: FastifyBaseLogger) {
   // Une seule file : deux inscriptions simultanées ne doivent pas prendre la même place.
@@ -170,7 +170,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
      * Inscrit une adresse, une fois par activité. Le statut rendu est celui qu'aurait une nouvelle inscription, pour
      * qu'un visiteur ne puisse pas savoir si une adresse est déjà inscrite.
      */
-    register(activity: Activity, who: { name: string; email: string; phone?: string; note?: string; persons?: number; userId?: string }, lang: Lang): Promise<RegistrationStatus> {
+    register(activity: Activity, who: { name: string; email: string; phone?: string; note?: string; persons?: number; answers?: FieldValues; userId?: string }, lang: Lang): Promise<RegistrationStatus> {
       return lock(async () => {
         const status: RegistrationStatus = (await fits(activity, who.persons ?? 1)) ? 'confirmed' : 'waiting';
         const known = await store.registrations.findOne({ activityId: activity._id, email: who.email });
@@ -239,10 +239,12 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
   });
   app.get<{ Params: { id: string } }>('/api/activities/:id/registrations', staff, (req) => listOf(req.params.id));
   app.get<{ Params: { id: string } }>('/api/activities/:id/registrations.csv', staff, async (req, reply) => {
-    if (!(await store.activities.findOne({ _id: req.params.id }))) throw notFound('Activité');
+    const activity = await store.activities.findOne({ _id: req.params.id });
+    if (!activity) throw notFound('Activité');
+    const fields = activity.fields ?? [];
     const t = createT(headerLang(req));
-    const rows = (await listOf(req.params.id)).map((r) => [r.createdAt, r.name, r.email, r.phone ?? '', r.persons ?? 1, r.note ?? '', r.status === 'confirmed' ? t('Confirmée') : t('En attente')]);
-    return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="inscriptions.csv"').send(toCsv([[t('Date'), t('Nom'), t('Courriel'), t('Téléphone'), t('Personnes'), t('Note'), t('Statut')], ...rows], t));
+    const rows = (await listOf(req.params.id)).map((r) => [r.createdAt, r.name, r.email, r.phone ?? '', r.persons ?? 1, r.note ?? '', ...fields.map((f) => r.answers?.[f.name]), r.status === 'confirmed' ? t('Confirmée') : t('En attente')]);
+    return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="inscriptions.csv"').send(toCsv([[t('Date'), t('Nom'), t('Courriel'), t('Téléphone'), t('Personnes'), t('Note'), ...fields.map((f) => f.label), t('Statut')], ...rows], t));
   });
   app.delete<{ Params: { id: string } }>('/api/registrations/:id', staff, async (req) => {
     if (!(await activities.cancel(req.params.id))) throw notFound('Inscription');

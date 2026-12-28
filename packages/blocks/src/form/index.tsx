@@ -5,7 +5,7 @@ import type { FormField, T } from '@ologic/shared';
 import { defineBlock } from '../types';
 import { localHref, Placeholder } from '../util';
 
-function Field({ f, id, t }: { f: FormField; id: string; t: T }) {
+export function Field({ f, id, t }: { f: FormField; id: string; t: T }) {
   const common = { id, name: f.name, required: f.required, 'aria-describedby': f.help ? `${id}-aide` : undefined };
   const label = <>{f.label}{f.required && <span className="ol-required" aria-hidden="true"> *</span>}</>;
   const help = f.help && <small id={`${id}-aide`}>{f.help}</small>;

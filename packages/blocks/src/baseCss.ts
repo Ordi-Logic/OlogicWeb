@@ -120,7 +120,7 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-field input{accent-color:var(--ol-check-color,auto)}.ol-field :focus-visible,.ol-table-tools :focus-visible{outline-color:var(--ol-field-focus,var(--accent))}
 .ol-form>.ol-button,.ol-member>.ol-button{width:var(--ol-submit-width,auto)}
 .ol-check{display:flex;gap:.5em;align-items:baseline;margin:.25em 0}.ol-field small{display:block;margin-top:.3em;opacity:.8}.ol-required{color:var(--accent)}
-.ol-member{display:flex;flex-direction:column;gap:var(--ol-form-gap,var(--space));max-width:28rem;margin-block:var(--space)}.ol-member .ol-field{flex:0 0 auto}.ol-member .ol-button{align-self:flex-start}
+.ol-member{display:flex;flex-direction:column;gap:var(--ol-form-gap,var(--space));max-width:28rem;margin-block:var(--space)}.ol-member .ol-field{flex:0 0 auto}.ol-member .ol-button{align-self:flex-start}.ol-fields{display:flex;flex-wrap:wrap;gap:var(--ol-form-gap,var(--space));flex:1 1 100%}.ol-member .ol-fields>.ol-field{flex:1 1 100%}.ol-member .ol-fields>.ol-field-half{flex:1 1 calc(50% - var(--ol-form-gap,var(--space)))}
 .ol-login{display:flex;flex-direction:column;align-items:flex-start}.ol-login-center{align-items:center}.ol-login-right{align-items:flex-end}
 .ol-login-form>form.ol-member{width:100%;margin-block:0 var(--space)}.ol-login-title{font-weight:700}
 .ol-login>span,.ol-login>a,.ol-login>form{margin:0}.ol-login:has(>span),.ol-login-link{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}

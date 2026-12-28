@@ -28,7 +28,7 @@ const visit = async (url: string, fields: Record<string, string>, accept = 'appl
   return { status: res.statusCode, body: res.body };
 };
 const answer = async (id: string) => {
-  const task = (await t.anon('GET', `/activite/${id}/captcha`)).body as { id: string };
+  const task = (await t.app.inject({ url: `/activite/${id}/captcha`, remoteAddress: `10.1.0.${++address}` })).json() as { id: string };
   let n = 0;
   while (!solves(task.id, String(n))) n++;
   return `${task.id}:${n}`;
@@ -191,3 +191,26 @@ it('affiche les activités dans l’agenda avec un lien d’inscription', async 
   expect((await t.anon('GET', '/activites')).body).toContain('Complet : liste d’attente');
 });
 
+
+describe('champs ajoutés à l’inscription', () => {
+  const fields = [
+    { id: 'f1', name: 'note', type: 'select', label: 'Repas', required: true, options: ['Viande', 'Végé'] },
+    { id: 'f2', name: 'jours', type: 'checkboxes', label: 'Jours', options: ['Samedi', 'Dimanche'] },
+  ];
+
+  it('les affiche, les valide et garde les réponses sans écraser les champs fixes', async () => {
+    const id = await create({ fields });
+    const page = await t.app.inject({ url: `/activite/${id}` });
+    expect(page.body).toContain('name="q_note"');
+    const send = async (extra: Record<string, string>) => visit(`/activite/${id}`, { name: 'A', email: 'champs@exemple.test', note: 'Allergie', _captcha: await answer(id), ...extra });
+    const refused = await send({});
+    expect(refused.status).toBe(400);
+    expect(refused.body).toContain('Repas : Ce champ est requis.');
+    expect((await send({ q_note: 'Poisson' })).status).toBe(400);
+    expect((await send({ q_note: 'Végé', q_jours: 'Samedi' })).status).toBe(200);
+    expect((await list(id))[0]).toMatchObject({ note: 'Allergie', answers: { note: 'Végé', jours: ['Samedi'] } });
+    const csv = (await t.admin('GET', `/api/activities/${id}/registrations.csv`)).body as string;
+    expect(csv).toContain('"Note";"Repas";"Jours";"Statut"');
+    expect(csv).toContain('"Allergie";"Végé";"Samedi"');
+  });
+});

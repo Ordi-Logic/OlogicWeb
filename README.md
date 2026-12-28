@@ -177,6 +177,8 @@ Chaque inscription peut porter un numéro de téléphone et une note, tous deux 
 
 Quand les places sont prises, les inscriptions suivantes vont sur la liste d'attente. Une annulation, le retrait d'un inscrit ou l'ajout de places fait monter les plus anciennes qui y entrent, tant que l'activité n'est pas terminée. L'administration liste les inscrits et les exporte en CSV. Supprimer une activité efface ses inscriptions.
 
+Dans la fiche d'une activité, « Formulaire d'inscription » ajoute des questions (30 au plus), avec les mêmes types de champs que les formulaires : texte, liste déroulante, choix unique ou multiples, case à cocher, date, nombre, etc. Elles s'ajoutent au nom, au courriel, au téléphone et à la note, se traduisent dans la seconde langue, et les réponses paraissent dans la liste des inscrits et le CSV. Retirer un champ masque les réponses déjà reçues pour ce champ. « Répéter » copie les champs.
+
 Avec un serveur SMTP et `PUBLIC_URL`, chaque personne reçoit une confirmation avec un lien d'annulation. Sans eux, seul un compte connecté peut annuler lui-même. Un visiteur sans compte a besoin de JavaScript (vérification anti-robot). Son adresse n'est pas confirmée avant l'inscription : quelqu'un peut inscrire l'adresse d'autrui, qui peut annuler avec le lien reçu.
 
 L'adresse `activite` est réservée.

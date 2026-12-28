@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { LANG_NAMES, MAX_REPEATS, repeatDates, type Activity, type Lang, type Registration, type RegistrationStatus } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
 import { Button, confirmAction, download, Empty, fmtDate, Loader, Modal, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
+import { FieldList, FieldTranslations, nameFields, showValue } from '../components/FormFields';
 import { useSecondLang } from '../components/Translations';
 import { locale, tr } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
@@ -52,7 +53,7 @@ export function Activities() {
 }
 
 function ActivityTranslation({ activity, lang, onChange }: { activity: Activity; lang: Lang; onChange: (translations: Activity['translations']) => void }) {
-  const own = activity.translations?.[lang] ?? { title: '', place: '', description: '' };
+  const own = activity.translations?.[lang] ?? { title: '', place: '', description: '', fields: {} };
   const set = (patch: Partial<typeof own>) => onChange({ ...activity.translations, [lang]: { ...own, ...patch } });
   return (
     <section className="card">
@@ -60,6 +61,7 @@ function ActivityTranslation({ activity, lang, onChange }: { activity: Activity;
       <TextField label={tr('Titre')} value={own.title} placeholder={activity.title} onChange={(title) => set({ title })} />
       <TextField label={tr('Lieu')} value={own.place} placeholder={activity.place} onChange={(place) => set({ place })} />
       <TextArea label={tr('Description')} value={own.description} onChange={(description) => set({ description })} />
+      <FieldTranslations fields={activity.fields ?? []} texts={own.fields ?? {}} onChange={(fields) => set({ fields })} />
     </section>
   );
 }
@@ -99,7 +101,7 @@ function ActivityForm({ activity }: { activity: Activity }) {
   const save = useAction((a: Activity) => api.put<Activity>(`/api/activities/${a._id}`, a), 'activities', 'registrations');
   const submit = (updatedAt = d.updatedAt) => {
     if (!canEdit || save.isPending) return;
-    save.mutate({ ...d, updatedAt }, { onSuccess: (a) => { saved(a, d); toast(tr('Activité enregistrée')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Activity>(`/api/activities/${activity._id}`))) });
+    save.mutate({ ...d, fields: nameFields(d.fields ?? []), updatedAt }, { onSuccess: (a) => { saved(a, d); toast(tr('Activité enregistrée')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Activity>(`/api/activities/${activity._id}`))) });
   };
   useUnsaved(dirty, () => submit());
   const [repeating, setRepeating] = useState(false);
@@ -123,6 +125,9 @@ function ActivityForm({ activity }: { activity: Activity }) {
           </div>
           <TextArea label={tr('Description')} rows={6} value={d.description} onChange={(description) => setD({ ...d, description })} />
           </fieldset>
+          <h2>{tr('Formulaire d’inscription')}</h2>
+          <p className="hint">{tr('Le nom, le courriel, le téléphone et la note sont toujours proposés. Ajoutez ici vos propres questions.')}</p>
+          <FieldList fields={d.fields ?? []} onChange={(fields) => setD({ ...d, fields })} />
           {second && <ActivityTranslation activity={d} lang={second} onChange={(translations) => setD({ ...d, translations })} />}
         </div>
         <div>
@@ -150,6 +155,7 @@ export function ActivityRegistrations() {
   const activity = useApi<Activity>(`activities/${id}`);
   const list = useApi<Registration[]>(`activities/${id}/registrations`);
   const remove = useAction((r: string) => api.del(`/api/registrations/${r}`), 'activities', 'registrations');
+  const fields = activity.data?.fields ?? [];
   return (
     <>
       <PageHead title={tr('Inscriptions : {n}', { n: activity.data?.title ?? '' })}>
@@ -159,8 +165,8 @@ export function ActivityRegistrations() {
       <Loader query={list}>
         {() => !list.data!.length ? <Empty>{tr('Aucune inscription pour l’instant.')}</Empty> : (
           <div className="scroll"><table>
-            <thead><tr><th>{tr('Reçue')}</th><th>{tr('Nom')}</th><th>{tr('Courriel')}</th><th>{tr('Téléphone')}</th><th>{tr('Personnes')}</th><th>{tr('Note')}</th><th>{tr('Statut')}</th><th><span className="sr">{tr('Actions')}</span></th></tr></thead>
-            <tbody>{list.data!.map((r) => <tr key={r._id}><td>{fmtDate(r.createdAt)}</td><td>{r.name}</td><td>{r.email}</td><td>{r.phone || '—'}</td><td>{r.persons ?? 1}</td><td>{r.note || '—'}</td><td>{r.status === 'confirmed' ? tr('Confirmée') : tr('En attente')}</td><td className="row-actions"><Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {name}', { name: r.name })} onClick={async () => { if (await confirmAction({ title: tr('Retirer « {name} »?', { name: r.name }), text: tr('La place libérée va à la liste d’attente.'), action: tr('Retirer'), danger: true })) remove.mutate(r._id, { onError: showError }); }} /></td></tr>)}</tbody>
+            <thead><tr><th>{tr('Reçue')}</th><th>{tr('Nom')}</th><th>{tr('Courriel')}</th><th>{tr('Téléphone')}</th><th>{tr('Personnes')}</th><th>{tr('Note')}</th>{fields.map((f) => <th key={f.id}>{f.label}</th>)}<th>{tr('Statut')}</th><th><span className="sr">{tr('Actions')}</span></th></tr></thead>
+            <tbody>{list.data!.map((r) => <tr key={r._id}><td>{fmtDate(r.createdAt)}</td><td>{r.name}</td><td>{r.email}</td><td>{r.phone || '—'}</td><td>{r.persons ?? 1}</td><td>{r.note || '—'}</td>{fields.map((f) => <td key={f.id} className="pre">{showValue(r.answers?.[f.name]) || '—'}</td>)}<td>{r.status === 'confirmed' ? tr('Confirmée') : tr('En attente')}</td><td className="row-actions"><Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {name}', { name: r.name })} onClick={async () => { if (await confirmAction({ title: tr('Retirer « {name} »?', { name: r.name }), text: tr('La place libérée va à la liste d’attente.'), action: tr('Retirer'), danger: true })) remove.mutate(r._id, { onError: showError }); }} /></td></tr>)}</tbody>
           </table></div>
         )}
       </Loader>

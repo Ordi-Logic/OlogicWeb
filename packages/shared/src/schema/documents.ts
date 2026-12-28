@@ -206,14 +206,24 @@ export const zFormField = z.object({
 });
 /** `optionLabels` : libellés traduits des choix, calculés à l'affichage et jamais enregistrés. */
 export type FormField = z.infer<typeof zFormField> & { optionLabels?: string[] };
+/** Liste de champs d'un formulaire ou d'une activité. */
+const zFormFields = (max: number) =>
+  z
+    .array(zFormField)
+    .max(max)
+    .default([])
+    .refine((f) => new Set(f.map((x) => x.name)).size === f.length, 'Deux champs ont le même nom technique');
+/** Textes traduits des champs, par identifiant; `options` suit l'ordre des choix. */
+const zFieldTexts = z
+  .record(z.string(), z.object({ label: z.string().max(200).default(''), placeholder: z.string().max(200).default(''), help: z.string().max(300).default(''), options: z.array(z.string().max(200)).max(100).default([]) }))
+  .default({});
+export type FieldTexts = z.infer<typeof zFieldTexts>;
+/** Réponses aux champs, par nom technique. */
+export type FieldValues = Record<string, string | string[] | boolean>;
 export const zForm = z.object({
   _id: zId,
   name: zName,
-  fields: z
-    .array(zFormField)
-    .max(60)
-    .default([])
-    .refine((f) => new Set(f.map((x) => x.name)).size === f.length, 'Deux champs ont le même nom technique'),
+  fields: zFormFields(60),
   submitLabel: z.string().trim().min(1).max(80).default('Envoyer'),
   successMessage: z.string().max(500).default('Merci, votre message a bien été envoyé.'),
   /** Destinataire de l'avis envoyé à chaque réponse; vide : aucun avis. */
@@ -225,10 +235,7 @@ export const zForm = z.object({
       name: z.string().max(200).default(''),
       submitLabel: z.string().max(80).default(''),
       successMessage: z.string().max(500).default(''),
-      /** Par identifiant de champ; `options` suit l'ordre des choix. */
-      fields: z
-        .record(z.string(), z.object({ label: z.string().max(200).default(''), placeholder: z.string().max(200).default(''), help: z.string().max(300).default(''), options: z.array(z.string().max(200)).max(100).default([]) }))
-        .default({}),
+      fields: zFieldTexts,
     }),
   ),
   ...zStamps,
@@ -250,6 +257,8 @@ export const zActivity = z
     capacity: z.number().int().min(0).max(100000).default(0),
     /** Personnes permises par inscription; 1 : le nombre n'est pas demandé. */
     maxPersons: z.number().int().min(1).max(50).default(1),
+    /** Questions ajoutées au formulaire d'inscription. */
+    fields: zFormFields(30),
     /** Dernier jour pour s'inscrire; vide : le jour de l'activité. */
     deadline: z.union([z.literal(''), z.iso.date('Date invalide')]).default(''),
     access: z.enum(ACTIVITY_ACCESS).default('members'),
@@ -258,7 +267,7 @@ export const zActivity = z
     reminderDays: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(7)]).default(0),
     /** Événement importé de Google Agenda : ses dates et ses textes s'y gèrent. `removed` : annulé, mais il a des inscrits. */
     google: z.object({ key: z.string().max(600), removed: z.boolean().default(false) }).optional(),
-    translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default('') })),
+    translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default(''), fields: zFieldTexts })),
     ...zStamps,
   })
   .refine((a) => !a.endDate || a.date <= a.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] });
@@ -297,7 +306,7 @@ export const groupLimit = (a: { maxPersons?: number; capacity: number }) => Math
 /** Personnes comptées par ces inscriptions; les anciennes en valent une. */
 export const headCount = (list: { persons?: number }[]) => list.reduce((total, r) => total + (r.persons ?? 1), 0);
 /** Inscription vue par l'administration, sans le jeton d'annulation. */
-export interface Registration { _id: string; activityId: string; name: string; email: string; phone?: string; note?: string; persons?: number; userId?: string; status: RegistrationStatus; createdAt: string }
+export interface Registration { _id: string; activityId: string; name: string; email: string; phone?: string; note?: string; persons?: number; answers?: FieldValues; userId?: string; status: RegistrationStatus; createdAt: string }
 
 /* ---------- Courriels aux membres ---------- */
 export type MailingStatus = 'sending' | 'stopped' | 'done';
@@ -305,9 +314,9 @@ export type MailingAudience = { type: 'members' } | { type: 'activity'; activity
 /** Envoi groupé vu par l'administration, sans la liste des adresses. `next` : destinataires déjà traités. */
 export interface Mailing { _id: string; subject: string; text: string; audience: MailingAudience; activityTitle?: string; total: number; next: number; sent: number; failed: number; status: MailingStatus; createdAt: string; by: string }
 
-/** Valide une réponse selon la définition du formulaire. */
-export function validateSubmission(form: Form, body: Record<string, unknown>) {
-  const values: Record<string, string | string[] | boolean> = {};
+/** Valide une réponse selon la définition des champs. */
+export function validateSubmission(form: { fields: FormField[] }, body: Record<string, unknown>) {
+  const values: FieldValues = {};
   const errors: Record<string, string> = {};
   for (const f of form.fields) {
     const raw = body[f.name];
