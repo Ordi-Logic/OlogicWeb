@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { collectHeadings, currentLayout, fillVars, getBlock, LayoutView, type RenderContext } from '@ologic/blocks';
 import { zLayout, type Block } from '@ologic/shared';
 import { parseVideo } from '../../packages/blocks/src/video/parse';
 import { parsePosition } from '../../packages/blocks/src/map/parse';
+import { parseAmount } from '../../packages/blocks/src/goal';
+import { instantIn } from '../../packages/blocks/src/countdown';
 
 const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', lang: 'fr', base: '', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, headings: [], vars: {}, data: {}, path: '/', today: '2026-06-15', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
 const html = (type: string, props: Record<string, unknown> = {}, extra: Partial<RenderContext> = {}, rows?: Record<string, string>[]) => {
@@ -279,5 +281,88 @@ describe('sondage', () => {
     const results = { total: 4, counts: { jour: [3, 1] }, answered: { jour: 4 } };
     expect(show({ pollStates: { s1: { voted: true, results } } })).toContain('75 % (3)');
     expect(show({}, { closesOn: '2026-06-14' })).toContain('Ce sondage est terminé.');
+  });
+});
+
+/** Les montants et les dates portent des espaces insécables : on compare avec des espaces ordinaires. */
+const spaces = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+
+describe('jauge d’objectif', () => {
+  it('lit les montants écrits de diverses façons', () => {
+    for (const [value, n] of [['6 200,50 $', 6200.5], ['$6,200.50', 6200.5], ['1.234.567', 1234567], ['1,234,567', 1234567], ['62', 62]] as const) expect(parseAmount(value), value).toBe(n);
+    for (const value of ['', 'bientôt', '$']) expect(parseAmount(value), value).toBeNull();
+  });
+  it('affiche la progression, plafonne la barre et termine la campagne', () => {
+    const out = spaces(html('goal', { current: 6200, target: 10000, buttonLabel: 'Donner' }));
+    expect(out).toContain('6 200 $ sur 10 000 $');
+    expect(out).toContain('width:62%');
+    expect(out).toContain('Donner');
+    const beyond = spaces(html('goal', { current: 1999, target: 1000, currency: 'none', unit: 'membres' }));
+    expect(beyond).toContain('width:100%');
+    expect(beyond).toContain('199 %');
+    expect(beyond).toContain('membres sur');
+    const over = html('goal', { current: 999, target: 1000, endDate: '2026-06-14', buttonLabel: 'Donner' });
+    expect(over).toContain('Campagne terminée');
+    expect(over).toContain('99');
+    expect(over).not.toContain('Donner');
+    expect(html('goal', { endDate: '2026-06-15' })).toContain('Jusqu’au');
+    expect(html('goal', { target: 0 })).toBe('');
+  });
+  it('prend les montants d’une source et garde ceux du bloc s’ils sont illisibles', () => {
+    const def = getBlock('goal')!;
+    expect(def.applyRow!({ ...(def.defaults as object), current: 5, target: 100 }, { current: '6 200,50 $', target: '?' })).toMatchObject({ current: 6200.5, target: 100 });
+  });
+});
+
+describe('compte à rebours', () => {
+  it('lit l’heure dans le fuseau du site, heure avancée comprise', () => {
+    expect(new Date(instantIn('2026-01-15', '19:30', 'America/Toronto')).toISOString()).toBe('2026-01-16T00:30:00.000Z');
+    expect(new Date(instantIn('2026-07-15', '19:30', 'America/Toronto')).toISOString()).toBe('2026-07-15T23:30:00.000Z');
+    expect(new Date(instantIn('2026-03-08', '12:00', 'America/Toronto')).toISOString()).toBe('2026-03-08T16:00:00.000Z');
+    expect(new Date(instantIn('2026-07-15', '', 'UTC')).toISOString()).toBe('2026-07-15T00:00:00.000Z');
+  });
+  it('vise la date choisie, puis affiche le message', () => {
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+    const out = html('countdown', { date: '2026-06-20', time: '19:30' }, { timeZone: 'UTC' });
+    expect(out).toContain('data-countdown="2026-06-20T19:30:00.000Z"');
+    expect(out).toContain('Dans 5 jours');
+    const done = html('countdown', { date: '2026-06-15', doneText: 'Commencé' }, { timeZone: 'UTC' });
+    expect(done).toContain('>Commencé</p>');
+    expect(done).not.toContain('data-countdown=');
+    expect(html('countdown')).toBe('');
+    vi.useRealTimers();
+  });
+  it('choisit la prochaine activité', () => {
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+    const activity = (id: string, date: string) => ({ _id: id, title: `Activité ${id}`, date, endDate: '', time: '10:00', place: 'Local', description: '', signup: true, full: false });
+    const activities = [activity('loin', '2026-09-01'), activity('proche', '2026-07-01'), activity('passee', '2026-06-15')];
+    const out = html('countdown', { source: 'activity', buttonLabel: 'S’inscrire' }, { activities, timeZone: 'UTC' });
+    expect(out).toContain('<a href="/activite/proche">Activité proche</a>');
+    expect(out).toContain('class="ol-button ol-button-solid" href="/activite/proche"');
+    expect(html('countdown', { source: 'activity' }, { activities: [] })).toContain('Aucune activité à venir.');
+    vi.useRealTimers();
+  });
+});
+
+describe('commanditaires et chronologie', () => {
+  const items = [
+    { name: 'Bronze inc.', logo: '', href: '', level: 'bronze', endDate: '' },
+    { name: 'Or ltée', logo: '/assets/or.svg', href: 'https://exemple.ca', level: 'gold', endDate: '2026-06-15' },
+    { name: 'Ancien', logo: '', href: '', level: 'silver', endDate: '2026-06-14' },
+  ];
+  it('classe par niveau et retire les commandites terminées', () => {
+    const out = html('sponsors', { items });
+    expect(out).toMatch(/ol-sponsors-gold.*<a href="https:\/\/exemple.ca"><img [^>]*alt="Or ltée".*ol-sponsors-bronze.*Bronze inc\./s);
+    expect(out).not.toContain('Ancien');
+    expect(out).not.toContain('ol-sponsors-silver');
+    expect(html('sponsors', { items }, { mode: 'edit' })).toContain('masquées sur le site : 1');
+    const def = getBlock('sponsors')!;
+    expect((def.atDate!({ ...(def.defaults as object), items }, '2026-06-15') as { items: unknown[] }).items).toHaveLength(2);
+    expect(html('sponsors', {}, {}, [{ name: 'Source', level: 'Argent' }])).toContain('ol-sponsors-silver');
+  });
+  it('garde l’ordre saisi des étapes', () => {
+    const out = html('timeline', { items: [{ date: '2004', title: 'Local', text: '' }, { date: '1985', title: 'Fondation', text: 'Début' }] });
+    expect(out).toMatch(/2004.*Local.*1985.*Fondation.*Début/s);
+    expect(html('timeline')).toBe('');
   });
 });

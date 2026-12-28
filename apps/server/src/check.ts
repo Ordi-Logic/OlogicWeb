@@ -14,6 +14,8 @@ const BUTTONS: Record<string, [label: string, href: string][]> = {
   hero: [['buttonLabel', 'buttonHref'], ['button2Label', 'button2Href']],
   announcement: [['linkLabel', 'href']],
   cards: [['items.linkLabel', 'items.href']],
+  goal: [['buttonLabel', 'buttonHref']],
+  countdown: [['buttonLabel', 'buttonHref']],
 };
 /** Blocs dont les images portent un texte alternatif; ailleurs, elles sont décoratives. */
 const DESCRIBED = new Set(['image', 'carousel']);
@@ -141,7 +143,9 @@ function collector(site: Resolver, ctx: RenderContext) {
           }
       }
     }
-    for (const [label, href] of BUTTONS[block.type] ?? []) {
+    // Sans lien saisi, le bouton d'un compte à rebours mène à la prochaine activité.
+    const linked = block.type === 'countdown' && (props.source === 'activity' || Boolean(props.href));
+    for (const [label, href] of linked ? [] : (BUTTONS[block.type] ?? [])) {
       const [key, sub] = label.split('.');
       const pairs = sub ? list(key).map((item) => [item[sub], item[href.split('.')[1]]]) : bound.has(label) || bound.has(href) ? [] : [[props[label], props[href]]];
       for (const [name, to] of pairs) if (text(name) && !text(to)) add('button', text(name), block.type);

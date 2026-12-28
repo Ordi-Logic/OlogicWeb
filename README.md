@@ -161,6 +161,15 @@ Le bloc Agenda liste des événements par date. Un événement reste affiché ju
 
 Pour ces deux blocs, les jours sont ceux du fuseau du site.
 
+Le bloc Jauge d'objectif montre la progression d'une collecte ou d'une campagne : montant atteint, objectif, en dollars, en euros ou en nombre avec son unité. La barre s'arrête à 100 %, le pourcentage non. Après « Jusqu'au (inclus) », il affiche « Campagne terminée » et retire son bouton. Les montants se saisissent à la main ou viennent d'une collection ou d'une API (première ligne).
+
+Le bloc Compte à rebours vise une date et une heure choisies, ou la prochaine activité, dont il reprend le titre, le lieu et la page. L'heure est celle du fuseau du site ; sans heure, la date est atteinte au début de la journée (une activité sans heure n'est donc plus la « prochaine » le jour même). Le site affiche les jours, heures et minutes ; sans JavaScript, les jours restants.
+
+Le bloc Commanditaires classe les logos en trois niveaux (Or, Argent, Bronze). Le nom est nécessaire : il remplace le logo absent et le décrit aux lecteurs d'écran. Après sa date de fin, une commandite disparaît du site, mais reste dans l'éditeur. Depuis une source, le niveau peut être écrit « or », « argent » ou « bronze » (ou en anglais) ; sinon, c'est bronze.
+
+Le bloc Chronologie présente des étapes sur une ligne verticale, dans l'ordre saisi. Le repère est un texte libre : « 1985 », « Septembre », « 9 h ».
+
+
 ### Formulaires
 
 Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un lien qui l'ouvre dans une fenêtre (réglage « Affichage »). Sans JavaScript, le formulaire reste affiché dans la page.

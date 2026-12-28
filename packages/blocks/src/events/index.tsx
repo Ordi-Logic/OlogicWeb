@@ -1,7 +1,7 @@
 import { createT, msg, zHref } from '@ologic/shared';
 import { z } from 'zod';
 import { defineBlock } from '../types';
-import { formatDate, localHref, Placeholder } from '../util';
+import { day, formatDate, formatTime, localHref, Placeholder } from '../util';
 import { toIcs } from './ics';
 
 const zItem = z.object({
@@ -17,14 +17,6 @@ type Event = z.output<typeof zItem>;
 const empty: Event = { title: '', date: '', endDate: '', time: '', place: '', description: '', href: '' };
 
 type Shown = Partial<Event> & { signupHref?: string; full?: boolean };
-
-/** Jour `AAAA-MM-JJ` au début d'une date saisie ou reçue d'une source; vide si elle n'existe pas. */
-function day(value: string): string {
-  const found = /^\d{4}-\d{2}-\d{2}(?![\d])/.exec(value)?.[0];
-  if (!found) return '';
-  const date = new Date(`${found}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(found) ? found : '';
-}
 
 /**
  * Événements à montrer, complets seulement : ceux à venir ou en cours, du plus proche au plus lointain, puis, sur
@@ -42,11 +34,6 @@ function listed<R extends Partial<Event>>(items: R[], today: string, showPast: b
   const coming = all.filter((e) => !over(e)).sort(order);
   return showPast ? [...coming, ...all.filter(over).sort((a, b) => order(b, a))] : coming;
 }
-
-const formatTime = (time: string, language: string) => {
-  const date = new Date(`1970-01-01T${time}:00Z`);
-  return Number.isNaN(date.getTime()) ? time : date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
-};
 
 export const events = defineBlock({
   type: 'events',

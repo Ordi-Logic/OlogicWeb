@@ -377,4 +377,11 @@ export const server = {
   "Choisissez un sondage dans le panneau Contenu": "Choose a poll in the Content panel",
   "Ce sondage n’a pas encore de question": "This poll has no question yet",
   "Les votes se gèrent dans Sondages": "Votes are managed in Polls",
+  "Aucune activité à venir.": "No upcoming activity.",
+  "Aujourd’hui": "Today",
+  "Dans 1 jour": "In 1 day",
+  "Dans {n} jours": "In {n} days",
+  "{current} sur {target}": "{current} of {target}",
+  "Campagne terminée": "Campaign over",
+  "Jusqu’au {date}": "Until {date}",
 };

@@ -107,6 +107,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     data: {},
     path: '/',
     today,
+    timeZone: local.timeZone,
     url: '',
     title: local.siteName,
     pageNumber: 1,

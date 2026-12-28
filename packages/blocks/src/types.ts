@@ -9,11 +9,10 @@ export type BlockFieldKind =
   | { kind: 'images' }
   /** Liste d'éléments saisis à la main; `empty` sert de valeur à un nouvel élément. */
   | { kind: 'items'; itemLabel: string; fields: ItemField[]; empty: Record<string, string> };
-export interface ItemField {
-  key: string;
-  label: string;
-  kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link' | 'file' | 'date' | 'time';
-}
+export type ItemField = { key: string; label: string } & (
+  | { kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link' | 'file' | 'date' | 'time' }
+  | { kind: 'select'; options: { value: string; label: string }[] }
+);
 export type BlockField = BlockFieldKind & {
   key: string;
   label: string;
@@ -72,6 +71,8 @@ export interface RenderContext {
   path: string;
   /** Jour `AAAA-MM-JJ` dans le fuseau du site. */
   today: string;
+  /** Fuseau du site; vide ou absent : celui de la machine. */
+  timeZone?: string;
   /** Adresse publique complète et titre de ce qui est affiché; l'adresse est vide dans l'éditeur. */
   url: string;
   title: string;

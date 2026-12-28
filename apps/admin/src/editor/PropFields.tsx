@@ -43,6 +43,7 @@ function ItemInput({ f, value, onChange }: { f: ItemField; value: string; onChan
     case 'richtext': return <Field label={f.label}>{() => <RichText variables label={f.label} value={value} onChange={onChange} />}</Field>;
     case 'image': return <ImageInput label={f.label} value={value} onChange={onChange} />;
     case 'link': return <LinkInput label={f.label} value={value} onChange={onChange} />;
+    case 'select': return <SelectField label={f.label} value={value} options={f.options} onChange={onChange} />;
     case 'file': return <FileInput label={f.label} value={value} onChange={onChange} />;
     case 'date':
     case 'time': return <TextField type={f.kind} label={f.label} value={value} onChange={onChange} />;

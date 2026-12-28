@@ -16,6 +16,19 @@ export function formatDate(iso: string | null, language: string): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(language, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
+/** Jour `AAAA-MM-JJ` au début d'une date saisie ou reçue d'une source; vide si elle n'existe pas. */
+export function day(value: string): string {
+  const found = /^\d{4}-\d{2}-\d{2}(?![\d])/.exec(value)?.[0];
+  if (!found) return '';
+  const date = new Date(`${found}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(found) ? found : '';
+}
+
+export const formatTime = (time: string, language: string) => {
+  const date = new Date(`1970-01-01T${time}:00Z`);
+  return Number.isNaN(date.getTime()) ? time : date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+};
+
 export const columnsStyle = (n: number) => ({ '--cols': n }) as React.CSSProperties;
 
 /**

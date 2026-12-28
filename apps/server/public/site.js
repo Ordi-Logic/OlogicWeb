@@ -1,4 +1,4 @@
-// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, agrandissement des images, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
+// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, agrandissement des images, comptes à rebours, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
 document.documentElement.classList.add('js');
 // Les quelques textes du script suivent la langue de la page.
 const english = document.documentElement.lang.startsWith('en');
@@ -120,6 +120,23 @@ document.addEventListener('click', async (e) => {
     window.prompt(say('Copiez le lien :', 'Copy the link:'), url);
   }
 });
+
+// Comptes à rebours : le serveur affiche les jours restants; ici s'ajoutent les heures et les minutes.
+const countdowns = () => {
+  for (const el of document.querySelectorAll('[data-countdown]')) {
+    const minutes = Math.ceil((Date.parse(el.dataset.countdown) - Date.now()) / 60000);
+    if (minutes <= 0) {
+      el.textContent = el.dataset.done;
+      el.removeAttribute('data-countdown');
+      continue;
+    }
+    const days = Math.floor(minutes / 1440);
+    const day = days === 1 ? say('jour', 'day') : say('jours', 'days');
+    el.textContent = `${days ? `${days} ${day} ` : ''}${Math.floor(minutes / 60) % 24} h ${minutes % 60} min`;
+  }
+};
+document.addEventListener('DOMContentLoaded', countdowns);
+setInterval(countdowns, 15000);
 
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
