@@ -10,6 +10,7 @@ import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { tr, trx } from '../i18n';
 import { LangSelect } from '../components/LangSelect';
+import { ThemeSelect } from '../components/ThemeSelect';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
 /* ---------- Utilisateurs ---------- */
@@ -120,7 +121,7 @@ export function Account() {
         <TextField label={tr('Répéter le nouveau mot de passe')} type="password" autoComplete="new-password" required help={mismatch ? tr('Les deux mots de passe diffèrent.') : undefined} value={d.again} onChange={(again) => setD({ ...d, again })} />
         <Button type="submit" variant="primary" busy={save.isPending} disabled={!d.password || d.password !== d.again}>{tr('Changer le mot de passe')}</Button>
       </form>
-      <div className="card narrow"><LangSelect onChoose={(language) => api.put('/api/auth/language', { language }).catch(showError)} /></div>
+      <div className="card narrow"><LangSelect onChoose={(language) => api.put('/api/auth/language', { language }).catch(showError)} /><ThemeSelect /></div>
       {me.data && <TwoFactor active={me.data.totp} />}
     </>
   );

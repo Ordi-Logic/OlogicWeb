@@ -1067,4 +1067,8 @@ export const admin = {
   "Choix": "Choice",
   "Votes": "Votes",
   "Aucune réponse.": "No answers.",
+  "par Ordi-Logic": "by Ordi-Logic",
+  "Apparence de l’interface": "Interface appearance",
+  "Clair": "Light",
+  "Sombre": "Dark",
 };
