@@ -61,13 +61,15 @@ function ItemRow({ node, level, tile, choices, folding, onChange, onMove, onRemo
           </div>
           <div className="menu-options">
             <SelectField label={tr('Visible par')} value={node.visibility} options={Object.entries(MENU_VISIBILITY).map(([value, label]) => ({ value, label: tr(label) }))} onChange={(v) => onChange({ ...node, visibility: v as MenuLeaf['visibility'] })} />
-            {node.categoryId && level < LEVELS && <Toggle label={tr('Sous-catégories en sous-menu')} checked={Boolean(node.subcategories)} onChange={(subcategories) => onChange({ ...node, subcategories })} />}
-            {node.categoryId && <NumberField label={tr('Articles en sous-menu')} help={tr('0 : simple lien vers la catégorie.')} min={0} max={20} value={node.articles} onChange={(articles) => onChange({ ...node, articles })} />}
-            {level === 1 && (children.length > 0 || (node.categoryId && (node.articles > 0 || node.subcategories))) && (
-              <SelectField label={tr('Présentation du sous-menu')} help={tr('Dans un menu horizontal.')} value={node.display ?? 'dropdown'} options={Object.entries(MENU_DISPLAY).map(([value, label]) => ({ value, label: tr(label) }))} onChange={(v) => onChange({ ...node, display: v as MenuItem['display'] })} />
-            )}
             <TextField label={tr('Description')} value={node.description ?? ''} help={level === 1 ? tr('Titre affiché en haut du panneau.') : node.categoryId ? tr('Affichée dans un panneau; vide : celle de la catégorie.') : tr('Affichée sous le lien dans un panneau.')} onChange={(description) => onChange({ ...node, description })} />
-            {tile && <ImageInput label={tr('Image de la carte')} value={node.image ?? ''} onChange={(image) => onChange({ ...node, image })} />}
+            <div className="menu-extra">
+              {node.categoryId && level < LEVELS && <Toggle label={tr('Sous-catégories en sous-menu')} checked={Boolean(node.subcategories)} onChange={(subcategories) => onChange({ ...node, subcategories })} />}
+              {node.categoryId && <NumberField label={tr('Articles en sous-menu')} help={tr('0 : simple lien vers la catégorie.')} min={0} max={20} value={node.articles} onChange={(articles) => onChange({ ...node, articles })} />}
+              {level === 1 && (children.length > 0 || (node.categoryId && (node.articles > 0 || node.subcategories))) && (
+                <SelectField label={tr('Présentation du sous-menu')} help={tr('Dans un menu horizontal.')} value={node.display ?? 'dropdown'} options={Object.entries(MENU_DISPLAY).map(([value, label]) => ({ value, label: tr(label) }))} onChange={(v) => onChange({ ...node, display: v as MenuItem['display'] })} />
+              )}
+              {tile && <ImageInput label={tr('Image de la carte')} value={node.image ?? ''} onChange={(image) => onChange({ ...node, image })} />}
+            </div>
           </div>
         </>
       ) : (
@@ -105,7 +107,8 @@ function MenuForm({ menu, choices, canEdit }: { menu: Menu; choices: Choices; ca
   };
   const release = useUnsaved(dirty, () => submit());
   const items = (list: Node[]) => setD({ ...d, items: list as MenuItem[] });
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  // À l'ouverture, les éléments enregistrés sont réduits; un élément ajouté ensuite arrive déplié.
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set(allIds(menu.items as Node[])));
   const folding: Folding = {
     closed,
     toggle: (id) => setClosed((set) => {
