@@ -12,8 +12,8 @@ function choices(): Record<string, boolean> {
   }
 }
 
-/** Catégorie rétractable de la barre latérale. Sans choix enregistré, `defaultOpen` décide. */
-export function NavGroup({ id, title, defaultOpen, children }: { id: string; title: string; defaultOpen: boolean; children: ReactNode }) {
+/** Catégorie rétractable de la barre latérale. Sans choix enregistré, `defaultOpen` décide. En barre d'icônes (`mini`), tout reste affiché. */
+export function NavGroup({ id, title, defaultOpen, mini, children }: { id: string; title: string; defaultOpen: boolean; mini: boolean; children: ReactNode }) {
   const list = useId();
   const [choice, setChoice] = useState(() => choices()[id]);
   const open = choice ?? defaultOpen;
@@ -23,8 +23,8 @@ export function NavGroup({ id, title, defaultOpen, children }: { id: string; tit
   };
   return (
     <div className="nav-group">
-      <h2><button type="button" aria-expanded={open} aria-controls={list} onClick={toggle}>{title}<ChevronRight size={14} aria-hidden="true" /></button></h2>
-      <div id={list} className="nav-items" hidden={!open}>{children}</div>
+      <h2 hidden={mini}><button type="button" aria-expanded={open} aria-controls={list} onClick={toggle}>{title}<ChevronRight size={14} aria-hidden="true" /></button></h2>
+      <div id={list} className="nav-items" hidden={!mini && !open}>{children}</div>
     </div>
   );
 }

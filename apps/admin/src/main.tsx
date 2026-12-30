@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, ReceiptText, TicketPercent, Store } from 'lucide-react';
-import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { hasRole, type PublicUser, type Role, type Settings } from '@ologic/shared';
@@ -9,6 +9,8 @@ import { Empty, Feedback } from './ui';
 import { Login, Relogin, Setup } from './pages/Access';
 import { Brand } from './components/Brand';
 import { NavGroup } from './components/NavGroup';
+import { useMiniSidebar } from './components/sidebar';
+import { Resizer, usePanelWidth } from './editor/Resizer';
 import { BackupAlert } from './components/BackupAlert';
 import { Assistant } from './components/Assistant';
 import { anyUnsaved, confirmLeave, UnsavedGuard } from './components/Unsaved';
@@ -62,23 +64,40 @@ function Shell() {
   const me = useMe();
   const { pathname } = useLocation();
   const settings = useApi<Settings>('settings', Boolean(me.data));
+  const [width, setWidth] = usePanelWidth('sidebar');
+  const [mini, toggleMini] = useMiniSidebar();
+  // En barre d'icônes, le libellé reste lu par les lecteurs d'écran et s'affiche au survol.
+  const tip = (label?: string) => (mini ? label : undefined);
+  const text = (label?: string) => <span className={mini ? 'sr' : undefined}>{label}</span>;
+  const siteName = settings.data?.siteName ?? tr('Mon site');
+  const toggleLabel = mini ? tr('Agrandir le menu') : tr('Réduire le menu');
   const logout = async () => {
     if (anyUnsaved() && !(await confirmLeave())) return;
     await api.post('/api/auth/logout').finally(() => queryClient.resetQueries());
   };
   return (
-    <div className="shell">
+    <div className={mini ? 'shell shell-mini' : 'shell'} style={{ '--sidebar-width': width ? `${width}px` : undefined } as CSSProperties}>
       <nav className="sidebar" aria-label={tr('Administration')}>
-        <Brand />
-        <a className="site-link" href="/" target="_blank" rel="noreferrer"><strong>{settings.data?.siteName ?? tr('Mon site')}</strong><span>{tr('Voir le site')} <ExternalLink size={12} /></span></a>
+        <div className="sidebar-head">
+          <Brand />
+          <button type="button" className="btn btn-ghost btn-icon sidebar-toggle" aria-label={toggleLabel} title={toggleLabel} onClick={toggleMini}>{mini ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
+        </div>
+        <a className="site-link" href="/" target="_blank" rel="noreferrer" title={tip(`${siteName} – ${tr('Voir le site')}`)}>
+          {mini ? <><ExternalLink size={17} /><span className="sr">{siteName} {tr('Voir le site')}</span></> : <><strong>{siteName}</strong><span>{tr('Voir le site')} <ExternalLink size={12} /></span></>}
+        </a>
         {NAV.map((g, i) => (
           // La première catégorie (Contenu) est ouverte d'office, comme celle de l'écran affiché.
-          <NavGroup key={g.title} id={g.items[0]![0]} title={g.title} defaultOpen={i === 0 || g.items.some(([to]) => pathname === to || pathname.startsWith(`${to}/`))}>
-            {g.items.filter(([, , , role]) => !role || (me.data && hasRole(me.data.role, role))).map(([to, label, Icon]) => <NavLink key={to} to={to}><Icon size={17} />{label}</NavLink>)}
+          <NavGroup key={g.title} id={g.items[0]![0]} title={g.title} mini={mini} defaultOpen={i === 0 || g.items.some(([to]) => pathname === to || pathname.startsWith(`${to}/`))}>
+            {g.items.filter(([, , , role]) => !role || (me.data && hasRole(me.data.role, role))).map(([to, label, Icon]) => <NavLink key={to} to={to} title={tip(label)}><Icon size={17} />{text(label)}</NavLink>)}
           </NavGroup>
         ))}
-        <div className="nav-group nav-foot"><a className="bmc-link" href="https://www.buymeacoffee.com/ordilogicW" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">☕</span>Buy me a coffee</a><NavLink to="/compte"><KeyRound size={17} />{me.data?.name}</NavLink><button type="button" onClick={logout}><LogOut size={17} />{tr('Se déconnecter')}</button></div>
+        <div className="nav-group nav-foot">
+          <a className="bmc-link" href="https://www.buymeacoffee.com/ordilogicW" target="_blank" rel="noopener noreferrer" title={tip('Buy me a coffee')}><span aria-hidden="true">☕</span>{text('Buy me a coffee')}</a>
+          <NavLink to="/compte" title={tip(me.data?.name)}><KeyRound size={17} />{text(me.data?.name)}</NavLink>
+          <button type="button" title={tip(tr('Se déconnecter'))} onClick={logout}><LogOut size={17} />{text(tr('Se déconnecter'))}</button>
+        </div>
       </nav>
+      {!mini && <Resizer panel="sidebar" width={width} onChange={setWidth} />}
       <main className="content"><BackupAlert /><Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense></main>
     </div>
   );

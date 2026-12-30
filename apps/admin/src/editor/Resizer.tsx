@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { tr } from '../i18n';
 
 export const PANELS = {
+  sidebar: { label: tr('Largeur du menu'), initial: 232, min: 200, max: 420 },
   palette: { label: tr('Largeur de la palette'), initial: 220, min: 180, max: 420 },
   inspector: { label: tr('Largeur des propriétés'), initial: 330, min: 260, max: 600 },
 } as const;
@@ -27,9 +28,10 @@ export function usePanelWidth(panel: Panel) {
 
 export function Resizer({ panel, width, onChange }: { panel: Panel; width: number | null; onChange: (w: number | null) => void }) {
   const { label, initial, min, max } = PANELS[panel];
-  // La palette est à gauche de sa poignée, les propriétés à droite de la leur.
-  const direction = panel === 'palette' ? 1 : -1;
-  const current = (handle: HTMLElement) => (panel === 'palette' ? handle.previousElementSibling : handle.nextElementSibling)!.getBoundingClientRect().width;
+  // Le menu et la palette sont à gauche de leur poignée, les propriétés à droite de la leur.
+  const before = panel !== 'inspector';
+  const direction = before ? 1 : -1;
+  const current = (handle: HTMLElement) => (before ? handle.previousElementSibling : handle.nextElementSibling)!.getBoundingClientRect().width;
 
   const drag = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
