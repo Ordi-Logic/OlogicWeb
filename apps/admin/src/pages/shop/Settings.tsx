@@ -1,8 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { CURRENCIES, LANG_NAMES, newId, type Lang, type PaySettings, type ShopSettings as Shop } from '@ologic/shared';
+import { CURRENCIES, LANG_NAMES, newId, SHOP_LAYOUTS, type Lang, type PaySettings, type ShopLayout, type ShopSettings as Shop } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../../api';
-import { Button, confirmAction, Loader, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
+import { Button, confirmAction, Loader, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
 import { useSecondLang } from '../../components/Translations';
 import { useUnsaved } from '../../components/Unsaved';
 import { ProNotice } from '../../components/ProNotice';
@@ -50,6 +50,16 @@ function General({ settings }: { settings: Shop }) {
   const tax = (name: string, rate: number) => ({ id: newId(), name, rate, number: '', onShipping: true });
   return (
     <fieldset className="plain" disabled={!canEdit}>
+      <section className="card">
+        <h2>{tr('Affichage du catalogue')}</h2>
+        <p className="hint">{tr('S’applique à l’adresse /boutique. Le bloc « Produits » a ses propres réglages.')}</p>
+        <SelectField label={tr('Présentation')} value={d.layout} options={Object.entries(SHOP_LAYOUTS).map(([value, label]) => ({ value, label: tr(label) }))} onChange={(layout) => setD({ ...d, layout: layout as ShopLayout })} />
+        <div className="two">
+          <NumberField label={tr('Produits par page')} min={1} max={100} value={d.perPage} onChange={(perPage) => setD({ ...d, perPage })} />
+          {d.layout === 'grid' && <NumberField label={tr('Colonnes')} min={1} max={6} value={d.columns} onChange={(columns) => setD({ ...d, columns })} />}
+        </div>
+        <Toggle label={tr('Les visiteurs peuvent changer la présentation et le nombre par page')} checked={d.visitorChoice} onChange={(visitorChoice) => setD({ ...d, visitorChoice })} />
+      </section>
       <section className="card">
         <h2>{tr('Livraison')}</h2>
         <p className="hint">{tr('Le client choisit un mode. Un ramassage n’exige aucune adresse. Il en faut au moins un pour vendre un article à livrer ou à ramasser.')}</p>

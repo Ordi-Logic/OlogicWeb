@@ -120,7 +120,18 @@ export const zOfflineMethod = z.object({
 });
 export type OfflineMethod = z.infer<typeof zOfflineMethod>;
 
+/** Présentations du catalogue. */
+export const SHOP_LAYOUTS = { grid: msg('Cartes'), list: msg('Liste') } as const;
+export type ShopLayout = keyof typeof SHOP_LAYOUTS;
+/** Nombres de produits par page proposés aux visiteurs. */
+export const PER_PAGE_CHOICES = [12, 24, 48, 96];
+
 export const zShopSettings = z.object({
+  layout: z.enum(['grid', 'list']).default('grid'),
+  perPage: z.number('Nombre invalide').int('Nombre invalide').min(1, 'Nombre invalide').max(100, 'Nombre invalide').default(24),
+  columns: z.number().int().min(1).max(6).default(3),
+  /** Les visiteurs changent eux-mêmes la présentation et le nombre par page. */
+  visitorChoice: z.boolean().default(true),
   currency: z.enum(CURRENCIES).default('CAD'),
   shippingMethods: z.array(zShippingMethod).max(20).default([]),
   /** 0 : jamais gratuite. */

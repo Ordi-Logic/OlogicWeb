@@ -6,6 +6,7 @@ import { categoryHref, postsIn } from '../categories';
 import { defineBlock, type RenderContext } from '../types';
 import { imageProps, localHref, pageHref, Placeholder } from '../util';
 import { AccountMenu } from './account';
+import { CartLink } from './cart';
 
 export interface MenuNode { key: string; label: string; href: string; description: string; image: string; display?: MenuItem['display']; children: MenuNode[] }
 
@@ -36,7 +37,7 @@ export function menuNodes(menu: Menu, ctx: RenderContext): MenuNode[] {
     const category = item.categoryId ? ctx.categories.find((c) => c._id === item.categoryId) : undefined;
     // Une page non publiée ou une catégorie supprimée ne doit pas produire de lien mort.
     if ((item.pageId && !page) || (item.categoryId && !category)) return null;
-    const href = page ? pageHref(page) : category ? localHref(ctx, categoryHref(category)) : item.href;
+    const href = page ? pageHref(page) : category ? localHref(ctx, categoryHref(category)) : item.href === '/boutique' ? localHref(ctx, item.href) : item.href;
     const added = !category ? [] : item.subcategories ? subcategories(category._id, item.articles, item.id) : item.articles ? articles(category._id, item.articles, item.id) : [];
     return { key: item.id, label: item.label, href, description: item.description || category?.description || '', image: item.image ?? '', children: [...children, ...added] };
   };
@@ -112,8 +113,9 @@ export const menu = defineBlock({
     dropFrame: z.enum(['both', 'border', 'shadow', 'accent']).default('both'),
     collapse: z.boolean().default(true),
     showAccount: z.boolean().default(false),
+    showCart: z.boolean().default(false),
   }),
-  defaults: { menuId: '', orientation: 'horizontal', submenu: 'open', openOn: 'hover', align: 'auto', linkStyle: 'underline', dropBackground: 'page', dropFrame: 'both', logo: '', showSiteName: false, collapse: true, showAccount: false },
+  defaults: { menuId: '', orientation: 'horizontal', submenu: 'open', openOn: 'hover', align: 'auto', linkStyle: 'underline', dropBackground: 'page', dropFrame: 'both', logo: '', showSiteName: false, collapse: true, showAccount: false, showCart: false },
   defaultSpan: 12,
   fields: [
     { key: 'menuId', label: 'Menu à afficher', kind: 'menu' },
@@ -127,6 +129,7 @@ export const menu = defineBlock({
     { key: 'logo', label: 'Logo', kind: 'image', help: 'Affiché à gauche de la barre; mène à l’accueil.' },
     { key: 'showSiteName', label: 'Afficher le nom du site', kind: 'toggle' },
     { key: 'collapse', label: 'Replier sur mobile', kind: 'toggle' },
+    { key: 'showCart', label: 'Icône du panier', kind: 'toggle', help: 'Affichée avec le nombre d’articles quand le panier en contient.' },
     { key: 'showAccount', label: 'Icône de compte', kind: 'toggle', help: 'Connexion, inscription, profil et déconnexion.' },
   ],
   render: ({ props, ctx, blockId }) => {
@@ -159,6 +162,7 @@ export const menu = defineBlock({
           <MenuLinks menuId={props.menuId} ctx={ctx} toggles accordion={vertical && props.submenu === 'accordion'} idPrefix={blockId} />
           {!ctx.menus.some((m) => m._id === props.menuId) && <Placeholder ctx={ctx} text={msg('Choisissez un menu dans le panneau Contenu')} />}
         </nav>
+        {props.showCart && <CartLink ctx={ctx} />}
         {props.showAccount && <AccountMenu ctx={ctx} />}
       </div>
     );

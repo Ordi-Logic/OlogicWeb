@@ -62,6 +62,8 @@ export interface RenderContext {
   products?: ProductSummary[];
   /** Devise des prix de la boutique. */
   currency?: string;
+  /** Nombre d'articles dans le panier de la personne; absent dans l'éditeur. */
+  cartCount?: number;
   /** Sert à déplier les blocs modèles. */
   blockTemplates?: BlockTemplate[];
   /** Personne connectée sur le site; null dans l'éditeur et pour un visiteur anonyme. */

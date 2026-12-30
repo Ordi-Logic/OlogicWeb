@@ -373,3 +373,50 @@ describe('boutique : copies et import', () => {
     expect(JSON.stringify(report)).not.toContain('/boutique/produit/');
   });
 });
+
+describe('boutique : présentation et icône du panier', () => {
+  const inMenuBar = async (slug: string) => {
+    const menu = (await t.admin('POST', '/api/menus', { name: slug, items: [{ id: 'b', label: 'Boutique', href: '/boutique' }] })).body;
+    const page = (await t.admin('POST', '/api/pages', { title: slug, slug })).body;
+    const block = { id: 'm', type: 'menu', props: { menuId: menu._id, showCart: true }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } };
+    const draft = { ...page.draft, layout: { sections: [{ id: 's', blocks: [block] }] } };
+    expect((await t.admin('PUT', `/api/pages/${page._id}`, { version: page.version, slug, draft })).status).toBe(200);
+    expect((await t.admin('POST', `/api/pages/${page._id}/publish`, { version: page.version + 1 })).status).toBe(200);
+  };
+
+  it('compte les articles du panier dans la barre de menu, sans mise en cache partagée', async () => {
+    await inMenuBar('barre');
+    const p = await product();
+    const b = browser();
+    const empty = await b('GET', '/barre');
+    expect(empty.body).toContain('href="/boutique"');
+    expect(empty.body).not.toContain('class="ol-cart-link"');
+    await add(b, p, { qty: '2' });
+    await add(b, p, { qty: '1' });
+    const full = await b('GET', '/barre');
+    expect(full.body).toContain('aria-label="Panier : 3 article(s)"');
+    expect(full.headers['cache-control']).toBe('private, no-cache');
+    expect((await browser()('GET', '/barre')).body).not.toContain('class="ol-cart-link"');
+  });
+
+  it('suit la présentation réglée et les choix permis aux visiteurs', async () => {
+    for (let i = 0; i < 3; i++) await product({ category: 'Pagination' });
+    const shown = async (query: string) => (await t.anon('GET', `/boutique?categorie=Pagination${query}`)).body as string;
+    const count = (body: string) => body.split('class="ol-product-name"').length - 1;
+    await settings({ layout: 'list', perPage: 2 });
+    const first = await shown('');
+    expect(first).toContain('class="ol-products ol-products-list"');
+    expect(count(first)).toBe(2);
+    expect(first).toContain('Page 1 de 2');
+    expect(count(await shown('&page=2'))).toBe(1);
+    const chosen = await shown('&vue=cartes&nombre=12');
+    expect(chosen).not.toContain('class="ol-products ol-products-list"');
+    expect(count(chosen)).toBe(3);
+    await settings({ layout: 'list', perPage: 2, visitorChoice: false });
+    const fixed = await shown('&vue=cartes&nombre=12');
+    expect(fixed).toContain('class="ol-products ol-products-list"');
+    expect(count(fixed)).toBe(2);
+    expect(fixed).not.toContain('Par page');
+    await settings();
+  });
+});

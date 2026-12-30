@@ -403,7 +403,7 @@ Fonction Pro. Dans l'administration, sous « Boutique » :
 3. **Codes promo** : pourcentage ou montant, période, achat minimum et nombre d'utilisations.
 4. **Commandes** : statuts, numéro de suivi, fichiers joints et export CSV.
 
-Le catalogue est à l'adresse `/boutique` (une page publiée à cette adresse le remplace) et le bloc « Produits » l'affiche dans n'importe quelle page. Les courriels demandent l'[envoi de courriels](#envoi-de-courriels); leur lien de suivi demande `PUBLIC_URL`. Un visiteur sans compte a besoin de JavaScript pour commander.
+Le catalogue est à l'adresse `/boutique` (une page publiée à cette adresse le remplace) et le bloc « Produits » l'affiche dans n'importe quelle page. Sous « Réglages de la boutique », on choisit la présentation du catalogue (cartes ou liste), le nombre de produits par page et si les visiteurs peuvent les changer. Dans un menu, la destination « Boutique » mène au catalogue; dans le bloc « Menu », « Icône du panier » affiche le nombre d'articles. Les courriels demandent l'[envoi de courriels](#envoi-de-courriels); leur lien de suivi demande `PUBLIC_URL`. Un visiteur sans compte a besoin de JavaScript pour commander.
 
 ### Paiements en ligne
 

@@ -4,7 +4,7 @@ import { allBlocks, createT, translate, dayIn, localCategory, localForm, localSe
 import type { Activities } from '../activities';
 import { registerFeeds } from './feeds';
 import { registerSignup } from './signup';
-import { registerShopPages } from './shop';
+import { CART_COOKIE, registerShopPages } from './shop';
 import type { Shop } from '../shop/service';
 import { registerUnsubscribe } from './unsubscribe';
 import { registerPollPages, voterOf } from './poll';
@@ -33,7 +33,7 @@ import type { License } from '../license';
 export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License, shop: Shop) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', // Une page avec sondage dépend des témoins de la personne.
-    reply.request.user || body.includes('class="ol-poll"') ? 'private, no-cache' : 'no-cache').send(body);
+    reply.request.user || body.includes('class="ol-poll"') || body.includes('class="ol-cart-link"') ? 'private, no-cache' : 'no-cache').send(body);
 
   /** Seconde langue d'une requête ou d'un document; `null` dans la langue principale. */
   const secondOf = (settings: Settings, lang: Lang | undefined) => (lang && lang === secondLang(settings) ? lang : null);
@@ -53,7 +53,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const [stored, viewer] = await Promise.all([getSettings(store), sessionUser(store, req)]);
     const second = secondOf(stored, lang);
     const settings = second ? localSettings(stored, second) : stored;
-    const [theme, zones, ctx] = await Promise.all([getTheme(store, stored), getZones(store, second), siteContext(store, stored, 'public', viewer, second ?? undefined)]);
+    const [theme, zones, ctx, cart] = await Promise.all([getTheme(store, stored), getZones(store, second), siteContext(store, stored, 'public', viewer, second ?? undefined), shop.cartOf(req.cookies[CART_COOKIE])]);
+    ctx.cartCount = cart?.lines.reduce((n, l) => n + l.qty, 0) ?? 0;
     const shown = <C extends Page['published']>(content: C) => {
       const visible = viewer ? expandContent(content, ctx) : publicContent(expandContent(content, ctx));
       return visible && { ...visible, layout: currentLayout(visible.layout, ctx.today) };

@@ -16,6 +16,8 @@ interface Choices { pages: PageSummary[]; categories: Category[] }
 
 const leaf = (): MenuLeaf => ({ id: newId(), label: '', pageId: '', categoryId: '', href: '', visibility: 'all', description: '', image: '', subcategories: false, articles: 0 });
 const LEVELS = 3;
+/** La boutique n'est pas une page : son lien est son adresse. */
+const SHOP = '/boutique';
 /** Identifiants des éléments, à tous les niveaux. */
 const allIds = (list: Node[]): string[] => list.flatMap((n) => [n.id, ...allIds(n.children ?? [])]);
 interface Folding { closed: ReadonlySet<string>; toggle: (id: string) => void }
@@ -23,16 +25,17 @@ interface Folding { closed: ReadonlySet<string>; toggle: (id: string) => void }
 function ItemRow({ node, level, tile, choices, folding, onChange, onMove, onRemove }: { node: Node; level: number; /** Sous-élément d'un sous-menu en cartes. */ tile?: boolean; choices: Choices; folding: Folding; onChange: (n: Node) => void; onMove: (by: number) => void; onRemove: () => void }) {
   const { pages, categories } = choices;
   const page = pages.find((p) => p._id === node.pageId);
-  const target = node.pageId ? `page:${node.pageId}` : node.categoryId ? `cat:${node.categoryId}` : '';
+  const target = node.pageId ? `page:${node.pageId}` : node.categoryId ? `cat:${node.categoryId}` : node.href === SHOP ? 'shop' : '';
   const options = [
     { value: '', label: tr('Adresse libre') },
+    { value: 'shop', label: tr('Boutique') },
     ...pages.map((p) => ({ value: `page:${p._id}`, label: tr('Page : {title}', { title: p.title }) })),
     ...categoryTree(categories).map(({ category: c, depth }) => ({ value: `cat:${c._id}`, label: tr('Catégorie : {n}{name}', { n: depth ? '— ' : '', name: c.name }) })),
   ];
   const choose = (value: string) => {
     const [kind, id] = value.split(':');
-    const name = kind === 'page' ? pages.find((p) => p._id === id)?.title : categories.find((c) => c._id === id)?.name;
-    onChange({ ...node, pageId: kind === 'page' ? id : '', categoryId: kind === 'cat' ? id : '', href: value ? '' : node.href, label: node.label || name || '', articles: kind === 'cat' ? node.articles : 0, subcategories: kind === 'cat' && node.subcategories });
+    const name = kind === 'page' ? pages.find((p) => p._id === id)?.title : kind === 'cat' ? categories.find((c) => c._id === id)?.name : kind === 'shop' ? tr('Boutique') : '';
+    onChange({ ...node, pageId: kind === 'page' ? id : '', categoryId: kind === 'cat' ? id : '', href: kind === 'shop' ? SHOP : value || node.href === SHOP ? '' : node.href, label: node.label || name || '', articles: kind === 'cat' ? node.articles : 0, subcategories: kind === 'cat' && node.subcategories });
   };
   const children = node.children ?? [];
   const setChildren = (list: Node[]) => onChange({ ...node, children: list });
@@ -56,7 +59,7 @@ function ItemRow({ node, level, tile, choices, folding, onChange, onMove, onRemo
             <div className="row">{fold}</div>
             <TextField label={tr('Libellé')} value={node.label} onChange={(label) => onChange({ ...node, label })} />
             <SelectField label={tr('Destination')} value={target} options={options} help={page && !page.published ? tr('Cette page n’est pas publiée : le lien reste caché.') : undefined} onChange={choose} />
-            {node.pageId || node.categoryId ? <span /> : <LinkInput label={tr('Adresse')} value={node.href} onChange={(href) => onChange({ ...node, href })} />}
+            {target ? <span /> : <LinkInput label={tr('Adresse')} value={node.href} onChange={(href) => onChange({ ...node, href })} />}
             {actions}
           </div>
           <div className="menu-options">

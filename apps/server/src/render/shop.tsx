@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import { Field, formatDate, ProductGrid, productImage, type RenderContext } from '@ologic/blocks';
-import { createT, formatMoney, localProduct, localShopSettings, ORDER_STATUS, prefixed, secondLang, stockKey, validateSubmission, zAddress, zEmail, zPhone, type FieldValues, type Product, type T } from '@ologic/shared';
+import { createT, formatMoney, localProduct, localShopSettings, ORDER_STATUS, PER_PAGE_CHOICES, prefixed, secondLang, SHOP_LAYOUTS, stockKey, validateSubmission, zAddress, zEmail, zPhone, type FieldValues, type Product, type ShopLayout, type T } from '@ologic/shared';
 import type { SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
 import { checkCaptcha, newChallenge } from '../captcha';
@@ -16,7 +16,7 @@ import { CART_DAYS, MAX_FILE, MAX_QTY, PAY_WINDOW, type CartView, type Shop, typ
 import type { OrderDoc, Store } from '../store';
 import { getSettings, productsFor } from './context';
 
-const CART_COOKIE = 'ol_cart';
+export const CART_COOKIE = 'ol_cart';
 /** Identifiant des défis anti-robot de la commande. */
 const CHECKOUT = 'commande';
 /** Préfixe des champs de personnalisation, pour ne pas écraser les champs fixes. */
@@ -57,26 +57,65 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
   const cartLink = (req: FastifyRequest, t: T) => <p><a href={at(req, '/boutique/panier')}>{t('Voir le panier')}</a></p>;
 
   /* ---------- Catalogue ---------- */
-  app.get<{ Querystring: { categorie?: string } }>('/boutique', async (req, reply) => {
+  app.get<{ Querystring: { categorie?: string; vue?: string; nombre?: string; page?: string } }>('/boutique', async (req, reply) => {
     // Une page publiée à cette adresse remplace le catalogue.
     const own = await page(req, reply, 'boutique');
     if (own) return own;
     const { second, t } = await locale(req);
-    const products = await productsFor(store, second);
-    if (!products.length) return missing(req, reply);
-    const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const all = await productsFor(store, second);
+    if (!all.length) return missing(req, reply);
+    const settings = await shop.settings();
+    const categories = [...new Set(all.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const chosen = str(req.query.categorie);
+    const products = chosen ? all.filter((p) => p.category === chosen) : all;
+
+    const choice = settings.visitorChoice;
+    const sizes = [...new Set([...PER_PAGE_CHOICES, settings.perPage])].sort((a, b) => a - b);
+    const asView = choice ? str(req.query.vue) : '';
+    const layout: ShopLayout = asView === 'liste' ? 'list' : asView === 'cartes' ? 'grid' : settings.layout;
+    const asked = choice ? Number(str(req.query.nombre)) : 0;
+    const size = sizes.includes(asked) ? asked : settings.perPage;
+    const pages = Math.max(1, Math.ceil(products.length / size));
+    const number = Math.min(pages, Math.max(1, Math.trunc(Number(str(req.query.page))) || 1));
+
+    /** Adresse du catalogue avec les choix en cours, sauf ceux qu'on remplace; les valeurs par défaut sont omises. */
+    const to = (patch: { categorie?: string; vue?: ShopLayout; nombre?: number; page?: number }) => {
+      const next = { categorie: chosen, vue: layout, nombre: size, page: 1, ...patch };
+      const query = new URLSearchParams({
+        ...(next.categorie && { categorie: next.categorie }),
+        ...(next.vue !== settings.layout && { vue: next.vue === 'list' ? 'liste' : 'cartes' }),
+        ...(next.nombre !== settings.perPage && { nombre: String(next.nombre) }),
+        ...(next.page > 1 && { page: String(next.page) }),
+      }).toString();
+      return at(req, '/boutique') + (query && `?${query}`);
+    };
+    const option = (key: string, href: string, label: ReactNode, current: boolean, index: number) => (
+      <span key={key}>{index > 0 && ' · '}<a href={href} aria-current={current ? 'true' : undefined}>{label}</a></span>
+    );
     const ctx = await context(req);
     return view(req, reply, t('Boutique'), (
       <>
         {categories.length > 1 && (
-          <p>
-            <a href={at(req, '/boutique')} aria-current={chosen ? undefined : 'page'}>{t('Tout')}</a>
-            {categories.map((c) => <span key={c}> · <a href={`${at(req, '/boutique')}?categorie=${encodeURIComponent(c)}`} aria-current={c === chosen ? 'page' : undefined}>{c}</a></span>)}
+          <p className="ol-shop-choices">{['', ...categories].map((c, i) => option(c, to({ categorie: c }), c || t('Tout'), c === chosen, i))}</p>
+        )}
+        {choice && (
+          <p className="ol-meta ol-shop-choices">
+            {t('Affichage')} : {(Object.keys(SHOP_LAYOUTS) as ShopLayout[]).map((v, i) => option(v, to({ vue: v }), t(SHOP_LAYOUTS[v]), v === layout, i))}
+            <br />
+            {t('Par page')} : {sizes.map((n, i) => option(String(n), to({ nombre: n }), n, n === size, i))}
           </p>
         )}
         {cartLink(req, t)}
-        <ProductGrid products={chosen ? products.filter((p) => p.category === chosen) : products} ctx={ctx} />
+        <ProductGrid products={products.slice((number - 1) * size, number * size)} ctx={ctx} columns={settings.columns} layout={layout} />
+        {pages > 1 && (
+          <nav aria-label={t('Pages du catalogue')}>
+            <p>
+              {number > 1 && <a href={to({ page: number - 1 })} rel="prev">{t('Précédent')}</a>}
+              {' '}{t('Page {page} de {pages}', { page: number, pages })}{' '}
+              {number < pages && <a href={to({ page: number + 1 })} rel="next">{t('Suivant')}</a>}
+            </p>
+          </nav>
+        )}
       </>
     ), { noindex: false });
   });
