@@ -2,6 +2,9 @@
 import { spawn } from 'node:child_process';
 import './assets.mjs';
 
+// Un serveur de développement ne s'annonce pas à OlogicLicensing, sauf demande (TELEMETRY=true).
+process.env.TELEMETRY ??= 'false';
+
 const run = (args) => spawn('npx', args, { stdio: 'inherit' });
 const children = [
   run(['tsx', 'watch', '--env-file-if-exists=.env', 'apps/server/src/index.ts']),

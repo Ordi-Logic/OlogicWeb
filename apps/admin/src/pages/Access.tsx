@@ -5,7 +5,7 @@ import { Brand } from '../components/Brand';
 import { LangSelect } from '../components/LangSelect';
 import { ThemeSelect } from '../components/ThemeSelect';
 import { api, ApiError, useApi } from '../api';
-import { Button, Modal, TextField } from '../ui';
+import { Button, Modal, TextField, Toggle } from '../ui';
 import type { PublicUser } from '@ologic/shared';
 import { tr } from '../i18n';
 
@@ -83,7 +83,8 @@ export function Setup() {
   const setup = useApi<{ needed: boolean }>('setup');
   const [f, setF] = useState({ token: '', siteName: '', name: '', email: '', password: '' });
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
-  const run = useMutation({ mutationFn: () => api.post('/api/setup', f), onSuccess: () => client.resetQueries() });
+  const [telemetry, setTelemetry] = useState(true);
+  const run = useMutation({ mutationFn: () => api.post('/api/setup', { ...f, telemetry }), onSuccess: () => client.resetQueries() });
   if (setup.data && !setup.data.needed) return <Navigate to="/" replace />;
   return (
     <Gate title={tr('Installer le site')} intro={tr('Le jeton d\'installation est affiché dans la console du serveur au démarrage.')} onSubmit={() => run.mutate()} error={run.error} busy={run.isPending} action={tr('Créer le site')}>
@@ -92,6 +93,8 @@ export function Setup() {
       <TextField label={tr('Votre nom')} required autoComplete="name" value={f.name} onChange={set('name')} />
       <TextField label={tr('Courriel')} type="email" required autoComplete="username" value={f.email} onChange={set('email')} />
       <TextField label={tr('Mot de passe')} help={tr('Au moins 10 caractères.')} type="password" minLength={10} required autoComplete="new-password" value={f.password} onChange={set('password')} />
+      <Toggle label={tr('Envoyer les données d’installation à Ordi-Logic')} checked={telemetry} onChange={setTelemetry} />
+      <p className="hint">{tr('Chaque jour : un identifiant aléatoire, la version, le type d’installation, le matériel et la clé de licence. Ni nom, ni courriel, ni contenu. Modifiable dans « Licence ».')}</p>
     </Gate>
   );
 }

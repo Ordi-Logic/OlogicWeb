@@ -62,7 +62,9 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
     if (!found) throw notFound('Activité');
     const second = req.raw.olLang && req.raw.olLang === secondLang(settings) ? req.raw.olLang : null;
     const today = dayIn(settings.timeZone);
-    return { activity: localActivity(found, second), original: found, lang, t: createT(lang), today, language: second ?? settings.language };
+    // Sans le Pro : une personne par inscription et aucune question ajoutée. Les réglages sont gardés.
+    const shown = activities.pro() ? found : { ...found, fields: [], maxPersons: 1 };
+    return { activity: localActivity(shown, second), original: shown, lang, t: createT(lang), today, language: second ?? settings.language };
   }
   type Loaded = Awaited<ReturnType<typeof load>>;
 

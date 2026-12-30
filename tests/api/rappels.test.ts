@@ -24,7 +24,7 @@ beforeEach(async () => {
 });
 
 const queue = () =>
-  createActivities(t.store, readEnv({ PUBLIC_URL: 'https://exemple.test' }), { send } as Mailer, { warn: () => undefined } as never);
+  createActivities(t.store, readEnv({ PUBLIC_URL: 'https://exemple.test' }), { send } as Mailer, { warn: () => undefined } as never, { has: () => true });
 const create = async (values: Record<string, unknown> = {}) => {
   const r = await t.admin('POST', '/api/activities', { title: 'Sortie', date: '2030-06-10', time: '09:30', place: 'Hangar', reminderDays: 2, ...values });
   expect(r.status, JSON.stringify(r.body)).toBe(200);

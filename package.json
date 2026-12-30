@@ -1,6 +1,7 @@
 {
   "name": "ologicweb",
   "version": "0.36.0",
+  "releaseDate": "2026-12-30",
   "private": true,
   "type": "module",
   "engines": {

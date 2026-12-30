@@ -7,6 +7,7 @@ import { toCsv } from './csv';
 import type { Env } from './env';
 import { createLock, HttpError, notFound } from './errors';
 import { headerLang } from './i18n';
+import type { License } from './license';
 import { memberMail, type Mailer } from './mail';
 import { getSettings } from './render/context';
 import type { RegistrationDoc, Store } from './store';
@@ -25,7 +26,7 @@ const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00
 
 const view = ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt }: RegistrationDoc): Registration => ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt });
 
-export function createActivities(store: Store, env: Env, mailer: Mailer, log: FastifyBaseLogger) {
+export function createActivities(store: Store, env: Env, mailer: Mailer, log: FastifyBaseLogger, license: Pick<License, 'has'>) {
   // Une seule file : deux inscriptions simultanées ne doivent pas prendre la même place.
   const lock = createLock();
 
@@ -99,7 +100,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
 
   /** Envoie au plus un rappel et dit si c'est fait. L'inscription est marquée avant : aucun doublon après un redémarrage. */
   async function remind(now = new Date()): Promise<boolean> {
-    if (!mailer.send || !env.publicUrl || now.getTime() < pausedUntil) return false;
+    if (!license.has('activities-pro') || !mailer.send || !env.publicUrl || now.getTime() < pausedUntil) return false;
     const { timeZone } = await getSettings(store);
     const hour = Number(new Intl.DateTimeFormat('en-CA', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone || undefined }).format(now));
     if (hour < REMINDER_HOUR) return false;
@@ -140,6 +141,8 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
   }
 
   return {
+    /** Questions ajoutées, groupes, rappels et répétition. */
+    pro: () => license.has('activities-pro'),
     remind,
     isFull,
     confirmed,
@@ -211,7 +214,7 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
   const series = createLock();
 
   /** Copies d'une activité à d'autres dates, sans ses inscriptions. Une activité de même titre, date et heure n'est pas doublée. */
-  app.post<{ Params: { id: string } }>('/api/activities/:id/repeat', staff, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/activities/:id/repeat', { config: { access: 'ecriture', feature: 'activities-pro' } }, async (req) => {
     const { dates } = zRepeat.parse(req.body);
     return series(async () => {
       const source = await store.activities.findOne({ _id: req.params.id });

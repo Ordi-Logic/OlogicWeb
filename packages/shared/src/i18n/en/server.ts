@@ -384,4 +384,10 @@ export const server = {
   "{current} sur {target}": "{current} of {target}",
   "Campagne terminée": "Campaign over",
   "Jusqu’au {date}": "Until {date}",
+  "Propulsé par OlogicWeb": "Powered by OlogicWeb",
+  "Cette fonction demande OlogicWeb Pro (« Licence »).": "This feature requires OlogicWeb Pro (“License”).",
+  "Cette version d’OlogicWeb ne vérifie pas encore les licences": "This version of OlogicWeb does not check licenses yet",
+  "Clé de licence refusée : format ou signature invalide": "License key rejected: invalid format or signature",
+  "Clé requise": "Key required",
+  "L’envoi est désactivé sur le serveur (TELEMETRY=false)": "Sending is disabled on the server (TELEMETRY=false)",
 };

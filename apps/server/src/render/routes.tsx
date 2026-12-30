@@ -26,8 +26,9 @@ import { pageLang, siteLang } from '../i18n';
 import { isReserved, onlinePosts, publicContent, publicLayout } from './visibility';
 import { createMissingHandler } from '../redirects';
 import type { Stats } from '../stats';
+import type { License } from '../license';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', // Une page avec sondage dépend des témoins de la personne.
     reply.request.user || body.includes('class="ol-poll"') ? 'private, no-cache' : 'no-cache').send(body);
@@ -59,6 +60,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     return {
       log: req.log,
+      mention: !license.has('white-label'),
       settings,
       stored,
       second,
@@ -66,7 +68,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       viewer,
       header: shown(draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null)),
       footer: shown(draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null)),
-      ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration, path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+      ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration && license.has('members'), path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
 
@@ -145,7 +147,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const ctx = await withImages(await linkLayouts(req, { ...s.ctx, title, url: '' }, data, { sections: [] }, others), others);
     return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
   };
-  registerMembers(app, { store, env, mailer, mailings, authenticate, view });
+  registerMembers(app, { store, env, mailer, mailings, authenticate, view, license });
   registerUnsubscribe(app, { store, mailings, view });
   registerSignup(app, { store, activities, view });
   registerPollPages(app, {

@@ -353,6 +353,24 @@ Dans Réglages, un administrateur peut vérifier s'il existe une Release plus r�
 
 Pour annoncer une version : changez `version` dans `package.json`, puis publiez une Release dont l'étiquette porte le même numéro (`v0.2.0`). Les préversions et les brouillons sont ignorés.
 
+## Licence
+
+| | Community | Pro | Pro multisite |
+|---|---|---|---|
+| Prix (CAD, avant taxes) | 0 $ | 249 $ une fois | 699 $ une fois |
+| Mises à jour Pro et soutien | communauté | 12 mois, puis 99 $/an | 12 mois, puis 249 $/an |
+| Installations | 1 | 1 en production et 1 d'essai | 5 sites et leurs essais |
+
+**Community** comprend le site complet : pages, blocs, articles, thèmes, menus, recherche, deux langues, formulaires, sondages, activités avec inscription et liste d'attente, calendrier, statistiques, double authentification, sauvegardes, export et migration. Le site affiche « Propulsé par OlogicWeb ».
+
+**Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition) et l'import d'un agenda Google, et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
+
+La licence Pro n'expire pas. Elle couvre les versions publiées pendant la période de mises à jour : une version plus récente, installée après, verrouille les fonctions Pro jusqu'au renouvellement. Une licence à échéance (essai, entente) garde ses fonctions 14 jours de plus.
+
+Dans « Licence » (administrateur), collez la clé reçue : elle est vérifiée sur le serveur, sans Internet. Elle peut aussi être attribuée en ligne à partir de l'identifiant d'instance affiché sur la même page.
+
+**Données envoyées.** Au démarrage puis chaque jour, une fois le premier compte créé, le CMS envoie à `LICENSE_SERVER_URL` un identifiant aléatoire, sa version, le type d'installation, le processeur, la mémoire, le système et la clé de licence. Ni nom, ni courriel, ni adresse du site, ni contenu; le serveur voit l'adresse IP d'envoi. Coupez l'envoi dans « Licence », à l'installation ou avec `TELEMETRY=false`. `npm run dev` ne l'envoie pas.
+
 ## Niveaux d'accès
 
 | Niveau | Droits |

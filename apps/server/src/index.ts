@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { buildApp } from './app';
 import { createBackups } from './backup';
+import type { License } from './license';
 import { openStore } from './store';
 import { readEnv } from './env';
 
@@ -10,7 +11,9 @@ try {
   const env = readEnv();
   const store = await openStore(env);
   const backups = createBackups(store, env, (e) => console.error(`Sauvegarde complète impossible : ${e instanceof Error ? e.message : String(e)}`));
+  let license: License | undefined;
   const app = await buildApp(store, {
+    onLicense: (l) => (license = l),
     env,
     backups,
     publicDir: resolve(root, 'public'),
@@ -21,6 +24,8 @@ try {
   const address = await app.listen({ port: env.port, host: env.host });
   console.log(`OlogicWeb est prêt : ${address} (${store.location})`);
   backups.start();
+  license?.start();
+  if (env.telemetry) console.log(`Annonce quotidienne à ${env.licenseServerUrl} (« Licence » ou TELEMETRY=false pour la couper)`);
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.once(signal, () => void app.close().then(() => backups.stop()).then(() => store.close()).then(() => process.exit(0)));
 } catch (e) {

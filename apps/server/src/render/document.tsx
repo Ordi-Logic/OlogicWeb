@@ -19,6 +19,8 @@ interface DocumentArgs {
     /** Flux de la page, en plus de celui du site. */
     feed?: { title: string; href: string } };
   notice?: string;
+  /** Mention « Propulsé par OlogicWeb » de l'édition Community. */
+  mention?: boolean;
   /** Reçoit les blocs qui n'ont pas pu être affichés. */
   log?: { error: (details: object, message: string) => void };
 }
@@ -37,7 +39,7 @@ export function renderDocument(args: DocumentArgs): string {
   }
 }
 
-function documentHtml({ settings, theme, ctx, header, footer, content, children, extra = [], head, notice }: DocumentArgs): string {
+function documentHtml({ settings, theme, ctx, header, footer, content, children, extra = [], head, notice, mention }: DocumentArgs): string {
   const css = pageCss(theme, [header, footer, content, ...extra].filter((c) => c !== null));
   const title = head.title === settings.siteName ? head.title : `${head.title} · ${settings.siteName}`;
   const absolute = (u: string) => (u.startsWith('/') && head.canonical ? new URL(u, head.canonical).href : u);
@@ -69,6 +71,7 @@ function documentHtml({ settings, theme, ctx, header, footer, content, children,
           {header && <header className="ol-site-header"><LayoutView layout={header.layout} ctx={ctx} /></header>}
           <main id="contenu">{content && <LayoutView layout={content.layout} ctx={ctx} />}{children}</main>
           {footer && <footer className="ol-site-footer"><LayoutView layout={footer.layout} ctx={ctx} /></footer>}
+          {mention && <p style={{ margin: 0, padding: '.75rem 1rem', fontSize: '.8rem', textAlign: 'center', opacity: 0.7 }}>{createT(ctx.lang)('Propulsé par OlogicWeb')}</p>}
         </body>
       </html>,
     )

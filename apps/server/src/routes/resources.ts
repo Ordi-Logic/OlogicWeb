@@ -6,6 +6,7 @@ import type { Store } from '../store';
 import { toCsv } from '../csv';
 import { HttpError, notFound } from '../errors';
 import type { Activities } from '../activities';
+import { proRequired, type License } from '../license';
 import { assertVotedQuestionsKept } from '../polls';
 import { keepSecrets, maskSource, normalize, typeLookup, type Docs } from '../normalize';
 import { getSettings } from '../render/context';
@@ -54,7 +55,7 @@ function sentStamp(body: Record<string, unknown> | undefined, prev: object): str
   return current;
 }
 
-export function registerResources(app: FastifyInstance, store: Store, data: DataService, activities: Activities) {
+export function registerResources(app: FastifyInstance, store: Store, data: DataService, activities: Activities, license: Pick<License, 'has'>) {
   const lookup = typeLookup(store);
 
   function resource<C extends Resource>(name: C, o: Options<C>) {
@@ -151,6 +152,13 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     sort: { date: -1 },
     // Ce que Google Agenda détermine ne change que par la synchronisation.
     before: async (next: Activity, prev) => {
+      // Sans le Pro, ce qui existe se garde ou se retire, mais ne s'ajoute pas.
+      if (!license.has('activities-pro')) {
+        const added = (next.fields?.length && JSON.stringify(next.fields) !== JSON.stringify(prev?.fields))
+          || (next.maxPersons > 1 && next.maxPersons !== prev?.maxPersons)
+          || (next.reminderDays > 0 && next.reminderDays !== prev?.reminderDays);
+        if (added) throw proRequired();
+      }
       if (!prev?.google) {
         delete next.google;
         return next;

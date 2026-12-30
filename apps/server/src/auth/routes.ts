@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { proRequired, type License } from '../license';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { createT, LANGS, newId, zEmail, zPassword, zPhone, zRole } from '@ologic/shared';
@@ -18,7 +19,11 @@ export type Authenticate = (email: string, password: string, code: string) => Pr
 const zUserName = z.string().trim().min(1, 'Nom requis').max(200);
 const limit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
-export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, mailer: Mailer, publicUrl: string) {
+export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, mailer: Mailer, publicUrl: string, license: Pick<License, 'has' | 'setTelemetry'>) {
+  /** Sans le Pro, les comptes membres existants restent, mais aucun ne s'ajoute. */
+  const assertMembers = () => {
+    if (!license.has('members')) throw proRequired();
+  };
   const lock = createLock();
   let setupToken: string | null = null;
   if ((await store.users.countDocuments({}, { limit: 1 })) === 0) {
@@ -37,12 +42,13 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   app.get('/api/setup', { config: { access: 'public' } }, async () => ({ needed: setupToken !== null }));
 
   app.post('/api/setup', { config: { access: 'public', ...limit } }, async (req, reply) => {
-    const body = z.object({ token: z.string().max(200), siteName: z.string().trim().min(1, 'Nom du site requis').max(200), name: zUserName, email: zEmail, password: zPassword }).parse(req.body);
+    const body = z.object({ token: z.string().max(200), siteName: z.string().trim().min(1, 'Nom du site requis').max(200), name: zUserName, email: zEmail, password: zPassword, telemetry: z.boolean().default(true) }).parse(req.body);
     return lock(async () => {
       if (!setupToken) throw new HttpError(403, "L'installation est déjà terminée");
       const a = Buffer.from(body.token.trim());
       const b = Buffer.from(setupToken);
       if (a.length !== b.length || !timingSafeEqual(a, b)) throw new HttpError(403, "Jeton d'installation invalide. Il est affiché dans la console du serveur.");
+      await license.setTelemetry(body.telemetry);
       await seedSite(store, body.siteName);
       const user = await createUser({ ...body, role: 'admin' });
       setupToken = null;
@@ -155,6 +161,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
 
   app.post('/api/users', admin, async (req) => {
     const body = z.object({ name: zUserName, email: zEmail, password: zPassword, role: zRole, phone: zPhone.optional() }).parse(req.body);
+    if (body.role === 'membre') assertMembers();
     return publicUser(await lock(() => createUser(body)));
   });
 
@@ -165,6 +172,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       const user = await store.users.findOne({ _id: id });
       if (!user) throw notFound('Utilisateur');
       if (body.role !== 'admin') await assertAnotherAdmin(id);
+      if (body.role === 'membre' && user.role !== 'membre') assertMembers();
       if (await store.users.findOne({ email: body.email, _id: { $ne: id } })) throw new HttpError(409, 'Cette adresse courriel est déjà utilisée');
       // Un compte d'administration est toujours actif : « il doit rester un administrateur » en dépend.
       const next: UserDoc = { ...user, ...(body.role !== 'membre' ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, phone: body.phone ?? user.phone, role: body.role, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
@@ -174,7 +182,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
     });
   });
 
-  app.post<{ Params: { id: string } }>('/api/users/:id/approve', admin, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/users/:id/approve', { config: { access: 'admin', feature: 'members' } }, async (req) => {
     const user = await store.users.findOneAndUpdate({ _id: req.params.id, status: 'pending' }, { $set: { status: 'active' } }, { returnDocument: 'after' });
     if (!user) throw new HttpError(409, "Ce compte n'attend pas d'approbation");
     const { send } = mailer;

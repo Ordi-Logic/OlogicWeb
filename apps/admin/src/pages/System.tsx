@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileUp, Pencil, Plus, ShieldOff, Trash2 } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { useState } from 'react';
-import { BUILTIN_VARS, ROLE_LABELS, ROLES, type FullBackupStatus, type ImportPreview, type PublicUser, type Role, type Settings, type UpdateStatus, LANG_NAMES, mainLang, otherLang } from '@ologic/shared';
+import { BUILTIN_VARS, ROLE_LABELS, ROLES, type FullBackupStatus, type ImportPreview, type LicenseStatus, type PublicUser, type Role, type Settings, type UpdateStatus, LANG_NAMES, mainLang, otherLang } from '@ologic/shared';
 import { api, useAction, useApi, useCan, useMe, type PageSummary } from '../api';
 import { GoogleCalendarCard } from '../components/GoogleCalendarCard';
 import { MailCard } from '../components/MailCard';
@@ -12,6 +12,7 @@ import { tr, trx } from '../i18n';
 import { LangSelect } from '../components/LangSelect';
 import { ThemeSelect } from '../components/ThemeSelect';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
+import { ProNotice } from '../components/ProNotice';
 
 /* ---------- Utilisateurs ---------- */
 const ROLE_HELP: Record<Role, string> = {
@@ -132,6 +133,10 @@ export function Account() {
 function Updates() {
   const check = useAction(() => api.get<UpdateStatus>('/api/update'));
   const latest = check.data?.latest;
+  const license = useApi<LicenseStatus>('license');
+  const supportUntil = license.data?.supportUntil;
+  /** Publiée après la fin des mises à jour incluses : elle tournerait sans le Pro. */
+  const beyond = Boolean(latest?.newer !== false && supportUntil && latest?.publishedAt && Date.parse(latest.publishedAt) > Date.parse(supportUntil));
   return (
     <section className="card narrow">
       <h2>{tr('Mises à jour')}</h2>
@@ -148,6 +153,7 @@ function Updates() {
               {latest.newer === null && <strong>{tr('Dernière Release :')} {latest.version}. </strong>}
               {tr('Version installée :')} {check.data.current}.
             </p>
+            {beyond && <p role="alert">{tr('Cette version est publiée après la fin de vos mises à jour incluses : une fois installée, les fonctions Pro seraient verrouillées.')}</p>}
             {latest.newer !== false && (
               <>
                 <h3>{latest.name}{latest.publishedAt && <small> {fmtDate(latest.publishedAt)}</small>}</h3>
@@ -167,6 +173,7 @@ function Members({ settings, disabled, onChange }: { settings: Settings; disable
   return (
     <fieldset className="plain card narrow" disabled={disabled}>
       <h2>{tr('Espace membre')}</h2>
+      <ProNotice feature="members" />
       <p>{tr('Les membres se connectent sur')} <a href="/espace-membre/connexion" target="_blank" rel="noreferrer">/espace-membre/connexion</a> {tr('et voient le contenu réservé.')}</p>
       <Toggle label={tr('Inscription libre')} checked={settings.registration} onChange={onChange} />
       <p className="hint">{tr('Un administrateur approuve chaque compte dans « Utilisateurs ». Avec l\'envoi de courriels, le visiteur confirme d\'abord son adresse.')}</p>

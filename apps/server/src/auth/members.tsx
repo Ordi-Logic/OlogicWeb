@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createT, newId, zEmail, zPassword, zPhone, msg, prefixed, type T } from '@ologic/shared';
 import { createLock, HttpError } from '../errors';
 import type { Env } from '../env';
+import type { License } from '../license';
 import type { Mailings } from '../mailings';
 import { memberMail, type Mailer } from '../mail';
 import { pageLang, translateIssue } from '../i18n';
@@ -36,11 +37,11 @@ const Field = ({ label, name, type = 'text', value, autoComplete, help, required
 const Note = ({ children, error }: { children: ReactNode; error?: boolean }) => <p className="ol-form-status" role={error ? 'alert' : 'status'} data-state={error ? 'error' : 'ok'}>{children}</p>;
 const Submit = ({ children }: { children: ReactNode }) => <button type="submit" className="ol-button ol-button-solid">{children}</button>;
 
-export function registerMembers(app: FastifyInstance, { store, env, mailer, mailings, authenticate, view }: { store: Store; env: Env; mailer: Mailer; mailings: Mailings; authenticate: Authenticate; view: SendView }) {
+export function registerMembers(app: FastifyInstance, { store, env, mailer, mailings, authenticate, view, license }: { store: Store; env: Env; mailer: Mailer; mailings: Mailings; authenticate: Authenticate; view: SendView; license: Pick<License, 'has'> }) {
   const lock = createLock();
   // Sans PUBLIC_URL, un en-tête Host falsifié détournerait les liens envoyés.
   const canMail = () => Boolean(mailer.send && env.publicUrl);
-  const canRegister = async () => (await getSettings(store)).registration;
+  const canRegister = async () => license.has('members') && (await getSettings(store)).registration;
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 16 * 1024 });
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === 'string' ? v : '');

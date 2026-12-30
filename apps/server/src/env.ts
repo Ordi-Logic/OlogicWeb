@@ -22,6 +22,10 @@ export interface Env {
   /** 0 : pas de sauvegarde automatique. */
   backupEveryHours: number;
   backupKeep: number;
+  /** OlogicLicensing, qui reçoit l'annonce de l'instance. */
+  licenseServerUrl: string;
+  /** Faux : aucune annonce, quoi que dise l'administration. */
+  telemetry: boolean;
 }
 
 export function readEnv(e: NodeJS.ProcessEnv = process.env): Env {
@@ -35,6 +39,8 @@ export function readEnv(e: NodeJS.ProcessEnv = process.env): Env {
     backupDir: e.BACKUP_DIR?.trim() ? resolve(appRoot, e.BACKUP_DIR.trim()) : '',
     backupEveryHours,
     backupKeep,
+    licenseServerUrl: (e.LICENSE_SERVER_URL?.trim() || 'https://licensing.ordilogic.ca').replace(/\/+$/, ''),
+    telemetry: e.TELEMETRY?.trim() !== 'false',
     mongoUri: e.MONGODB_URI?.trim() ?? '',
     dbName: e.MONGODB_DB || undefined,
     sqlitePath: e.SQLITE_PATH?.trim() ? resolve(appRoot, e.SQLITE_PATH.trim()) : '',

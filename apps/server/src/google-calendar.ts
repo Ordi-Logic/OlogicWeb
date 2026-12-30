@@ -9,6 +9,7 @@ import { download, hostOf } from './data/fetchJson';
 import type { Env } from './env';
 import { createLock, HttpError } from './errors';
 import { headerLang } from './i18n';
+import type { License } from './license';
 import { getSettings } from './render/context';
 import type { Store } from './store';
 
@@ -129,7 +130,7 @@ export function readCalendar(text: string, timeZone: string, horizon: string): M
 
 const zInput = z.object({ url: z.string().trim().min(1, 'Adresse requise').max(2000) });
 
-export function createGoogleCalendar(store: Store, env: Env, activities: Activities, log: FastifyBaseLogger) {
+export function createGoogleCalendar(store: Store, env: Env, activities: Activities, log: FastifyBaseLogger, license: Pick<License, 'has'>) {
   const col = store.collection<Config>('google');
   const lock = createLock();
   const read = () => col.findOne({ _id: 'calendar' });
@@ -226,7 +227,7 @@ export function createGoogleCalendar(store: Store, env: Env, activities: Activit
 
   let timer: NodeJS.Timeout | undefined;
   let running: Promise<unknown> | null = null;
-  const tick = () => (running ??= sync().catch(() => log.error('Synchronisation de l’agenda interrompue')).finally(() => (running = null)));
+  const tick = () => (running ??= (license.has('google-calendar') ? sync() : Promise.resolve()).catch(() => log.error('Synchronisation de l’agenda interrompue')).finally(() => (running = null)));
 
   return {
     sync,
@@ -264,12 +265,13 @@ export type GoogleCalendar = ReturnType<typeof createGoogleCalendar>;
 
 export function registerGoogleCalendar(app: FastifyInstance, calendar: GoogleCalendar) {
   const admin = { config: { access: 'admin' as const } };
+  const pro = { config: { access: 'admin' as const, feature: 'google-calendar' as const } };
   app.get('/api/google-calendar', admin, (req) => calendar.status(headerLang(req)));
-  app.put('/api/google-calendar', admin, async (req) => {
+  app.put('/api/google-calendar', pro, async (req) => {
     await calendar.save(zInput.parse(req.body).url);
     return calendar.status(headerLang(req));
   });
-  app.post('/api/google-calendar/sync', admin, async (req) => {
+  app.post('/api/google-calendar/sync', pro, async (req) => {
     await calendar.sync();
     return calendar.status(headerLang(req));
   });

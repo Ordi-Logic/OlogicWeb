@@ -5,6 +5,7 @@ import type { Activity, Mailing, MailingAudience, MailingStatus, Post } from '@o
 import { api, queryClient, useAction, useApi } from '../api';
 import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, SelectField, showError, TextArea, TextField, toast } from '../ui';
 import { tr } from '../i18n';
+import { ProNotice } from '../components/ProNotice';
 
 const STATUS: Record<MailingStatus, string> = { sending: tr('En cours'), stopped: tr('Arrêté'), done: tr('Terminé') };
 
@@ -73,6 +74,7 @@ export function Mailings() {
   return (
     <>
       <PageHead title={tr('Courriels')} intro={tr('Les messages partent un à un, environ 20 par minute.')} />
+      <ProNotice feature="mailings" />
       <Compose />
       <h2>{tr('Envois')}</h2>
       <Loader query={list}>

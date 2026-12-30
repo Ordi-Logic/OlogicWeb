@@ -3,12 +3,14 @@ import type { CalendarStatus } from '@ologic/shared';
 import { api, useAction, useApi } from '../api';
 import { Button, confirmAction, fmtDate, Loader, showError, TextField, toast } from '../ui';
 import { tr } from '../i18n';
+import { ProNotice } from './ProNotice';
 
 export function GoogleCalendarCard() {
   const status = useApi<CalendarStatus>('google-calendar');
   return (
     <section className="card narrow">
       <h2>{tr('Google Agenda')}</h2>
+      <ProNotice feature="google-calendar" />
       <p>{tr('Les événements de l’agenda deviennent des activités, inscriptions fermées : ouvrez-les une à une dans « Activités ». Rien n’est écrit dans Google.')}</p>
       <p className="hint">{tr('Tous les événements non privés de l’agenda paraissent sur le site.')}</p>
       <Loader query={status}>{() => <CalendarForm status={status.data!} />}</Loader>

@@ -6,6 +6,7 @@ import { createT, mainLang, newId, prefixed, secondLang, zEmail, type Lang, type
 import type { Env } from './env';
 import { HttpError, notFound } from './errors';
 import { headerLang } from './i18n';
+import type { License } from './license';
 import { memberMail, type Mail, type Mailer } from './mail';
 import { getSettings } from './render/context';
 import { onlinePosts } from './render/visibility';
@@ -22,7 +23,7 @@ const zAudience = z.discriminatedUnion('type', [z.object({ type: z.literal('memb
 const view = ({ recipients, ...m }: MailingDoc): Mailing => ({ ...m, total: recipients.length });
 
 /** `priority` : envois qui passent avant les courriels groupés, au même rythme; dit si un message est parti. */
-export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer: Mailer, log: FastifyBaseLogger, priority?: () => Promise<boolean>) {
+export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer: Mailer, log: FastifyBaseLogger, priority?: () => Promise<boolean>, license?: Pick<License, 'has'>) {
   const optOuts = store.collection<{ _id: string; createdAt: string }>('mailOptOuts');
 
   /** Clé des liens de désabonnement, créée au premier besoin et gardée avec la configuration SMTP. */
@@ -80,6 +81,8 @@ export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer
     const { send } = mailer;
     if (!send || !env.publicUrl) return;
     if (await priority?.()) return;
+    // Sans le Pro, les envois en cours attendent sans être perdus.
+    if (license && !license.has('mailings')) return;
     const [current] = await store.mailings.find({ status: 'sending' }).sort({ createdAt: 1 }).limit(1).toArray();
     if (!current) return;
     const { _id, next } = current;
@@ -129,6 +132,7 @@ export type Mailings = ReturnType<typeof createMailings>;
 
 export function registerMailings(app: FastifyInstance, store: Store, env: Env, mailings: Mailings, mailer: Mailer) {
   const admin = { config: { access: 'admin' as const } };
+  const pro = { config: { access: 'admin' as const, feature: 'mailings' as const } };
   const assertReady = () => {
     if (!mailings.ready()) throw new HttpError(409, 'Il faut un serveur SMTP (« Réglages ») et PUBLIC_URL pour envoyer des courriels aux membres.');
   };
@@ -150,7 +154,7 @@ export function registerMailings(app: FastifyInstance, store: Store, env: Env, m
     return { subject: post.title, text: [post.excerpt, env.publicUrl ? link : ''].filter(Boolean).join('\n\n') };
   });
 
-  app.post('/api/mailings/test', { config: { access: 'admin', rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/mailings/test', { config: { access: 'admin', feature: 'mailings', rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
     assertReady();
     const message = zMessage.parse(req.body);
     const audience = zAudience.parse((req.body as { audience?: unknown }).audience);
@@ -163,7 +167,7 @@ export function registerMailings(app: FastifyInstance, store: Store, env: Env, m
     return { to };
   });
 
-  app.post('/api/mailings', { ...admin, bodyLimit: 256 * 1024 }, async (req) => {
+  app.post('/api/mailings', { ...pro, bodyLimit: 256 * 1024 }, async (req) => {
     assertReady();
     const message = zMessage.parse(req.body);
     const audience = zAudience.parse((req.body as { audience?: unknown }).audience);
@@ -182,7 +186,7 @@ export function registerMailings(app: FastifyInstance, store: Store, env: Env, m
     return view(next);
   };
   app.post<ById>('/api/mailings/:id/stop', admin, (req) => change(req.params.id, 'sending', 'stopped'));
-  app.post<ById>('/api/mailings/:id/resume', admin, (req) => change(req.params.id, 'stopped', 'sending'));
+  app.post<ById>('/api/mailings/:id/resume', pro, (req) => change(req.params.id, 'stopped', 'sending'));
   app.delete<ById>('/api/mailings/:id', admin, async (req) => {
     const found = await store.mailings.findOne({ _id: req.params.id });
     if (!found) throw notFound();

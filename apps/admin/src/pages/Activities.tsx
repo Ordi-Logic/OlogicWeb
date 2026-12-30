@@ -8,6 +8,7 @@ import { FieldList, FieldTranslations, nameFields, showValue } from '../componen
 import { useSecondLang } from '../components/Translations';
 import { locale, tr } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
+import { ProNotice } from '../components/ProNotice';
 
 type Counts = Record<string, Record<RegistrationStatus, number>>;
 const day = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
@@ -127,6 +128,7 @@ function ActivityForm({ activity }: { activity: Activity }) {
           </fieldset>
           <h2>{tr('Formulaire d’inscription')}</h2>
           <p className="hint">{tr('Le nom, le courriel, le téléphone et la note sont toujours proposés. Ajoutez ici vos propres questions.')}</p>
+          <ProNotice feature="activities-pro" />
           <FieldList fields={d.fields ?? []} onChange={(fields) => setD({ ...d, fields })} />
           {second && <ActivityTranslation activity={d} lang={second} onChange={(translations) => setD({ ...d, translations })} />}
         </div>

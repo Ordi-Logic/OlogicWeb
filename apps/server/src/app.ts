@@ -19,6 +19,7 @@ import type { Store } from './store';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import { createImages } from './images';
+import { createLicense, registerLicense, type License, type LicenseOptions } from './license';
 import { createMailer, createMailService, registerMail, type SendMail } from './mail';
 import { registerPublic } from './render/routes';
 import { registerBrowser } from './routes/browser';
@@ -40,9 +41,9 @@ import { getSettings } from './render/context';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
-export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number }
+export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number }
 
-export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL }: AppOptions) {
+export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense }: AppOptions) {
   const app = Fastify({ logger, trustProxy: env.trustProxy, rewriteUrl: stripLang, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
@@ -85,16 +86,20 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   await removeUnusedThemes(store);
   if (await store.pages.findOne({ kind: 'page', slug: { $in: ['fr', 'en'] } }, { projection: { _id: 1 } })) app.log.warn('Une page porte l’adresse « fr » ou « en », réservée aux langues : changez son adresse.');
   registerAuth(app, store, env);
+  const license = await createLicense(store, env, app.log, licenseOptions);
+  registerLicense(app, license);
+  onLicense?.(license);
+  app.addHook('onClose', () => license.stop());
   const mailer = await createMailService(store, sendMail);
   const data = createDataService(store, env.allowedPrivateHosts);
-  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl);
+  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl, license);
   registerPages(app, store, data);
-  const activities = createActivities(store, env, mailer, app.log);
-  registerResources(app, store, data, activities);
+  const activities = createActivities(store, env, mailer, app.log, license);
+  registerResources(app, store, data, activities, license);
   registerActivities(app, store, activities);
   const polls = createPolls(store);
   registerPolls(app, store, polls);
-  const calendar = createGoogleCalendar(store, env, activities, app.log);
+  const calendar = createGoogleCalendar(store, env, activities, app.log, license);
   registerGoogleCalendar(app, calendar);
   calendar.start(CALENDAR_INTERVAL);
   app.addHook('onClose', () => calendar.stop());
@@ -113,7 +118,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerMail(app, mailer, env.publicUrl);
   registerBackups(app, backups);
   backups.onCheck(createBackupAlert(store, env, mailer, app.log));
-  const mailings = createMailings(store, env, mailer, app.log, () => activities.remind());
+  const mailings = createMailings(store, env, mailer, app.log, () => activities.remind(), license);
   registerMailings(app, store, env, mailings, mailer);
   mailings.start(mailInterval);
   app.addHook('onClose', () => mailings.stop());
@@ -128,6 +133,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls);
+  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls, license);
   return app;
 }
