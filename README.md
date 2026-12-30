@@ -371,6 +371,8 @@ Dans « Licence » (administrateur), collez la clé reçue : elle est vérifiée
 
 **Données envoyées.** Au démarrage puis chaque jour, une fois le premier compte créé, le CMS envoie à `LICENSE_SERVER_URL` un identifiant aléatoire, sa version, le type d'installation, le processeur, la mémoire, le système et la clé de licence. Ni nom, ni courriel, ni adresse du site, ni contenu; le serveur voit l'adresse IP d'envoi. Coupez l'envoi dans « Licence », à l'installation ou avec `TELEMETRY=false`. `npm run dev` ne l'envoie pas.
 
+L'utilisation d'OlogicWeb est soumise aux [conditions d'utilisation](LICENSE.md).
+
 ## Niveaux d'accès
 
 | Niveau | Droits |
