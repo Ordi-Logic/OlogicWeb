@@ -13,7 +13,7 @@ import { memberMail, type Mailer } from '../mail';
 import { getSettings } from '../render/context';
 import { sniffImage } from '../routes/media';
 import type { CartDoc, CartFile, CartLine, OrderDoc, Store } from '../store';
-import { paypal, stripe, type Payment } from './providers';
+import { paypal, square, stripe, type Payment } from './providers';
 
 export const CART_DAYS = 7;
 const DAY = 86_400_000;
@@ -156,6 +156,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     return [
       ...(keys?.stripe ? [{ value: 'stripe', label: 'Carte de crédit (Stripe)' }] : []),
       ...(keys?.paypal ? [{ value: 'paypal', label: 'PayPal' }] : []),
+      ...(keys?.square ? [{ value: 'square', label: 'Carte de crédit (Square)' }] : []),
       ...shop.offlineMethods.map((m) => ({ value: `offline:${m.id}`, label: m.label })),
     ];
   }
@@ -332,7 +333,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
         note: input.note,
         payment: {
           method,
-          label: free ? t('Aucun paiement requis') : method === 'offline' ? chosen!.label : method === 'paypal' ? 'PayPal' : t('Carte de crédit (Stripe)'),
+          label: free ? t('Aucun paiement requis') : method === 'offline' ? chosen!.label : method === 'paypal' ? 'PayPal' : method === 'square' ? t('Carte de crédit (Square)') : t('Carte de crédit (Stripe)'),
           ...(method === 'offline' && chosen && { reference: chosen.value.slice('offline:'.length) }),
         },
         tracking: '',
@@ -382,6 +383,13 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     return order;
   }
 
+  /** Un lien Square n'expire pas : il est supprimé quand la commande n'attend plus de paiement. */
+  async function dropLink(order: OrderDoc) {
+    if (order.payment.method !== 'square' || !order.payment.reference) return;
+    const keys = (await pay())?.square;
+    if (keys) await square(keys, request).cancel(order.payment.reference).catch((e: unknown) => log.warn(e, 'Lien de paiement Square non supprimé'));
+  }
+
   async function setStatus(order: OrderDoc, status: OrderStatus, by: string, tracking?: string): Promise<OrderDoc> {
     const patch = tracking === undefined ? {} : { tracking };
     if (status === order.status) {
@@ -389,14 +397,22 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       return { ...order, ...patch };
     }
     if (!ORDER_NEXT[order.status].includes(status)) throw new HttpError(409, 'Ce changement de statut n’est pas possible.');
-    if (status === 'paid') return (await markPaid(order._id, by))!;
+    if (status === 'paid') {
+      const paid = (await markPaid(order._id, by))!;
+      // Payée à la main : le lien ne doit pas servir une seconde fois.
+      if (order.status === 'pending') await dropLink(order);
+      return paid;
+    }
     const next = await store.orders.findOneAndUpdate(
       { _id: order._id, status: order.status },
       { $set: { ...patch, status, history: entry(order, status, by), expiresAt: 0, ...(status === 'cancelled' && { reserved: null }) } },
       { returnDocument: 'after' },
     );
     if (!next) throw new HttpError(409, 'La commande a changé entre-temps : rechargez la page.');
-    if (status === 'cancelled') await release(order.reserved);
+    if (status === 'cancelled') {
+      await release(order.reserved);
+      await dropLink(order);
+    }
     if (status !== 'done') quietly(deliver(next, status as Event));
     return next;
   }
@@ -413,6 +429,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     const keys = await pay();
     if (method === 'stripe' && keys?.stripe) return stripe(keys.stripe, request);
     if (method === 'paypal' && keys?.paypal) return paypal(keys.paypal, request);
+    if (method === 'square' && keys?.square) return square(keys.square, request);
     return null;
   }
 

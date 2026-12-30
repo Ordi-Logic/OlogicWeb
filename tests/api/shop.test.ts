@@ -12,12 +12,33 @@ import { startApp, PASSWORD, type TestApp } from './helpers';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpiGQAAAABJRU5ErkJggg==', 'base64');
 const WEBHOOK_SECRET = 'whsec_essai';
 
-/* ---------- Faux Stripe et PayPal ---------- */
+/* ---------- Faux Stripe, PayPal et Square ---------- */
 const calls: { url: string; body: string; headers: Record<string, string> }[] = [];
 const sessions = new Map<string, Record<string, unknown>>();
 const paypalOrders = new Map<string, Record<string, any>>(); // eslint-disable-line @typescript-eslint/no-explicit-any
 let nextId = 0;
 let verified = 'SUCCESS';
+const links = new Map<string, { id: string; order_id: string; url: string; note: string; money: { amount: number; currency: string }; deleted?: boolean; paid?: boolean }>();
+const linkOf = (orderId: string) => [...links.values()].find((l) => l.order_id === orderId)!;
+const squarePaid = (l: ReturnType<typeof linkOf>, values: object = {}) => ({ id: `PAY_${l.id}`, status: 'COMPLETED', amount_money: l.money, note: l.note, ...values });
+function fakeSquare(url: string, method: string, body: string): Response {
+  const path = url.split('/v2/')[1]!;
+  const last = path.split('/').at(-1)!;
+  if (path.startsWith('locations/')) return Response.json({ location: { id: 'LOC1', currency: 'CAD' } });
+  if (method === 'POST') {
+    const sent = JSON.parse(body);
+    const id = `L${++nextId}`;
+    links.set(id, { id, order_id: `SQ${id}`, url: `https://sandbox.square.link/u/${id}`, note: sent.payment_note, money: sent.quick_pay.price_money });
+    return Response.json({ payment_link: links.get(id) });
+  }
+  if (path.startsWith('online-checkout/')) {
+    if (method === 'DELETE') links.get(last)!.deleted = true;
+    return Response.json({ payment_link: links.get(last) });
+  }
+  if (path.startsWith('payments/')) return Response.json({ payment: squarePaid(links.get(last.slice(4))!) });
+  const l = linkOf(last);
+  return Response.json({ order: { id: l.order_id, state: l.deleted ? 'CANCELED' : l.paid ? 'COMPLETED' : 'DRAFT', tenders: l.paid ? [{ id: `PAY_${l.id}`, payment_id: `PAY_${l.id}` }] : [] } });
+}
 const fetchShop = (async (input: string, init: RequestInit = {}) => {
   const url = String(input);
   const body = String(init.body ?? '');
@@ -31,6 +52,7 @@ const fetchShop = (async (input: string, init: RequestInit = {}) => {
     }
     return Response.json(sessions.get(url.split('/').at(-1)!));
   }
+  if (url.startsWith('https://connect.squareup')) return fakeSquare(url, init.method ?? 'GET', body);
   if (url.endsWith('/v1/oauth2/token')) return Response.json({ access_token: 'jeton' });
   if (url.endsWith('/verify-webhook-signature')) return Response.json({ verification_status: verified });
   if (url.endsWith('/v2/checkout/orders')) {
@@ -241,6 +263,7 @@ describe('paiements en ligne', () => {
   beforeAll(async () => {
     expect((await t.admin('PUT', '/api/shop/pay/stripe', { secretKey: 'sk_test_abc', webhookSecret: WEBHOOK_SECRET })).status).toBe(200);
     expect((await t.admin('PUT', '/api/shop/pay/paypal', { clientId: 'client', secret: 'secret-paypal', webhookId: 'WH1' })).status).toBe(200);
+    expect((await t.admin('PUT', '/api/shop/pay/square', { accessToken: 'jeton-square', signatureKey: 'cle-square' })).body.square).toEqual({ configured: true, sandbox: true, webhook: true, locationId: 'LOC1' });
   });
 
   const notify = (event: object, secret = WEBHOOK_SECRET) => {
@@ -255,6 +278,8 @@ describe('paiements en ligne', () => {
     const shown = JSON.stringify((await t.admin('GET', '/api/shop/pay')).body);
     expect(shown).not.toContain('sk_test_abc');
     expect(shown).not.toContain('secret-paypal');
+    expect(shown).not.toContain('jeton-square');
+    expect(shown).not.toContain('cle-square');
     expect((await t.admin('GET', '/api/db/shopPay')).status).toBe(404);
     expect(JSON.stringify((await t.admin('GET', '/api/export?scope=site')).body)).not.toContain('sk_test_abc');
     const editor = await t.addUser('ecriture');
@@ -299,6 +324,47 @@ describe('paiements en ligne', () => {
     verified = 'SUCCESS';
     expect((await send()).statusCode).toBe(200);
     expect((await getOrder(o._id)).status).toBe('paid');
+  });
+
+  const notifySquare = (payment: object, key = 'cle-square') => {
+    const body = JSON.stringify({ type: 'payment.updated', data: { object: { payment } } });
+    const signature = createHmac('sha256', key).update(`https://site.test/boutique/webhook/square${body}`).digest('base64');
+    return t.app.inject({ method: 'POST', url: '/boutique/webhook/square', payload: body, headers: { 'content-type': 'application/json', 'x-square-hmacsha256-signature': signature } });
+  };
+  const startSquare = async () => {
+    const made = await order(await product(), { payment: 'square' });
+    const url = String((await made.b('GET', `${made.path}/payer`)).headers.location);
+    return { ...made, url, link: links.get(url.split('/').at(-1)!)! };
+  };
+
+  it('paie par Square : signature exigée et montant vérifié', async () => {
+    const { b, path, url, link, order: o } = await startSquare();
+    expect(url).toMatch(/^https:\/\/sandbox\.square\.link\//);
+    // Le même lien resservira.
+    expect((await b('GET', `${path}/payer`)).headers.location).toBe(url);
+    expect((await notifySquare(squarePaid(link), 'autre')).statusCode).toBe(400);
+    expect((await notifySquare(squarePaid(link, { amount_money: { amount: 1, currency: 'CAD' } }))).statusCode).toBe(200);
+    expect((await getOrder(o._id)).status).toBe('pending');
+    await notifySquare(squarePaid(link));
+    expect((await getOrder(o._id)).status).toBe('paid');
+    expect(link.deleted).toBeUndefined();
+  });
+
+  it('relit un paiement Square au retour du client', async () => {
+    const { b, path, link, order: o } = await startSquare();
+    await b('GET', `${path}?retour=1`);
+    expect((await getOrder(o._id)).status).toBe('pending');
+    link.paid = true;
+    await b('GET', `${path}?retour=1`);
+    expect(await getOrder(o._id)).toMatchObject({ status: 'paid', payment: { captureId: `PAY_${link.id}` } });
+  });
+
+  it('supprime le lien Square d’une commande annulée ou payée à la main', async () => {
+    for (const status of ['cancelled', 'paid']) {
+      const { link, order: o } = await startSquare();
+      expect((await t.admin('POST', `/api/orders/${o._id}/status`, { status })).status).toBe(200);
+      expect(link.deleted).toBe(true);
+    }
   });
 
   it('annule une commande restée impayée et rend le stock, sauf si le paiement est arrivé', async () => {

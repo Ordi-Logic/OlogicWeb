@@ -45,7 +45,7 @@ export interface CartDoc { _id: string; lines: CartLine[]; promo: string; expire
 /** Quantité disponible d'un produit ou d'une variante (`stockKey`). */
 export interface StockDoc { _id: string; quantity: number }
 /** Clés des fournisseurs de paiement : jamais exportées ni montrées. */
-export interface PayDoc { _id: 'pay'; stripe?: { secretKey: string; webhookSecret: string }; paypal?: { clientId: string; secret: string; webhookId: string; sandbox: boolean } }
+export interface PayDoc { _id: 'pay'; stripe?: { secretKey: string; webhookSecret: string }; paypal?: { clientId: string; secret: string; webhookId: string; sandbox: boolean }; square?: { accessToken: string; signatureKey: string; locationId: string; sandbox: boolean } }
 export type ShopSettingsDoc = ShopSettings & { _id: string };
 
 /** Défi anti-robot en attente de réponse; `expiresAt` en millisecondes. */

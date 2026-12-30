@@ -57,7 +57,7 @@ function OrderView({ order: o }: { order: Order }) {
   const set = async (status: OrderStatus) => {
     if ((status === 'cancelled' || status === 'refunded') && !(await confirmAction({
       title: tr('Commande n° {n}', { n: o.number }),
-      text: status === 'cancelled' ? tr('La commande sera annulée, le stock rendu et le client avisé.') : tr('Faites d’abord le remboursement chez Stripe, PayPal ou votre banque : cette action ne déplace aucun argent.'),
+      text: status === 'cancelled' ? tr('La commande sera annulée, le stock rendu et le client avisé.') : tr('Faites d’abord le remboursement chez Stripe, PayPal, Square ou votre banque : cette action ne déplace aucun argent.'),
       action: ACTIONS[status], danger: true,
     }))) return;
     change.mutate(status, { onSuccess: () => toast(tr('Commande mise à jour')), onError: showError });

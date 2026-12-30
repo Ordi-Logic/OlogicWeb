@@ -11,7 +11,7 @@ import { checkCaptcha, newChallenge } from '../captcha';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
 import { pageLang, translateIssue } from '../i18n';
-import { centsOf, paypal, stripePayment, verifyStripeSignature } from '../shop/providers';
+import { centsOf, paypal, squarePayment, stripePayment, verifySquareSignature, verifyStripeSignature } from '../shop/providers';
 import { CART_DAYS, MAX_FILE, MAX_QTY, PAY_WINDOW, type CartView, type Shop, type Upload } from '../shop/service';
 import type { OrderDoc, Store } from '../store';
 import { getSettings, productsFor } from './context';
@@ -322,7 +322,7 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
               <fieldset className="ol-field">
                 <legend>{t('Paiement')}</legend>
                 {methods.map((m, i) => (
-                  <label key={m.value} className="ol-check"><input type="radio" name="payment" value={m.value} required defaultChecked={i === 0} /> {m.value === 'stripe' ? t('Carte de crédit (Stripe)') : m.label}</label>
+                  <label key={m.value} className="ol-check"><input type="radio" name="payment" value={m.value} required defaultChecked={i === 0} /> {m.value === 'stripe' ? t('Carte de crédit (Stripe)') : m.value === 'square' ? t('Carte de crédit (Square)') : m.label}</label>
                 ))}
               </fieldset>
             )}
@@ -504,6 +504,21 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
         if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') await shop.apply(order, stripePayment(session), String(session.id));
         // Le virement a échoué : le délai de paiement reprend.
         if (event.type === 'checkout.session.async_payment_failed') await store.orders.updateOne({ _id: order._id, status: 'pending' }, { $set: { expiresAt: Date.now() + PAY_WINDOW } });
+      }
+      return { received: true };
+    });
+
+    scope.post('/boutique/webhook/square', hook, async (req) => {
+      const key = (await shop.keys())?.square?.signatureKey ?? '';
+      // La signature porte aussi sur l'adresse déclarée chez Square.
+      if (!Buffer.isBuffer(req.body) || !verifySquareSignature(key, `${env.publicUrl}/boutique/webhook/square`, req.headers['x-square-hmacsha256-signature'], req.body)) throw new HttpError(400, 'Signature refusée');
+      const event = read(req.body);
+      const payment = event.data?.object?.payment as Record<string, unknown> | undefined;
+      const order = await find(payment?.note);
+      if (order && payment && event.type === 'payment.updated') {
+        await shop.apply(order, squarePayment(payment));
+        // Le paiement a échoué : le délai de paiement reprend.
+        if (payment.status === 'FAILED' || payment.status === 'CANCELED') await store.orders.updateOne({ _id: order._id, status: 'pending', expiresAt: 0 }, { $set: { expiresAt: Date.now() + PAY_WINDOW } });
       }
       return { received: true };
     });

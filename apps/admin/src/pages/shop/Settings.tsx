@@ -131,10 +131,12 @@ function General({ settings }: { settings: Shop }) {
 function Providers({ pay }: { pay: PaySettings }) {
   const [stripe, setStripe] = useState({ secretKey: '', webhookSecret: '' });
   const [paypal, setPaypal] = useState({ clientId: pay.paypal.clientId, secret: '', webhookId: pay.paypal.webhookId, sandbox: pay.paypal.sandbox });
+  const [square, setSquare] = useState({ accessToken: '', signatureKey: '', locationId: pay.square.locationId, sandbox: pay.square.sandbox });
+  const saveSquare = useAction((v: typeof square) => api.put<PaySettings>('/api/shop/pay/square', v), 'shop');
   const saveStripe = useAction((v: typeof stripe) => api.put('/api/shop/pay/stripe', v), 'shop');
   const savePaypal = useAction((v: typeof paypal) => api.put('/api/shop/pay/paypal', v), 'shop');
   const remove = useAction((name: string) => api.del(`/api/shop/pay/${name}`), 'shop');
-  const forget = async (name: 'stripe' | 'paypal', label: string) => {
+  const forget = async (name: 'stripe' | 'paypal' | 'square', label: string) => {
     if (await confirmAction({ title: tr('Retirer {label}', { label }), text: tr('Les clés seront effacées et ce mode de paiement ne sera plus offert.'), action: tr('Retirer'), danger: true })) remove.mutate(name, { onSuccess: () => toast(tr('Clés effacées')), onError: showError });
   };
   const hook = (name: string) => `${pay.publicUrl || 'https://votre-site'}/boutique/webhook/${name}`;
@@ -161,6 +163,18 @@ function Providers({ pay }: { pay: PaySettings }) {
         <div className="row">
           <Button variant="primary" busy={savePaypal.isPending} onClick={() => savePaypal.mutate(paypal, { onSuccess: () => { setPaypal((p) => ({ ...p, secret: '' })); toast(tr('Réglages enregistrés')); }, onError: showError })}>{tr('Enregistrer')}</Button>
           {pay.paypal.configured && <Button onClick={() => void forget('paypal', 'PayPal')}>{tr('Retirer')}</Button>}
+        </div>
+      </section>
+      <section className="card">
+        <h2>Square {pay.square.configured && <span className={pay.square.sandbox ? 'tag tag-warn' : 'tag tag-ok'}>{pay.square.sandbox ? tr('Mode essai') : tr('Mode réel')}</span>}</h2>
+        <p>{tr('Webhook à créer chez Square : {url} (événement payment.updated).', { url: hook('square') })}</p>
+        <TextField label={tr('Jeton d’accès')} type="password" autoComplete="off" value={square.accessToken} placeholder={pay.square.configured ? tr('Enregistrée : laisser vide pour la garder') : ''} onChange={(accessToken) => setSquare({ ...square, accessToken })} />
+        <TextField label={tr('Clé de signature du webhook')} type="password" autoComplete="off" value={square.signatureKey} placeholder={pay.square.webhook ? tr('Enregistrée : laisser vide pour la garder') : ''} onChange={(signatureKey) => setSquare({ ...square, signatureKey })} />
+        <TextField label={tr('Identifiant de l’emplacement')} help={tr('Laisser vide pour l’emplacement principal.')} autoComplete="off" value={square.locationId} onChange={(locationId) => setSquare({ ...square, locationId })} />
+        <Toggle label={tr('Bac à sable (essais, sans argent réel)')} checked={square.sandbox} onChange={(sandbox) => setSquare({ ...square, sandbox })} />
+        <div className="row">
+          <Button variant="primary" busy={saveSquare.isPending} onClick={() => saveSquare.mutate(square, { onSuccess: (saved) => { setSquare((q) => ({ ...q, accessToken: '', signatureKey: '', locationId: saved.square.locationId })); toast(tr('Réglages enregistrés')); }, onError: showError })}>{tr('Enregistrer')}</Button>
+          {pay.square.configured && <Button onClick={() => void forget('square', 'Square')}>{tr('Retirer')}</Button>}
         </div>
       </section>
     </>

@@ -165,6 +165,7 @@ export function localShopSettings(settings: ShopSettings, lang: Lang | null): Sh
 export interface PaySettings {
   stripe: { configured: boolean; test: boolean; webhook: boolean };
   paypal: { configured: boolean; clientId: string; sandbox: boolean; webhookId: string };
+  square: { configured: boolean; sandbox: boolean; webhook: boolean; locationId: string };
   /** Sans PUBLIC_URL, les paiements en ligne restent désactivés. */
   publicUrl: string;
 }
@@ -268,7 +269,7 @@ export interface OrderLine extends PricedLine {
   answers: { label: string; value: FieldValues[string] }[];
   files: OrderFile[];
 }
-export type PayMethod = 'stripe' | 'paypal' | 'offline';
+export type PayMethod = 'stripe' | 'paypal' | 'square' | 'offline';
 /** Commande vue par l'administration, sans les empreintes de ses liens. */
 export interface Order {
   _id: string;

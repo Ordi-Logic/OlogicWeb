@@ -8,11 +8,13 @@ import { HttpError, notFound } from '../errors';
 import { headerLang } from '../i18n';
 import { readFile } from '../routes/media';
 import type { PayDoc, Store } from '../store';
+import { square } from './providers';
 import { orderView, type Shop } from './service';
 
 const zSecret = z.string().trim().max(300).regex(/^[\x21-\x7e]*$/, 'Clé invalide').default('');
 const zStripe = z.object({ secretKey: zSecret, webhookSecret: zSecret });
 const zPaypal = z.object({ clientId: zSecret, secret: zSecret, webhookId: zSecret, sandbox: z.boolean().default(true) });
+const zSquare = z.object({ accessToken: zSecret, signatureKey: zSecret, locationId: zSecret, sandbox: z.boolean().default(true) });
 const zStock = z.object({ productId: zId, variantId: z.union([z.literal(''), zId]).default(''), quantity: z.number().int('Quantité invalide').min(0, 'Quantité invalide').max(1_000_000, 'Quantité invalide') });
 const zStatus = z.object({ status: z.enum(Object.keys(ORDER_STATUS) as [keyof typeof ORDER_STATUS]), tracking: z.string().trim().max(200).optional() });
 
@@ -37,6 +39,7 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     return {
       stripe: { configured: Boolean(doc?.stripe), test: Boolean(doc?.stripe?.secretKey.includes('_test_')), webhook: Boolean(doc?.stripe?.webhookSecret) },
       paypal: { configured: Boolean(doc?.paypal), clientId: doc?.paypal?.clientId ?? '', sandbox: doc?.paypal?.sandbox ?? true, webhookId: doc?.paypal?.webhookId ?? '' },
+      square: { configured: Boolean(doc?.square), sandbox: doc?.square?.sandbox ?? true, webhook: Boolean(doc?.square?.signatureKey), locationId: doc?.square?.locationId ?? '' },
       publicUrl: env.publicUrl,
     };
   };
@@ -60,9 +63,23 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     await savePay({ paypal: { ...next, secret } });
     return paySettings();
   });
+  app.put('/api/shop/pay/square', proAdmin, async (req) => {
+    const next = zSquare.parse(req.body);
+    const prev = (await store.shopPay.findOne({ _id: 'pay' }))?.square;
+    const keys = { ...next, accessToken: next.accessToken || prev?.accessToken || '', signatureKey: next.signatureKey || prev?.signatureKey || '' };
+    if (!keys.accessToken) throw new HttpError(400, 'Indiquez le jeton d’accès Square');
+    // Square refuse toute autre devise que celle de l'emplacement : mieux vaut le dire ici qu'au client.
+    const location = await square(keys, shop.request).location().catch((e: unknown) => {
+      req.log.warn(e, 'Réglages Square refusés');
+      throw new HttpError(400, 'Square a refusé ces réglages : vérifiez le jeton, l’emplacement et le bac à sable.');
+    });
+    if (location.currency !== (await shop.settings()).currency) throw new HttpError(400, 'La devise de l’emplacement Square doit être la même que celle de la boutique.');
+    await savePay({ square: { ...keys, locationId: location.id } });
+    return paySettings();
+  });
   app.delete<{ Params: { provider: string } }>('/api/shop/pay/:provider', admin, async (req) => {
     const { provider } = req.params;
-    if (provider !== 'stripe' && provider !== 'paypal') throw notFound();
+    if (provider !== 'stripe' && provider !== 'paypal' && provider !== 'square') throw notFound();
     // Absent et non `null` : le document est réécrit sans ce fournisseur.
     const doc = await store.shopPay.findOne({ _id: 'pay' });
     if (doc) {

@@ -407,14 +407,15 @@ Le catalogue est à l'adresse `/boutique` (une page publiée à cette adresse le
 
 ### Paiements en ligne
 
-La carte est saisie chez Stripe ou PayPal, jamais sur le site. Il faut `PUBLIC_URL` en HTTPS. Les clés se saisissent dans « Réglages de la boutique » (administrateur); elles ne sont plus affichées ensuite et ne sont pas exportées. Comme la configuration SMTP, elles sont dans la base et dans les copies complètes, sans chiffrement.
+La carte est saisie chez Stripe, PayPal ou Square, jamais sur le site. Il faut `PUBLIC_URL` en HTTPS. Les clés se saisissent dans « Réglages de la boutique » (administrateur); elles ne sont plus affichées ensuite et ne sont pas exportées. Comme la configuration SMTP, elles sont dans la base et dans les copies complètes, sans chiffrement.
 
 - **Stripe** : la clé secrète (`sk_…`, ou une clé restreinte `rk_…`), puis un webhook vers `https://votre-site/boutique/webhook/stripe` pour les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded` et `checkout.session.async_payment_failed`. Copiez son secret de signature (`whsec_…`).
 - **PayPal** : l'identifiant et le secret d'une application REST, puis un webhook vers `https://votre-site/boutique/webhook/paypal` pour `CHECKOUT.ORDER.APPROVED` et `PAYMENT.CAPTURE.COMPLETED`. Copiez son identifiant.
+- **Square** : le jeton d'accès d'une application, puis un webhook vers `https://votre-site/boutique/webhook/square` pour l'événement `payment.updated`. Copiez sa clé de signature. La devise de l'emplacement Square doit être celle de la boutique.
 
-Faites d'abord un achat avec les clés d'essai de Stripe et le bac à sable de PayPal.
+Faites d'abord un achat avec les clés d'essai de Stripe et les bacs à sable de PayPal et de Square.
 
-Le stock est réservé à la commande. Une commande Stripe ou PayPal impayée après une heure est annulée et son stock rendu, après vérification chez le fournisseur. Les commandes hors ligne restent jusqu'à ce que vous les marquiez payées ou annulées. Les remboursements se font chez Stripe, PayPal ou votre banque, puis se notent dans la commande.
+Le stock est réservé à la commande. Une commande Stripe, PayPal ou Square impayée après une heure est annulée et son stock rendu, après vérification chez le fournisseur. Les commandes hors ligne restent jusqu'à ce que vous les marquiez payées ou annulées. Les remboursements se font chez Stripe, PayPal, Square ou votre banque, puis se notent dans la commande.
 
 Sans Pro, la boutique ne prend plus de commandes; les produits et les commandes restent, et un paiement déjà en cours est encore enregistré.
 

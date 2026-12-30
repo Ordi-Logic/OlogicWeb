@@ -1,4 +1,4 @@
-// Stripe Checkout et PayPal Orders v2, appelés directement : la carte est saisie chez eux, jamais sur le site.
+// Stripe Checkout, PayPal Orders v2 et les liens de paiement Square, appelés directement : la carte est saisie chez eux, jamais sur le site.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const TIMEOUT = 15_000;
@@ -11,12 +11,13 @@ export interface Started { reference: string; url: string }
 
 export interface StripeKeys { secretKey: string; webhookSecret: string }
 export interface PaypalKeys { clientId: string; secret: string; webhookId: string; sandbox: boolean }
+export interface SquareKeys { accessToken: string; signatureKey: string; locationId: string; sandbox: boolean }
 
 async function call(request: typeof fetch, url: string, init: RequestInit): Promise<Record<string, any>> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const res = await request(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT) });
   const body = (await res.json().catch(() => ({}))) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   // Le détail va au journal : il peut nommer des réglages du compte.
-  if (!res.ok) throw new Error(`${new URL(url).host} : HTTP ${res.status} ${body.error?.message ?? body.error_description ?? body.message ?? ''}`.trim());
+  if (!res.ok) throw new Error(`${new URL(url).host} : HTTP ${res.status} ${body.error?.message ?? body.errors?.[0]?.detail ?? body.error_description ?? body.message ?? ''}`.trim());
   return body;
 }
 
@@ -125,4 +126,71 @@ export function paypal(keys: PaypalKeys, request: typeof fetch) {
       return result.verification_status === 'SUCCESS';
     },
   };
+}
+
+/* ---------- Square ---------- */
+const SQUARE_VERSION = '2026-12-16';
+
+/** Paiement tel que Square le renvoie, par l'API ou par un avis. */
+export function squarePayment(payment: Record<string, any>): Payment { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const state = payment.status === 'COMPLETED' ? 'paid' : payment.status === 'APPROVED' || payment.status === 'PENDING' ? 'processing' : 'none';
+  // `amount_money` exclut le pourboire, contrairement à `total_money`.
+  const amount = payment.amount_money?.amount;
+  return { state, amount: typeof amount === 'number' ? amount : undefined, currency: payment.amount_money?.currency, captureId: String(payment.id) };
+}
+
+export function square(keys: SquareKeys, request: typeof fetch) {
+  const base = keys.sandbox ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com';
+  const api = (path: string, method = 'GET', body?: unknown) =>
+    call(request, `${base}/v2/${path}`, {
+      method,
+      headers: { authorization: `Bearer ${keys.accessToken}`, 'square-version': SQUARE_VERSION, 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  /** La référence d'une commande réunit le lien de paiement et la commande Square. */
+  const parts = (reference: string) => reference.split(':').map(encodeURIComponent) as [string, string];
+
+  return {
+    /** Emplacement réglé, ou l'emplacement principal du compte. */
+    async location(): Promise<{ id: string; currency: string }> {
+      const { location } = await api(`locations/${encodeURIComponent(keys.locationId || 'main')}`);
+      return { id: String(location.id), currency: String(location.currency) };
+    },
+    async start(o: Checkout): Promise<Started> {
+      const { payment_link: link } = await api('online-checkout/payment-links', 'POST', {
+        idempotency_key: `${o.orderId}-${Date.now()}`,
+        quick_pay: { name: o.label, price_money: { amount: o.total, currency: o.currency }, location_id: keys.locationId },
+        checkout_options: { redirect_url: o.returnUrl },
+        pre_populated_data: { buyer_email: o.email },
+        payment_note: o.orderId,
+      });
+      return { reference: `${link.id}:${link.order_id}`, url: String(link.url) };
+    },
+    async check(reference: string): Promise<Payment> {
+      const [linkId, orderId] = parts(reference);
+      const { order } = await api(`orders/${orderId}`);
+      let found: Payment | undefined;
+      for (const tender of (order.tenders ?? []) as { id: string; payment_id?: string }[]) {
+        const payment = squarePayment((await api(`payments/${encodeURIComponent(tender.payment_id ?? tender.id)}`)).payment);
+        if (payment.state === 'paid') return payment;
+        if (payment.state === 'processing') found = payment;
+      }
+      if (found) return found;
+      if (order.state === 'CANCELED') return { state: 'none' };
+      const { payment_link: link } = await api(`online-checkout/payment-links/${linkId}`);
+      return { state: 'open', url: String(link.url) };
+    },
+    /** Un lien Square n'expire pas : sa suppression annule aussi la commande chez Square. */
+    async cancel(reference: string): Promise<void> {
+      await api(`online-checkout/payment-links/${parts(reference)[0]}`, 'DELETE');
+    },
+  };
+}
+
+/** `x-square-hmacsha256-signature` : HMAC-SHA256 en base64 de l'adresse du webhook suivie du corps. */
+export function verifySquareSignature(key: string, url: string, header: unknown, raw: Buffer): boolean {
+  if (!key || typeof header !== 'string') return false;
+  const expected = Buffer.from(createHmac('sha256', key).update(url).update(raw).digest('base64'));
+  const given = Buffer.from(header);
+  return given.length === expected.length && timingSafeEqual(expected, given);
 }
