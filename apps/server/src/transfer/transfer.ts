@@ -154,7 +154,7 @@ async function write(store: Store, plan: Plan, o: ImportOptions) {
         const existing = await store.pages.findOne({ _id: doc._id }, { projection: { version: 1 } });
         if (existing) doc.version = existing.version + 1;
       }
-      if (name === 'posts' || name === 'categories') {
+      if (name === 'posts' || name === 'categories' || name === 'products') {
         const base = String(doc.slug);
         for (let n = 2; await c.findOne({ slug: String(doc.slug), ...(name === 'posts' && { lang: (doc as { lang?: Lang }).lang ?? null }), _id: { $ne: doc._id } }); n++) doc.slug = `${base}-${n}`;
       }

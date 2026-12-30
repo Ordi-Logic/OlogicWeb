@@ -4,6 +4,8 @@ import { allBlocks, createT, translate, dayIn, localCategory, localForm, localSe
 import type { Activities } from '../activities';
 import { registerFeeds } from './feeds';
 import { registerSignup } from './signup';
+import { registerShopPages } from './shop';
+import type { Shop } from '../shop/service';
 import { registerUnsubscribe } from './unsubscribe';
 import { registerPollPages, voterOf } from './poll';
 import type { Polls } from '../polls';
@@ -28,7 +30,7 @@ import { createMissingHandler } from '../redirects';
 import type { Stats } from '../stats';
 import type { License } from '../license';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License, shop: Shop) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', // Une page avec sondage dépend des témoins de la personne.
     reply.request.user || body.includes('class="ol-poll"') ? 'private, no-cache' : 'no-cache').send(body);
@@ -141,15 +143,28 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   const missing = createMissingHandler(store, send404);
 
   /** Pages de l'espace membre : l'habillage du site autour d'un contenu fourni. */
-  const view: SendView = async (req, reply, title, children) => {
+  const view: SendView = async (req, reply, title, children, head) => {
     const s = await shell(req);
     const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
     const ctx = await withImages(await linkLayouts(req, { ...s.ctx, title, url: '' }, data, { sections: [] }, others), others);
-    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true, ...head }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
   };
   registerMembers(app, { store, env, mailer, mailings, authenticate, view, license });
   registerUnsubscribe(app, { store, mailings, view });
   registerSignup(app, { store, activities, view });
+  registerShopPages(app, {
+    store,
+    env,
+    shop,
+    view,
+    missing: (req, reply) => missing(req, reply),
+    context: async (req) => withImages((await shell(req)).ctx),
+    page: async (req, reply, slug) => {
+      const settings = await getSettings(store);
+      const page = await store.pages.findOne({ slug, kind: 'page', published: { $ne: null }, lang: secondOf(settings, req.raw.olLang) });
+      return page ? sendPage(req, reply, page) : null;
+    },
+  });
   registerPollPages(app, {
     store,
     polls,
@@ -181,6 +196,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       store.posts.find(onlinePosts(settings), { projection: { slug: 1, lang: 1, categories: 1 } }).toArray(),
       store.categories.find().toArray(),
     ]);
+    const products = await store.products.find({ status: 'published' }, { projection: { slug: 1 } }).toArray();
     const urls = (second ? [null, second] : [null]).flatMap((lang) => {
       const own = <D extends { lang?: Lang }>(docs: D[]) => docs.filter((d) => (d.lang ?? null) === lang);
       // Une catégorie sans article publié n'a rien à montrer aux moteurs de recherche.
@@ -190,6 +206,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
         ...own(pages).map((p) => ((p.translationOf ?? p._id) === settings.homePageId ? '/' : `/${p.slug}`)),
         ...own(posts).map((p) => `/articles/${p.slug}`),
         ...listed.map((c) => `/categories/${c.slug}`),
+        ...products.map((p) => `/boutique/produit/${p.slug}`),
       ].map((path) => prefixed(lang ? `/${lang}` : '', path));
     });
     return reply.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${escapeHtml(base(req) + u)}</loc></url>`).join('')}</urlset>`);

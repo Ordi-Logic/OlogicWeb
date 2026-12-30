@@ -1,0 +1,375 @@
+import { createHmac } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { solves } from '../../apps/server/src/captcha';
+import { openFiles } from '../../apps/server/src/store';
+import { migrate } from '../../apps/server/src/store/migrate';
+import { licenseKey, testKeys } from '../license';
+import { startApp, PASSWORD, type TestApp } from './helpers';
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpiGQAAAABJRU5ErkJggg==', 'base64');
+const WEBHOOK_SECRET = 'whsec_essai';
+
+/* ---------- Faux Stripe et PayPal ---------- */
+const calls: { url: string; body: string; headers: Record<string, string> }[] = [];
+const sessions = new Map<string, Record<string, unknown>>();
+const paypalOrders = new Map<string, Record<string, any>>(); // eslint-disable-line @typescript-eslint/no-explicit-any
+let nextId = 0;
+let verified = 'SUCCESS';
+const fetchShop = (async (input: string, init: RequestInit = {}) => {
+  const url = String(input);
+  const body = String(init.body ?? '');
+  calls.push({ url, body, headers: (init.headers ?? {}) as Record<string, string> });
+  if (url.startsWith('https://api.stripe.com/')) {
+    if (init.method === 'POST') {
+      const form = new URLSearchParams(body);
+      const id = `cs_${++nextId}`;
+      sessions.set(id, { id, status: 'open', payment_status: 'unpaid', url: `https://checkout.stripe.com/${id}`, amount_total: Number(form.get('line_items[0][price_data][unit_amount]')), currency: form.get('line_items[0][price_data][currency]'), client_reference_id: form.get('client_reference_id') });
+      return Response.json(sessions.get(id));
+    }
+    return Response.json(sessions.get(url.split('/').at(-1)!));
+  }
+  if (url.endsWith('/v1/oauth2/token')) return Response.json({ access_token: 'jeton' });
+  if (url.endsWith('/verify-webhook-signature')) return Response.json({ verification_status: verified });
+  if (url.endsWith('/v2/checkout/orders')) {
+    const id = `PP${++nextId}`;
+    paypalOrders.set(id, { id, status: 'CREATED', purchase_units: [{ ...JSON.parse(body).purchase_units[0] }] });
+    return Response.json({ id, links: [{ rel: 'payer-action', href: `https://www.sandbox.paypal.com/checkoutnow?token=${id}` }] });
+  }
+  const found = paypalOrders.get(url.split('/v2/checkout/orders/')[1]!.split('/')[0]!)!;
+  if (url.endsWith('/capture')) {
+    found.status = 'COMPLETED';
+    found.purchase_units[0].payments = { captures: [{ id: 'CAP1', status: 'COMPLETED', amount: found.purchase_units[0].amount }] };
+  }
+  return Response.json(found);
+}) as unknown as typeof fetch;
+
+let t: TestApp;
+let session: string;
+
+beforeAll(async () => {
+  t = await startApp({ PUBLIC_URL: 'https://site.test' }, true, undefined, undefined, undefined, fetchShop);
+  const res = await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'admin@test.ca', password: PASSWORD } });
+  session = String([res.headers['set-cookie']].flat()[0]).split(';')[0]!;
+  await settings();
+});
+afterAll(() => t.stop());
+beforeEach(() => {
+  calls.length = 0;
+  verified = 'SUCCESS';
+});
+
+const settings = async (values: object = {}) =>
+  expect((await t.admin('PUT', '/api/shop/settings', {
+    shippingMethods: [{ id: 'poste', label: 'Poste', price: 1000 }, { id: 'ramasse', label: 'Ramassage', price: 0, needsAddress: false }],
+    taxes: [{ id: 'tps', name: 'TPS', rate: 5 }],
+    offlineMethods: [{ id: 'interac', label: 'Virement Interac', instructions: 'Envoyez à paie@test.ca' }],
+    ...values,
+  })).status).toBe(200);
+
+async function product(values: Record<string, unknown> = {}, stock?: number) {
+  const res = await t.admin('POST', '/api/products', { name: `Tasse ${++nextId}`, price: 2000, status: 'published', ...values, ...(stock !== undefined && { trackStock: true }) });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  if (stock !== undefined) expect((await t.admin('PUT', '/api/shop/stock', { productId: res.body._id, quantity: stock })).status).toBe(200);
+  return res.body as { _id: string; slug: string };
+}
+const stockOf = async (id: string) => (await t.admin('GET', '/api/shop/stock')).body[`${id}_base`];
+
+let visitors = 0;
+/** Un navigateur : garde ses témoins d'une requête à l'autre. */
+function browser(cookies: string[] = []) {
+  // Une adresse par navigateur : la limite de débit compte par adresse.
+  const remoteAddress = `10.0.${Math.floor(++visitors / 250)}.${visitors % 250}`;
+  const jar = new Map(cookies.map((c) => c.split('=', 2) as [string, string]));
+  return async (method: 'GET' | 'POST', url: string, body?: Record<string, string> | FormData, headers: Record<string, string> = {}) => {
+    let payload: string | Buffer | undefined;
+    if (body instanceof FormData) {
+      const encoded = new Response(body);
+      headers['content-type'] = encoded.headers.get('content-type')!;
+      payload = Buffer.from(await encoded.arrayBuffer());
+    } else if (body) {
+      headers['content-type'] = 'application/x-www-form-urlencoded';
+      payload = new URLSearchParams(body).toString();
+    }
+    const res = await t.app.inject({ method, url, payload, remoteAddress, headers: { cookie: [...jar].map((c) => c.join('=')).join('; '), ...headers } });
+    for (const c of res.cookies) if (c.value) jar.set(c.name, c.value); else jar.delete(c.name);
+    return res;
+  };
+}
+type Browser = ReturnType<typeof browser>;
+const member = () => browser([session]);
+
+const add = (b: Browser, p: { slug: string }, fields: Record<string, string> = {}) => b('POST', `/boutique/produit/${p.slug}`, { qty: '1', ...fields });
+const checkout = (b: Browser, fields: Record<string, string> = {}) =>
+  b('POST', '/boutique/commander', { name: 'Ada', email: 'ada@test.ca', shipping: 'ramasse', payment: 'offline:interac', ...fields });
+/** Commande un produit et rend l'adresse de suivi et la commande. */
+async function order(p: { slug: string }, fields: Record<string, string> = {}, cart: Record<string, string> = {}) {
+  const b = member();
+  expect((await add(b, p, cart)).statusCode).toBe(303);
+  const res = await checkout(b, fields);
+  expect(res.statusCode, res.body).toBe(303);
+  const path = res.headers.location as string;
+  const latest = (await t.admin('GET', '/api/orders')).body[0];
+  return { b, path, order: latest };
+}
+const getOrder = async (id: string) => (await t.admin('GET', `/api/orders/${id}`)).body;
+
+describe('boutique', () => {
+  it('ne montre que les produits en vente et calcule les montants sur le serveur', async () => {
+    const shown = await product({ name: 'Affiche visible' });
+    const draft = await product({ name: 'Secret', status: 'draft' });
+    const catalogue = await t.anon('GET', '/boutique');
+    expect(catalogue.body).toContain('Affiche visible');
+    expect(catalogue.body).not.toContain('Secret');
+    expect((await t.anon('GET', `/boutique/produit/${draft.slug}`)).status).toBe(404);
+    // Un prix envoyé par le navigateur n'est pas lu.
+    const { order: o } = await order(shown, { price: '1', total: '1', shipping: 'poste', line1: '1 rue A', city: 'Québec', postal: 'G1G 1G1', country: 'Canada' }, { price: '1' });
+    expect(o.totals).toMatchObject({ subtotal: 2000, shipping: 1000, total: 3150 });
+    expect(o.address.city).toBe('Québec');
+    expect(o.status).toBe('pending');
+  });
+
+  it('montre les instructions de paiement et permet d’annuler', async () => {
+    const p = await product({}, 3);
+    const { b, path, order: o } = await order(p);
+    expect((await b('GET', path)).body).toContain('paie@test.ca');
+    expect(await stockOf(p._id)).toBe(2);
+    expect((await b('POST', `${path}/annuler`)).statusCode).toBe(303);
+    expect((await getOrder(o._id)).status).toBe('cancelled');
+    expect(await stockOf(p._id)).toBe(3);
+    expect((await t.anon('GET', '/boutique/commande/inconnu')).status).toBe(404);
+  });
+
+  it('ne vend le dernier article qu’une fois', async () => {
+    const p = await product({}, 1);
+    const [a, b] = [member(), member()];
+    await add(a, p);
+    await add(b, p);
+    const results = await Promise.all([checkout(a), checkout(b)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([303, 409]);
+    expect(await stockOf(p._id)).toBe(0);
+    expect((await t.anon('GET', `/boutique/produit/${p.slug}`)).body).toContain('Épuisé');
+  });
+
+  it('ne fait qu’une commande d’un double envoi', async () => {
+    const p = await product();
+    const b = member();
+    await add(b, p);
+    const before = (await t.admin('GET', '/api/orders')).body.length;
+    await Promise.all([checkout(b), checkout(b)]);
+    expect((await t.admin('GET', '/api/orders')).body.length).toBe(before + 1);
+  });
+
+  it('exige la personnalisation et le fichier, et garde le fichier privé', async () => {
+    const p = await product({
+      fields: [{ id: 'g', name: 'gravure', type: 'text', label: 'Texte à graver', required: true }],
+      fileRequests: [{ id: 'logo', label: 'Votre logo', required: true }],
+    });
+    const b = member();
+    const form = (text: string, file?: Buffer, name = 'logo.png') => {
+      const data = new FormData();
+      data.set('qty', '2');
+      data.set('q_gravure', text);
+      if (file) data.set('f_logo', new Blob([new Uint8Array(file)]), name);
+      return data;
+    };
+    const post = (data: FormData) => b('POST', `/boutique/produit/${p.slug}`, data);
+    expect((await post(form('', PNG))).body).toContain('Texte à graver');
+    expect((await post(form('Bonjour'))).statusCode).toBe(400);
+    expect((await post(form('Bonjour', Buffer.from('<svg onload="x()"/>'), 'logo.png'))).statusCode).toBe(400);
+    expect((await post(form('Bonjour', PNG))).statusCode).toBe(303);
+    await checkout(b);
+    const o = (await t.admin('GET', '/api/orders')).body[0];
+    expect(o.lines[0]).toMatchObject({ qty: 2, answers: [{ label: 'Texte à graver', value: 'Bonjour' }] });
+    const file = o.lines[0].files[0];
+    expect(file).toMatchObject({ label: 'Votre logo', type: 'image/png', name: 'logo.png' });
+    const url = `/api/orders/${o._id}/files/${file.fileId}`;
+    expect((await t.admin('GET', url)).headers['content-disposition']).toContain('attachment');
+    expect((await t.anon('GET', url)).status).toBe(401);
+    expect((await t.anon('GET', `/media/${file.fileId}/logo.png`)).status).toBe(404);
+    expect((await t.admin('GET', '/api/media')).body).toEqual([]);
+  });
+
+  it('applique un code promo, puis le refuse quand il est épuisé ou expiré', async () => {
+    const p = await product();
+    expect((await t.admin('POST', '/api/promos', { code: 'un', type: 'amount', value: 500, maxUses: 1 })).status).toBe(200);
+    expect((await t.admin('POST', '/api/promos', { code: 'UN', value: 5 })).status).toBe(409);
+    expect((await t.admin('POST', '/api/promos', { code: 'vieux', value: 5, endDate: '2020-01-01' })).status).toBe(200);
+    const withCode = async (code: string) => {
+      const b = member();
+      await add(b, p);
+      await b('POST', '/boutique/panier', { promo: code });
+      return { b, res: await checkout(b) };
+    };
+    expect((await withCode('un')).res.statusCode).toBe(303);
+    expect((await t.admin('GET', '/api/orders')).body[0].totals).toMatchObject({ discount: 500, total: 1575 });
+    const again = await withCode('un');
+    expect(again.res.statusCode).toBe(409);
+    expect((await again.b('GET', '/boutique/panier')).body).toContain('nombre d’utilisations');
+    expect((await withCode('vieux')).res.statusCode).toBe(409);
+  });
+
+  it('demande la vérification anti-robot à un visiteur', async () => {
+    const p = await product();
+    const b = browser();
+    await add(b, p);
+    const json = { accept: 'application/json' };
+    const fields = { name: 'Bob', email: 'bob@test.ca', shipping: 'ramasse', payment: 'offline:interac' };
+    expect((await b('POST', '/boutique/commander', fields, { ...json })).statusCode).toBe(400);
+    const challenge = (await b('GET', '/boutique/panier/captcha')).json();
+    let n = 0;
+    while (!solves(challenge.id, String(n))) n++;
+    const res = await b('POST', '/boutique/commander', { ...fields, _captcha: `${challenge.id}:${n}` }, { ...json });
+    expect(res.json().redirect).toMatch(/^\/boutique\/commande\//);
+  });
+
+  it('suit les statuts permis', async () => {
+    const { order: o } = await order(await product());
+    const set = (status: string, tracking?: string) => t.admin('POST', `/api/orders/${o._id}/status`, { status, tracking });
+    expect((await set('shipped')).status).toBe(409);
+    expect((await set('paid')).status).toBe(200);
+    expect((await set('shipped', 'AB123')).body).toMatchObject({ status: 'shipped', tracking: 'AB123' });
+    expect((await set('cancelled')).status).toBe(409);
+    expect((await t.admin('DELETE', `/api/orders/${o._id}`)).status).toBe(409);
+    expect((await t.admin('GET', '/api/orders.csv')).body).toContain('Virement Interac');
+  });
+});
+
+describe('paiements en ligne', () => {
+  beforeAll(async () => {
+    expect((await t.admin('PUT', '/api/shop/pay/stripe', { secretKey: 'sk_test_abc', webhookSecret: WEBHOOK_SECRET })).status).toBe(200);
+    expect((await t.admin('PUT', '/api/shop/pay/paypal', { clientId: 'client', secret: 'secret-paypal', webhookId: 'WH1' })).status).toBe(200);
+  });
+
+  const notify = (event: object, secret = WEBHOOK_SECRET) => {
+    const body = JSON.stringify(event);
+    const time = Math.floor(Date.now() / 1000);
+    const signature = createHmac('sha256', secret).update(`${time}.${body}`).digest('hex');
+    return t.app.inject({ method: 'POST', url: '/boutique/webhook/stripe', payload: body, headers: { 'content-type': 'application/json', 'stripe-signature': `t=${time},v1=${signature}` } });
+  };
+  const completed = (id: string, values: object = {}) => ({ type: 'checkout.session.completed', data: { object: { ...sessions.get(id), status: 'complete', payment_status: 'paid', ...values } } });
+
+  it('ne renvoie jamais les clés, ni à l’administration ni au navigateur de données', async () => {
+    const shown = JSON.stringify((await t.admin('GET', '/api/shop/pay')).body);
+    expect(shown).not.toContain('sk_test_abc');
+    expect(shown).not.toContain('secret-paypal');
+    expect((await t.admin('GET', '/api/db/shopPay')).status).toBe(404);
+    expect(JSON.stringify((await t.admin('GET', '/api/export?scope=site')).body)).not.toContain('sk_test_abc');
+    const editor = await t.addUser('ecriture');
+    expect((await editor('GET', '/api/shop/pay')).status).toBe(403);
+  });
+
+  it('paie par Stripe : signature exigée, montant vérifié, avis répété sans effet', async () => {
+    const { b, path, order: o } = await order(await product(), { payment: 'stripe' });
+    const pay = await b('GET', `${path}/payer`);
+    expect(pay.headers.location).toMatch(/^https:\/\/checkout\.stripe\.com\//);
+    const id = String(pay.headers.location).split('/').at(-1)!;
+    // La même session resservira.
+    expect((await b('GET', `${path}/payer`)).headers.location).toBe(pay.headers.location);
+    // Le retour du client ne prouve rien.
+    await b('GET', `${path}?retour=1`);
+    expect((await getOrder(o._id)).status).toBe('pending');
+    expect((await notify(completed(id), 'whsec_autre')).statusCode).toBe(400);
+    expect((await notify(completed(id, { amount_total: 1 }))).statusCode).toBe(200);
+    expect((await getOrder(o._id)).status).toBe('pending');
+    await notify(completed(id));
+    await notify(completed(id));
+    const paid = await getOrder(o._id);
+    expect(paid.status).toBe('paid');
+    expect(paid.history.map((h: { status: string }) => h.status)).toEqual(['pending', 'paid']);
+  });
+
+  it('encaisse une commande PayPal approuvée au retour du client', async () => {
+    const { b, path, order: o } = await order(await product(), { payment: 'paypal' });
+    const pay = await b('GET', `${path}/payer`);
+    const id = String(pay.headers.location).split('=')[1]!;
+    paypalOrders.get(id)!.status = 'APPROVED';
+    await b('GET', `${path}?retour=1`);
+    expect(await getOrder(o._id)).toMatchObject({ status: 'paid', payment: { captureId: 'CAP1' } });
+  });
+
+  it('refuse un avis PayPal que PayPal ne reconnaît pas', async () => {
+    const { order: o } = await order(await product(), { payment: 'paypal' });
+    const send = () => t.app.inject({ method: 'POST', url: '/boutique/webhook/paypal', payload: { event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: 'C', custom_id: o._id, amount: { value: '21.00', currency_code: 'CAD' } } }, headers: { 'paypal-transmission-sig': 'x' } });
+    verified = 'FAILURE';
+    expect((await send()).statusCode).toBe(400);
+    expect((await getOrder(o._id)).status).toBe('pending');
+    verified = 'SUCCESS';
+    expect((await send()).statusCode).toBe(200);
+    expect((await getOrder(o._id)).status).toBe('paid');
+  });
+
+  it('annule une commande restée impayée et rend le stock, sauf si le paiement est arrivé', async () => {
+    const lost = await product({}, 5);
+    const first = await order(lost, { payment: 'stripe' });
+    const second = await order(lost, { payment: 'stripe' });
+    const paidAt = await second.b('GET', `${second.path}/payer`);
+    const id = String(paidAt.headers.location).split('/').at(-1)!;
+    // Payée chez Stripe, mais l'avis s'est perdu.
+    Object.assign(sessions.get(id)!, { status: 'complete', payment_status: 'paid' });
+    for (const o of [first.order, second.order]) await t.store.orders.updateOne({ _id: o._id }, { $set: { expiresAt: Date.now() - 1 } });
+    await t.admin('GET', '/api/orders');
+    expect((await getOrder(first.order._id)).status).toBe('cancelled');
+    expect((await getOrder(second.order._id)).status).toBe('paid');
+    expect(await stockOf(lost._id)).toBe(4);
+  });
+});
+
+describe('licence', () => {
+  it('sans le Pro, ne prend aucune commande et garde l’accès à ce qui existe', async () => {
+    const app = await startApp({}, true, undefined, undefined, { publicKey: testKeys.publicKey });
+    try {
+      expect((await app.admin('POST', '/api/products', { name: 'A' })).status).toBe(403);
+      await app.admin('PUT', '/api/license', { key: licenseKey() });
+      const p = (await app.admin('POST', '/api/products', { name: 'Gardé', price: 100, status: 'published' })).body;
+      await app.admin('DELETE', '/api/license');
+      expect((await app.anon('GET', `/boutique/produit/${p.slug}`)).body).toContain('ne prend pas de commandes');
+      expect((await app.anon('POST', `/boutique/produit/${p.slug}`, {})).status).toBe(403);
+      expect((await app.admin('GET', '/api/orders')).status).toBe(200);
+      expect((await app.admin('GET', '/api/products')).body).toHaveLength(1);
+    } finally {
+      await app.stop();
+    }
+  });
+});
+
+describe('boutique : copies et import', () => {
+  it('garde les fichiers des clients dans la migration et n’exporte ni commandes ni fichiers', async () => {
+    const p = await product({ name: 'À copier', fileRequests: [{ id: 'logo', label: 'Logo' }] });
+    const b = member();
+    const data = new FormData();
+    data.set('f_logo', new Blob([new Uint8Array(PNG)]), 'logo.png');
+    await b('POST', `/boutique/produit/${p.slug}`, data);
+    await checkout(b);
+    const { fileId } = (await t.admin('GET', '/api/orders')).body[0].lines[0].files[0];
+
+    const dir = await mkdtemp(join(tmpdir(), 'ologic-copie-'));
+    const copy = await openFiles(dir);
+    try {
+      await migrate(t.store, copy);
+      expect(await copy.shopFiles.find({ _id: fileId }).toArray()).toHaveLength(1);
+      expect(await copy.orders.countDocuments()).toBeGreaterThan(0);
+    } finally {
+      await copy.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+
+    const exported = (await t.admin('GET', '/api/export?scope=site')).body;
+    expect(exported.data.products.map((x: { _id: string }) => x._id)).toContain(p._id);
+    expect(JSON.stringify(exported)).not.toContain(fileId);
+    expect(exported.data.orders).toBeUndefined();
+  });
+
+  it('reconnaît les liens vers la boutique', async () => {
+    const p = await product();
+    const block = { id: 'b', type: 'announcement', props: { text: 'x', linkLabel: 'Voir', href: `/boutique/produit/${p.slug}` }, layout: { desktop: { col: 1, span: 12, row: 1, rowSpan: 1 } } };
+    const page = (await t.admin('POST', '/api/pages', { title: 'Liens', slug: 'liens' })).body;
+    const draft = { ...page.draft, layout: { sections: [{ id: 's', blocks: [block] }] } };
+    expect((await t.admin('PUT', `/api/pages/${page._id}`, { version: page.version, slug: 'liens', draft })).status).toBe(200);
+    expect((await t.admin('POST', `/api/pages/${page._id}/publish`, { version: page.version + 1 })).status).toBe(200);
+    const report = (await t.admin('GET', '/api/check')).body;
+    expect(JSON.stringify(report)).not.toContain('/boutique/produit/');
+  });
+});

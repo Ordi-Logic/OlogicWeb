@@ -6,6 +6,7 @@ export * from './css';
 export * from './parts';
 export * from './transfer';
 export * from './license';
+export * from './shop';
 
 /** Largeurs des variantes d'images que le serveur sait produire. */
 export const IMAGE_WIDTHS = [480, 960, 1600] as const;

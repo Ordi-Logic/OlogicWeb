@@ -29,9 +29,10 @@ import { goal } from './goal';
 import { countdown } from './countdown';
 import { sponsors } from './sponsors';
 import { timeline } from './timeline';
+import { products } from './products';
 
 /** Blocs disponibles. La palette de l'éditeur les trie par libellé. Pour en ajouter un : créer son dossier, puis l'inscrire ici. */
-export const BLOCKS: BlockDefinition[] = [title, hero, menu, paragraph, image, carousel, video, cards, accordion, downloads, map, separator, indexBlock, footer, share, login, search, language, form, articles, datalist, table, modele, announcement, events, poll, goal, countdown, sponsors, timeline];
+export const BLOCKS: BlockDefinition[] = [title, hero, menu, paragraph, image, carousel, video, cards, accordion, downloads, map, separator, indexBlock, footer, share, login, search, language, form, articles, datalist, table, modele, announcement, events, poll, goal, countdown, sponsors, timeline, products];
 
 const byType = new Map(BLOCKS.map((b) => [b.type, b]));
 export const getBlock = (type: string) => byType.get(type);

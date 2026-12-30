@@ -189,6 +189,12 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-announcement{--ol-level:var(--primary);position:relative;padding:.8em 1.1em;color:var(--text);background:color-mix(in srgb,var(--ol-level) 10%,var(--bg));border:1px solid var(--border);border-inline-start:6px solid var(--ol-level);border-radius:var(--radius)}
 .ol-announcement-warning{--ol-level:#b45309}.ol-announcement-urgent{--ol-level:#b91c1c}
 .ol-announcement>*{margin:0 0 .35em}.ol-announcement>:last-child{margin-bottom:0}.ol-announcement-title{display:block}.ol-announcement p{white-space:pre-line}
+.ol-products{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:calc(var(--space)*1.5);list-style:none;margin:0;padding:0}
+.ol-products a{display:flex;flex-direction:column;gap:.25em;color:inherit;text-decoration:none}.ol-products img,.ol-product-noimage{width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--radius);background:var(--surface)}.ol-product-name{font-weight:600}
+.ol-product-images{display:flex;flex-wrap:wrap;gap:var(--space)}.ol-product-images img{flex:1 1 9rem;max-width:100%;min-width:0;border-radius:var(--radius)}.ol-product-images img:first-child{flex-basis:100%}
+.ol-cart-line{display:flex;flex-wrap:wrap;gap:var(--space);align-items:flex-start;padding:var(--space) 0;border-block-end:1px solid var(--border)}.ol-cart-line img{width:5rem;aspect-ratio:1;object-fit:cover;border-radius:var(--radius)}.ol-cart-line>div{flex:1 1 12rem}.ol-cart-line p{margin:0}.ol-cart-line form{display:flex;gap:.5em;align-items:center}.ol-cart-line input{width:5rem;font:inherit;padding:.4em}
+.ol-totals{margin-inline-start:auto;max-width:22rem}.ol-totals th{text-align:start}.ol-totals :is(td,th):last-child{text-align:end}.ol-text-pre{white-space:pre-line}
+@media(max-width:700px){.ol-products{grid-template-columns:repeat(min(2,var(--cols,3)),minmax(0,1fr))}}
 .ol-events{list-style:none;margin:0;padding:0}.ol-events li{position:relative;padding:1em 0;border-block-end:1px solid var(--border)}.ol-events li:last-child{border:0}
 .ol-events li>*{margin:0 0 .25em}.ol-events li>:last-child{margin-bottom:0}.ol-events-date{font-weight:600;color:var(--muted)}.ol-events-text{white-space:pre-line}.ol-events-add{display:inline-block;font-size:.875em}.ol-events-signup{font-weight:600}.ol-events-subscribe{font-size:.875em;overflow-wrap:anywhere}
 .ol-video{margin:0}.ol-video figcaption{margin-top:.5em;font-size:.875em;color:var(--muted)}

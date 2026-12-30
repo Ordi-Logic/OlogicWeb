@@ -34,6 +34,8 @@ export interface PostSummary { _id: string; title: string; slug: string; excerpt
 export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 'description'>;
 /** Activité ouverte à l'inscription, pour le bloc Agenda. `signup` : inscriptions acceptées aujourd'hui. */
 export type ActivitySummary = Pick<Activity, '_id' | 'title' | 'date' | 'endDate' | 'time' | 'place' | 'description'> & { signup: boolean; full: boolean };
+/** Produit publié, pour le bloc et le catalogue. */
+export interface ProductSummary { _id: string; name: string; slug: string; image: string; category: string; price: number; varies: boolean; soldOut: boolean }
 export interface Heading { blockId: string; anchor: string; level: number; text: string }
 
 export interface RenderContext {
@@ -57,6 +59,9 @@ export interface RenderContext {
   pollStates?: Record<string, PollState>;
   categories: CategoryRef[];
   activities?: ActivitySummary[];
+  products?: ProductSummary[];
+  /** Devise des prix de la boutique. */
+  currency?: string;
   /** Sert à déplier les blocs modèles. */
   blockTemplates?: BlockTemplate[];
   /** Personne connectée sur le site; null dans l'éditeur et pour un visiteur anonyme. */

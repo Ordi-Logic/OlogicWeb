@@ -142,6 +142,7 @@ export async function openSqlite(path: string): Promise<Store> {
       media: bucket(db, 'media'),
       backups: bucket(db, 'backups'),
       variants: bucket(db, CACHE_BUCKET),
+      shopFiles: bucket(db, 'shopFiles'),
     });
   } catch (e) {
     db.close();

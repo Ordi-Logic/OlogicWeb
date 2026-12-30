@@ -11,7 +11,7 @@ export async function mediaUsage(store: Store): Promise<Record<string, MediaUse[
   const add = (use: MediaUse, doc: unknown) => {
     for (const id of new Set([...JSON.stringify(doc).matchAll(ADDRESS)].map((m) => m[1]))) (usage[id] ??= []).push(use);
   };
-  const [pages, posts, menus, blockTemplates, templates, themes, settings, forms, activities, categories, entries, redirects, trash] = await Promise.all([
+  const [pages, posts, menus, blockTemplates, templates, themes, settings, forms, activities, categories, entries, redirects, trash, products] = await Promise.all([
     store.pages.find().toArray(),
     store.posts.find().toArray(),
     store.menus.find().toArray(),
@@ -25,7 +25,9 @@ export async function mediaUsage(store: Store): Promise<Record<string, MediaUse[
     store.entries.find().toArray(),
     store.redirects.find().toArray(),
     store.trash.find().toArray(),
+    store.products.find().toArray(),
   ]);
+  for (const p of products) add({ type: 'product', id: p._id, title: p.name }, p);
   for (const p of pages) add({ type: 'page', id: p._id, title: p.draft.title, lang: p.lang }, p);
   for (const p of posts) add({ type: 'post', id: p._id, title: p.title, lang: p.lang }, p);
   for (const m of menus) add({ type: 'menu', id: m._id, title: m.name, lang: m.lang }, m);

@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { Order, Product, Promo, ShopSettings, Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux trois modes (MongoDB, fichiers et SQLite). Seules les opérations dont le CMS se sert sont
@@ -35,6 +35,18 @@ export type RegistrationDoc = Registration & { token?: string; reminderToken?: s
 
 /** Envoi groupé avec sa liste d'adresses, figée à sa création. */
 export type MailingDoc = Omit<Mailing, 'total'> & { recipients: { email: string; lang: Lang }[] };
+
+/** Commande avec les empreintes de ses liens de suivi et ce qu'elle retient du stock et des codes promo. */
+export type OrderDoc = Order & { tokens: string[]; lang: Lang; expiresAt?: number; reserved: { stock: { key: string; qty: number }[]; promo?: string } | null };
+export interface CartFile { requestId: string; fileId: string; name: string; type: string; size: number }
+export interface CartLine { id: string; productId: string; variantId: string; qty: number; answers: Record<string, string | string[] | boolean>; files: CartFile[] }
+/** Panier d'un visiteur : `_id` est l'empreinte de son témoin, `expiresAt` en millisecondes. */
+export interface CartDoc { _id: string; lines: CartLine[]; promo: string; expiresAt: number }
+/** Quantité disponible d'un produit ou d'une variante (`stockKey`). */
+export interface StockDoc { _id: string; quantity: number }
+/** Clés des fournisseurs de paiement : jamais exportées ni montrées. */
+export interface PayDoc { _id: 'pay'; stripe?: { secretKey: string; webhookSecret: string }; paypal?: { clientId: string; secret: string; webhookId: string; sandbox: boolean } }
+export type ShopSettingsDoc = ShopSettings & { _id: string };
 
 /** Défi anti-robot en attente de réponse; `expiresAt` en millisecondes. */
 export interface CaptchaDoc { _id: string; formId: string; expiresAt: number }
@@ -89,7 +101,8 @@ export interface Bucket {
   setUploadDate(id: string, date: Date): Promise<void>;
 }
 
-export const BUCKETS = ['media', 'backups'] as const;
+/** `shopFiles` : fichiers joints par les clients de la boutique, jamais publics. */
+export const BUCKETS = ['media', 'backups', 'shopFiles'] as const;
 /** Fichiers recalculables (variantes d'images) : ni migrés ni sauvegardés. */
 export const CACHE_BUCKET = 'variants';
 
@@ -129,9 +142,17 @@ export interface Store {
   media: Bucket;
   backups: Bucket;
   variants: Bucket;
+  shopFiles: Bucket;
+  products: Collection<Product>;
+  promos: Collection<Promo>;
+  orders: Collection<OrderDoc>;
+  carts: Collection<CartDoc>;
+  shopStock: Collection<StockDoc>;
+  shopSettings: Collection<ShopSettingsDoc>;
+  shopPay: Collection<PayDoc>;
 }
 
-type Core = Pick<Store, 'kind' | 'location' | 'collection' | 'listCollections' | 'close' | 'media' | 'backups' | 'variants'>;
+type Core = Pick<Store, 'kind' | 'location' | 'collection' | 'listCollections' | 'close' | 'media' | 'backups' | 'variants' | 'shopFiles'>;
 
 export function withCollections(core: Core): Store {
   return {
@@ -162,5 +183,12 @@ export function withCollections(core: Core): Store {
     stats: core.collection('stats'),
     users: core.collection('users'),
     sessions: core.collection('sessions'),
+    products: core.collection('products'),
+    promos: core.collection('promos'),
+    orders: core.collection('orders'),
+    carts: core.collection('carts'),
+    shopStock: core.collection('shopStock'),
+    shopSettings: core.collection('shopSettings'),
+    shopPay: core.collection('shopPay'),
   };
 }

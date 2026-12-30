@@ -363,7 +363,7 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 
 **Community** comprend le site complet : pages, blocs, articles, thèmes, menus, recherche, deux langues, formulaires, sondages, activités avec inscription et liste d'attente, calendrier, statistiques, double authentification, sauvegardes, export et migration. Le site affiche « Propulsé par OlogicWeb ».
 
-**Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition) et l'import d'un agenda Google, et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
+**Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition) et l'import d'un agenda Google et la [boutique](#boutique), et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
 
 La licence Pro n'expire pas. Elle couvre les versions publiées pendant la période de mises à jour : une version plus récente, installée après, verrouille les fonctions Pro jusqu'au renouvellement. Une licence à échéance (essai, entente) garde ses fonctions 14 jours de plus.
 
@@ -393,6 +393,30 @@ Un administrateur crée les membres dans « Utilisateurs », ou active l'inscrip
 Sur `/espace-membre`, chacun change son nom ; les membres y changent aussi leur mot de passe.
 
 Limites : les images de la médiathèque restent accessibles à qui connaît leur adresse ; les articles ne peuvent pas être réservés ; un lien de menu saisi à la main vers une page réservée reste visible. L'adresse `espace-membre` est réservée : renommez avant la mise à jour une page qui la porterait.
+
+## Boutique
+
+Fonction Pro. Dans l'administration, sous « Boutique » :
+
+1. **Réglages de la boutique** : modes de livraison (un ramassage ne demande aucune adresse), seuil de livraison gratuite, taxes (nom, taux, numéro d'inscription), modes de paiement hors ligne avec leurs instructions, devise et courriel avisé des commandes.
+2. **Produits** : images, prix, variantes, stock, questions de personnalisation et fichiers demandés au client. Seuls les produits « En vente » sont visibles.
+3. **Codes promo** : pourcentage ou montant, période, achat minimum et nombre d'utilisations.
+4. **Commandes** : statuts, numéro de suivi, fichiers joints et export CSV.
+
+Le catalogue est à l'adresse `/boutique` (une page publiée à cette adresse le remplace) et le bloc « Produits » l'affiche dans n'importe quelle page. Les courriels demandent l'[envoi de courriels](#envoi-de-courriels); leur lien de suivi demande `PUBLIC_URL`. Un visiteur sans compte a besoin de JavaScript pour commander.
+
+### Paiements en ligne
+
+La carte est saisie chez Stripe ou PayPal, jamais sur le site. Il faut `PUBLIC_URL` en HTTPS. Les clés se saisissent dans « Réglages de la boutique » (administrateur); elles ne sont plus affichées ensuite et ne sont pas exportées. Comme la configuration SMTP, elles sont dans la base et dans les copies complètes, sans chiffrement.
+
+- **Stripe** : la clé secrète (`sk_…`, ou une clé restreinte `rk_…`), puis un webhook vers `https://votre-site/boutique/webhook/stripe` pour les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded` et `checkout.session.async_payment_failed`. Copiez son secret de signature (`whsec_…`).
+- **PayPal** : l'identifiant et le secret d'une application REST, puis un webhook vers `https://votre-site/boutique/webhook/paypal` pour `CHECKOUT.ORDER.APPROVED` et `PAYMENT.CAPTURE.COMPLETED`. Copiez son identifiant.
+
+Faites d'abord un achat avec les clés d'essai de Stripe et le bac à sable de PayPal.
+
+Le stock est réservé à la commande. Une commande Stripe ou PayPal impayée après une heure est annulée et son stock rendu, après vérification chez le fournisseur. Les commandes hors ligne restent jusqu'à ce que vous les marquiez payées ou annulées. Les remboursements se font chez Stripe, PayPal ou votre banque, puis se notent dans la commande.
+
+Sans Pro, la boutique ne prend plus de commandes; les produits et les commandes restent, et un paiement déjà en cours est encore enregistré.
 
 ## Envoi de courriels
 

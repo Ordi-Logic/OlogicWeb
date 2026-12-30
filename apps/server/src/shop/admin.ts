@@ -1,0 +1,154 @@
+// Boutique dans l'administration : réglages, clés de paiement, stock, codes promo et commandes.
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { createT, newId, ORDER_STATUS, stockKey, zId, zPromo, zShopSettings, type PaySettings, type Promo } from '@ologic/shared';
+import { toCsv } from '../csv';
+import type { Env } from '../env';
+import { HttpError, notFound } from '../errors';
+import { headerLang } from '../i18n';
+import { readFile } from '../routes/media';
+import type { PayDoc, Store } from '../store';
+import { orderView, type Shop } from './service';
+
+const zSecret = z.string().trim().max(300).regex(/^[\x21-\x7e]*$/, 'Clé invalide').default('');
+const zStripe = z.object({ secretKey: zSecret, webhookSecret: zSecret });
+const zPaypal = z.object({ clientId: zSecret, secret: zSecret, webhookId: zSecret, sandbox: z.boolean().default(true) });
+const zStock = z.object({ productId: zId, variantId: z.union([z.literal(''), zId]).default(''), quantity: z.number().int('Quantité invalide').min(0, 'Quantité invalide').max(1_000_000, 'Quantité invalide') });
+const zStatus = z.object({ status: z.enum(Object.keys(ORDER_STATUS) as [keyof typeof ORDER_STATUS]), tracking: z.string().trim().max(200).optional() });
+
+export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, shop: Shop) {
+  const read = { config: { access: 'lecture' as const } };
+  const staff = { config: { access: 'ecriture' as const } };
+  const pro = { config: { access: 'ecriture' as const, feature: 'shop' as const } };
+  const admin = { config: { access: 'admin' as const } };
+  const proAdmin = { config: { access: 'admin' as const, feature: 'shop' as const } };
+
+  /* ---------- Réglages ---------- */
+  app.get('/api/shop/settings', read, () => shop.settings());
+  app.put('/api/shop/settings', proAdmin, async (req) => {
+    const next = zShopSettings.parse(req.body);
+    await store.shopSettings.replaceOne({ _id: 'shop' }, { _id: 'shop', ...next }, { upsert: true });
+    return next;
+  });
+
+  /* ---------- Fournisseurs de paiement ---------- */
+  const paySettings = async (): Promise<PaySettings> => {
+    const doc = await store.shopPay.findOne({ _id: 'pay' });
+    return {
+      stripe: { configured: Boolean(doc?.stripe), test: Boolean(doc?.stripe?.secretKey.includes('_test_')), webhook: Boolean(doc?.stripe?.webhookSecret) },
+      paypal: { configured: Boolean(doc?.paypal), clientId: doc?.paypal?.clientId ?? '', sandbox: doc?.paypal?.sandbox ?? true, webhookId: doc?.paypal?.webhookId ?? '' },
+      publicUrl: env.publicUrl,
+    };
+  };
+  const savePay = (patch: Partial<PayDoc>) => store.shopPay.updateOne({ _id: 'pay' }, { $set: patch }, { upsert: true });
+  app.get('/api/shop/pay', admin, paySettings);
+  // Un secret laissé vide garde celui qui est enregistré.
+  app.put('/api/shop/pay/stripe', proAdmin, async (req) => {
+    const next = zStripe.parse(req.body);
+    const prev = (await store.shopPay.findOne({ _id: 'pay' }))?.stripe;
+    const secretKey = next.secretKey || prev?.secretKey;
+    if (!secretKey || !/^(sk|rk)_(test|live)_/.test(secretKey)) throw new HttpError(400, 'Indiquez la clé secrète Stripe (sk_… ou rk_…)');
+    await savePay({ stripe: { secretKey, webhookSecret: next.webhookSecret || prev?.webhookSecret || '' } });
+    return paySettings();
+  });
+  app.put('/api/shop/pay/paypal', proAdmin, async (req) => {
+    const next = zPaypal.parse(req.body);
+    const prev = (await store.shopPay.findOne({ _id: 'pay' }))?.paypal;
+    // Le secret enregistré ne sert pas à un autre identifiant.
+    const secret = next.secret || (prev && prev.clientId === next.clientId ? prev.secret : '');
+    if (!next.clientId || !secret) throw new HttpError(400, 'Indiquez l’identifiant et le secret PayPal');
+    await savePay({ paypal: { ...next, secret } });
+    return paySettings();
+  });
+  app.delete<{ Params: { provider: string } }>('/api/shop/pay/:provider', admin, async (req) => {
+    const { provider } = req.params;
+    if (provider !== 'stripe' && provider !== 'paypal') throw notFound();
+    // Absent et non `null` : le document est réécrit sans ce fournisseur.
+    const doc = await store.shopPay.findOne({ _id: 'pay' });
+    if (doc) {
+      delete doc[provider];
+      await store.shopPay.replaceOne({ _id: 'pay' }, doc, { upsert: true });
+    }
+    return paySettings();
+  });
+
+  /* ---------- Stock ---------- */
+  app.get('/api/shop/stock', read, async () => Object.fromEntries((await store.shopStock.find().toArray()).map((s) => [s._id, s.quantity])));
+  app.put('/api/shop/stock', pro, async (req) => {
+    const { productId, variantId, quantity } = zStock.parse(req.body);
+    const product = await store.products.findOne({ _id: productId });
+    if (!product || (variantId ? !product.variants.some((v) => v.id === variantId) : product.variants.length > 0)) throw notFound('Produit');
+    await store.shopStock.updateOne({ _id: stockKey(productId, variantId) }, { $set: { quantity } }, { upsert: true });
+    return { quantity };
+  });
+
+  /* ---------- Codes promo ---------- */
+  const promoBody = async (body: unknown, id: string, uses: number, createdAt: string) => {
+    const promo = zPromo.parse({ ...(body as object), _id: id, uses, createdAt, updatedAt: new Date().toISOString() });
+    const same = await store.promos.findOne({ code: promo.code });
+    if (same && same._id !== id) throw new HttpError(409, 'Ce code promo existe déjà');
+    return promo;
+  };
+  app.get('/api/promos', read, async () => store.promos.find().sort({ code: 1 }).toArray());
+  app.post('/api/promos', pro, async (req) => {
+    const promo = await promoBody(req.body, newId(), 0, new Date().toISOString());
+    await store.promos.insertOne(promo);
+    return promo;
+  });
+  app.put<{ Params: { id: string } }>('/api/promos/:id', pro, async (req) => {
+    const prev = await store.promos.findOne({ _id: req.params.id });
+    if (!prev) throw notFound('Code promo');
+    // Le compteur d'utilisations n'est pas réécrit : des commandes peuvent arriver pendant l'enregistrement.
+    const fields: Partial<Promo> = await promoBody(req.body, prev._id, prev.uses, prev.createdAt);
+    delete fields._id;
+    delete fields.uses;
+    return store.promos.findOneAndUpdate({ _id: prev._id }, { $set: fields }, { returnDocument: 'after' });
+  });
+  app.delete<{ Params: { id: string } }>('/api/promos/:id', staff, async (req) => {
+    if (!(await store.promos.deleteOne({ _id: req.params.id })).deletedCount) throw notFound('Code promo');
+    return { ok: true };
+  });
+
+  /* ---------- Commandes : accessibles même sans le Pro ---------- */
+  const find = async (id: string) => {
+    const order = await store.orders.findOne({ _id: id });
+    if (!order) throw notFound('Commande');
+    return order;
+  };
+  app.get('/api/orders', staff, async () => {
+    await shop.sweep();
+    return (await store.orders.find().sort({ createdAt: -1 }).toArray()).map(orderView);
+  });
+  app.get<{ Params: { id: string } }>('/api/orders/:id', staff, async (req) => orderView(await find(req.params.id)));
+  app.post<{ Params: { id: string } }>('/api/orders/:id/status', staff, async (req) => {
+    const { status, tracking } = zStatus.parse(req.body);
+    return orderView(await shop.setStatus(await find(req.params.id), status, req.user!.name, tracking));
+  });
+  app.delete<{ Params: { id: string } }>('/api/orders/:id', admin, async (req) => {
+    await shop.remove(await find(req.params.id));
+    return { ok: true };
+  });
+  app.get<{ Params: { id: string; file: string } }>('/api/orders/:id/files/:file', staff, async (req, reply) => {
+    const order = await find(req.params.id);
+    const file = order.lines.flatMap((l) => l.files).find((f) => f.fileId === req.params.file);
+    if (!file) throw notFound('Fichier');
+    // Toujours en téléchargement : le contenu vient d'un visiteur.
+    return reply.type(file.type).header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`).send(await readFile(store.shopFiles, file.fileId));
+  });
+  app.get('/api/orders.csv', staff, async (req, reply) => {
+    const t = createT(headerLang(req));
+    const money = (cents: number) => (cents / 100).toFixed(2);
+    const rows: unknown[][] = [[t('Numéro'), t('Date'), t('Statut'), t('Nom'), t('Courriel'), t('Téléphone'), t('Articles'), t('Personnalisation'), t('Livraison'), t('Adresse'), t('Sous-total'), t('Rabais'), t('Frais de livraison'), t('Taxes'), t('Total'), t('Devise'), t('Paiement'), t('Note')]];
+    for (const o of await store.orders.find().sort({ createdAt: -1 }).toArray()) {
+      rows.push([
+        o.number, o.createdAt, t(ORDER_STATUS[o.status]), o.customer.name, o.customer.email, o.customer.phone ?? '',
+        o.lines.map((l) => `${l.qty} × ${l.name}${l.variantName ? ` (${l.variantName})` : ''}`).join(', '),
+        o.lines.flatMap((l) => l.answers.map((a) => `${a.label} : ${Array.isArray(a.value) ? a.value.join(', ') : a.value === true ? t('Oui') : a.value === false ? t('Non') : a.value}`)).join(' | '),
+        o.shippingMethod?.label ?? '',
+        o.address ? [o.address.line1, o.address.line2, o.address.city, o.address.region, o.address.postal, o.address.country].filter(Boolean).join(', ') : '',
+        money(o.totals.subtotal), money(o.totals.discount), money(o.totals.shipping), money(o.totals.taxes.reduce((n, x) => n + x.amount, 0)), money(o.totals.total), o.currency, o.payment.label, o.note,
+      ]);
+    }
+    return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="commandes.csv"').send(toCsv(rows, t));
+  });
+}

@@ -9,6 +9,8 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import { ZodError } from 'zod';
 import { createActivities, registerActivities } from './activities';
 import { createPolls, registerPolls } from './polls';
+import { createShop } from './shop/service';
+import { registerShopAdmin } from './shop/admin';
 import { createMailings, MAIL_INTERVAL, registerMailings } from './mailings';
 import { registerAuth } from './auth/plugin';
 import { createBackups, registerBackups, type Backups } from './backup';
@@ -41,9 +43,9 @@ import { getSettings } from './render/context';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
-export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number }
+export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number; /** Appels aux fournisseurs de paiement. */ shopFetch?: typeof fetch }
 
-export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense }: AppOptions) {
+export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense, shopFetch = fetch }: AppOptions) {
   const app = Fastify({ logger, trustProxy: env.trustProxy, rewriteUrl: stripLang, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
@@ -104,6 +106,10 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   calendar.start(CALENDAR_INTERVAL);
   app.addHook('onClose', () => calendar.stop());
   registerTranslations(app, store);
+  const shop = createShop(store, env, mailer, app.log, license, shopFetch);
+  registerShopAdmin(app, store, env, shop);
+  shop.start();
+  app.addHook('onClose', () => shop.stop());
   const images = createImages(store);
   // Les pages qui citent un fichier remplacé en demandent la nouvelle version.
   app.addHook('onSend', async (_req, reply, payload) =>
@@ -133,6 +139,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls, license);
+  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls, license, shop);
   return app;
 }

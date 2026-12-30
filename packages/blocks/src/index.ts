@@ -12,3 +12,4 @@ export { calendar, vevent } from './events/ics';
 export { menuNodes } from './menu';
 export { Field } from './form';
 export { PollView } from './poll';
+export { ProductGrid, productImage } from './products';

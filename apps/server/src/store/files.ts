@@ -225,6 +225,7 @@ export async function openFiles(dataDir: string): Promise<Store> {
       media: await bucket(root, 'media'),
       backups: await bucket(root, 'backups'),
       variants: await bucket(root, CACHE_BUCKET),
+      shopFiles: await bucket(root, 'shopFiles'),
     });
   } catch (e) {
     await release();

@@ -12,9 +12,9 @@ import { BUCKETS, CACHE_BUCKET, withCollections, type Collection, type Cursor, t
 const { EJSON, ObjectId } = BSON;
 export const NAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,100}$/;
 /** Équivalents des index uniques de MongoDB. */
-const UNIQUE: Record<string, string[]> = { users: ['email'], pages: ['slug', 'lang'], posts: ['slug', 'lang'], categories: ['slug'] };
+const UNIQUE: Record<string, string[]> = { users: ['email'], pages: ['slug', 'lang'], posts: ['slug', 'lang'], categories: ['slug'], products: ['slug'], promos: ['code'] };
 /** Collections listées même vides, comme dans MongoDB où leurs index les créent. */
-const INDEXED = ['users', 'pages', 'posts', 'categories', 'entries', 'submissions', 'revisions', 'registrations', 'pollVotes'];
+const INDEXED = ['users', 'pages', 'posts', 'categories', 'entries', 'submissions', 'revisions', 'registrations', 'pollVotes', 'products', 'orders'];
 const PURGE_MS = 3600_000;
 
 export const isBucket = (name: string) => name === CACHE_BUCKET || (BUCKETS as readonly string[]).includes(name);
@@ -175,7 +175,7 @@ function collection(name: string, loaded: Doc[], persist: Persist): Collection<D
   };
 }
 
-type MemoryCore = Pick<Store, 'kind' | 'location' | 'close' | 'media' | 'backups' | 'variants'> & {
+type MemoryCore = Pick<Store, 'kind' | 'location' | 'close' | 'media' | 'backups' | 'variants' | 'shopFiles'> & {
   /** Documents déjà enregistrés, par collection, avec leur identifiant de document. */
   loaded: Map<string, Doc[]>;
   persist: (name: string) => Persist;

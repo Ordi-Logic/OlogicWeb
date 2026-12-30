@@ -207,14 +207,14 @@ export const zFormField = z.object({
 /** `optionLabels` : libellés traduits des choix, calculés à l'affichage et jamais enregistrés. */
 export type FormField = z.infer<typeof zFormField> & { optionLabels?: string[] };
 /** Liste de champs d'un formulaire ou d'une activité. */
-const zFormFields = (max: number) =>
+export const zFormFields = (max: number) =>
   z
     .array(zFormField)
     .max(max)
     .default([])
     .refine((f) => new Set(f.map((x) => x.name)).size === f.length, 'Deux champs ont le même nom technique');
 /** Textes traduits des champs, par identifiant; `options` suit l'ordre des choix. */
-const zFieldTexts = z
+export const zFieldTexts = z
   .record(z.string(), z.object({ label: z.string().max(200).default(''), placeholder: z.string().max(200).default(''), help: z.string().max(300).default(''), options: z.array(z.string().max(200)).max(100).default([]) }))
   .default({});
 export type FieldTexts = z.infer<typeof zFieldTexts>;
@@ -607,7 +607,7 @@ export interface MediaItem {
 
 /** Contenu qui cite un fichier. Pour une entrée, `id` désigne sa collection. */
 export interface MediaUse {
-  type: 'page' | 'post' | 'menu' | 'blockTemplate' | 'template' | 'theme' | 'settings' | 'form' | 'activity' | 'category' | 'entry' | 'redirect' | 'trash';
+  type: 'page' | 'post' | 'menu' | 'blockTemplate' | 'template' | 'theme' | 'settings' | 'form' | 'activity' | 'category' | 'entry' | 'redirect' | 'trash' | 'product';
   id: string;
   title: string;
   lang?: 'fr' | 'en';

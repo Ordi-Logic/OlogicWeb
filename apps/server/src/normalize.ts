@@ -1,4 +1,4 @@
-import { zActivity, type Activity, zBlockTemplate, zCategory, zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPoll, zPost, zTemplate, zTheme, type BlockTemplate, type Category, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Poll, type Post, type Template, type Theme } from '@ologic/shared';
+import { zProduct, type Product, zActivity, type Activity, zBlockTemplate, zCategory, zContentType, zDataSource, zEntry, zForm, zMenu, zPage, zPoll, zPost, zTemplate, zTheme, type BlockTemplate, type Category, type Content, type ContentType, type DataSource, type Entry, type Form, type Menu, type Page, type Poll, type Post, type Template, type Theme } from '@ologic/shared';
 import { cleanEntryTranslations, cleanEntryValues, cleanHtml, cleanLayout } from './sanitize';
 import { HttpError } from './errors';
 import type { Store } from './store';
@@ -8,7 +8,7 @@ export const cleanContent = (c: Content): Content => ({ ...c, layout: cleanLayou
 type TypeLookup = (id: string) => Promise<ContentType | null | undefined>;
 
 export interface Docs {
-  categories: Category; pages: Page; templates: Template; posts: Post; entries: Entry; themes: Theme; menus: Menu; forms: Form; polls: Poll; contentTypes: ContentType; dataSources: DataSource; blockTemplates: BlockTemplate; activities: Activity;
+  categories: Category; pages: Page; templates: Template; posts: Post; entries: Entry; themes: Theme; menus: Menu; forms: Form; polls: Poll; contentTypes: ContentType; dataSources: DataSource; blockTemplates: BlockTemplate; activities: Activity; products: Product;
 }
 
 /** Seul chemin d'écriture des contenus : API, import et navigateur de données passent tous ici. */
@@ -46,6 +46,7 @@ async function normalizeAny(collection: keyof Docs, doc: unknown, findType: Type
     case 'contentTypes': return zContentType.parse(doc);
     case 'dataSources': return zDataSource.parse(doc);
     case 'activities': return zActivity.parse(doc);
+    case 'products': return zProduct.parse(doc);
   }
 }
 

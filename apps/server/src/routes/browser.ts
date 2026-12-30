@@ -9,7 +9,7 @@ import { translate } from '@ologic/shared';
 import { headerLang } from '../i18n';
 
 const { EJSON } = BSON;
-const HIDDEN = new Set(['sessions', 'mail', 'google', 'license']);
+const HIDDEN = new Set(['sessions', 'mail', 'google', 'license', 'shopPay']);
 const READ_ONLY: Record<string, string> = {
   users: 'Utilisez la page Utilisateurs pour modifier les comptes',
   revisions: 'Les révisions ne sont pas modifiables',
@@ -22,6 +22,13 @@ const READ_ONLY: Record<string, string> = {
   redirects: 'Utilisez la page Redirections',
   missing: 'Utilisez la page Redirections',
   stats: 'Les statistiques ne sont pas modifiables',
+  orders: 'Les commandes se gèrent dans Boutique',
+  carts: 'Les paniers sont gérés par la boutique',
+  shopStock: 'Le stock se gère dans Boutique',
+  shopSettings: 'Utilisez les réglages de la Boutique',
+  promos: 'Les codes promo se gèrent dans Boutique',
+  'shopFiles.files': 'Les fichiers des clients se consultent dans les commandes',
+  'shopFiles.chunks': 'Les fichiers des clients se consultent dans les commandes',
   'media.files': 'Utilisez la page Médias',
   'media.chunks': 'Utilisez la page Médias',
   'backups.files': 'Utilisez la page Import et export',
@@ -40,7 +47,7 @@ export function assertSafeFilter(value: unknown): void {
   if (value === null || typeof value !== 'object') return;
   for (const [k, v] of Object.entries(value)) {
     if (['$where', '$function', '$accumulator', '$expr', '$jsonSchema'].includes(k)) throw new HttpError(400, 'Opérateur non permis : {k}', undefined, { k });
-    if (/passwordHash|^totp(\.|$)|^token(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, 'Champ non consultable : {k}', undefined, { k });
+    if (/passwordHash|^totp(\.|$)|^tokens?(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, 'Champ non consultable : {k}', undefined, { k });
     assertSafeFilter(v);
   }
 }
@@ -56,6 +63,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
   };
   const mask = (name: string, doc: Doc): Doc => {
     if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}), ...(doc.token ? { token: '(masqué)' } : {}) };
+    if (name === 'orders') return { ...doc, tokens: '(masqué)' };
     if (name === 'registrations' && doc.token) return { ...doc, token: '(masqué)' };
     if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;
     return doc;

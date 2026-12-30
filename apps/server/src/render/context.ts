@@ -1,5 +1,5 @@
-import { collectHeadings, dateVars, expandLayout, fillPost, type ActivitySummary, type PageRef, type RenderContext } from '@ologic/blocks';
-import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localPoll, localSettings, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { collectHeadings, dateVars, expandLayout, fillPost, type ActivitySummary, type PageRef, type ProductSummary, type RenderContext } from '@ologic/blocks';
+import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localPoll, localSettings, localProduct, priceRange, stockKey, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -62,13 +62,26 @@ async function activitiesFor(store: Store, second: Lang | null, today: string): 
   );
 }
 
+/** Produits publiés, dans l'ordre de leur nom. */
+export async function productsFor(store: Store, second: Lang | null): Promise<ProductSummary[]> {
+  const found = await store.products.find({ status: 'published' }).sort({ name: 1 }).limit(500).toArray();
+  if (!found.length) return [];
+  const stock = new Map((await store.shopStock.find().toArray()).map((s) => [s._id, s.quantity]));
+  return found.map((product) => {
+    const p = localProduct(product, second);
+    const options = p.variants.length ? p.variants.map((v) => ({ id: v.id, tracked: v.trackStock })) : [{ id: '', tracked: p.trackStock }];
+    const { from, varies } = priceRange(p);
+    return { _id: p._id, name: p.name, slug: p.slug, image: p.images[0] ?? '', category: p.category, price: from, varies, soldOut: options.every((o) => o.tracked && !stock.get(stockKey(p._id, o.id))) };
+  });
+}
+
 /** Tout ce dont les blocs ont besoin, sauf les données liées et les titres propres à une page. */
 export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; role?: Role } | null = null, lang?: Lang): Promise<RenderContext> {
   const bilingual = secondLang(settings);
   const second = lang && lang === bilingual ? lang : null;
   const local = second ? localSettings(settings, second) : settings;
   const today = dayIn(local.timeZone);
-  const [pages, menus, forms, polls, posts, categories, blockTemplates, activities] = await Promise.all([
+  const [pages, menus, forms, polls, posts, categories, blockTemplates, activities, products, shop] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, lang: 1, translationOf: 1, 'published.title': 1, 'published.visibility': 1 } }).sort({ slug: 1 }).toArray(),
     store.menus.find().toArray(),
     store.forms.find().toArray(),
@@ -77,6 +90,8 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     store.categories.find().sort({ name: 1 }).toArray(),
     blockTemplatesFor(store, second),
     activitiesFor(store, second, today),
+    productsFor(store, second),
+    store.shopSettings.findOne({ _id: 'shop' }),
   ]);
   const vars = {
     ...Object.fromEntries(local.variables.map((v) => [v.name, v.value])),
@@ -98,6 +113,8 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     polls: polls.map((p) => localPoll(p, second)),
     blockTemplates,
     activities,
+    products,
+    currency: shop?.currency ?? 'CAD',
     posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => fillPost({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt }, vars)),
     categories: categories.map((c) => localCategory(c, second)).map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
     viewer: mode === 'public' && viewer ? { name: viewer.name, staff: Boolean(viewer.role && viewer.role !== 'membre') } : null,

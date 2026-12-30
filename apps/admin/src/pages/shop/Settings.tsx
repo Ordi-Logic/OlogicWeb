@@ -1,0 +1,172 @@
+import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { CURRENCIES, LANG_NAMES, newId, type Lang, type PaySettings, type ShopSettings as Shop } from '@ologic/shared';
+import { api, useAction, useApi, useCan } from '../../api';
+import { Button, confirmAction, Loader, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
+import { useSecondLang } from '../../components/Translations';
+import { useUnsaved } from '../../components/Unsaved';
+import { ProNotice } from '../../components/ProNotice';
+import { tr } from '../../i18n';
+import { MoneyField } from './common';
+
+function Translation({ d, lang, onChange }: { d: Shop; lang: Lang; onChange: (translations: Shop['translations']) => void }) {
+  const own = d.translations?.[lang] ?? { shipping: {}, offline: {} };
+  const set = (patch: Partial<typeof own>) => onChange({ ...d.translations, [lang]: { ...own, ...patch } });
+  if (!d.shippingMethods.length && !d.offlineMethods.length) return null;
+  return (
+    <section className="card">
+      <h2>{tr('Version : {lang}', { lang: LANG_NAMES[lang] })}</h2>
+      {d.shippingMethods.map((m) => <TextField key={m.id} label={m.label} value={own.shipping[m.id] ?? ''} placeholder={m.label} onChange={(v) => set({ shipping: { ...own.shipping, [m.id]: v } })} />)}
+      {d.offlineMethods.map((m) => {
+        const t = own.offline[m.id] ?? { label: '', instructions: '' };
+        const patch = (p: Partial<typeof t>) => set({ offline: { ...own.offline, [m.id]: { ...t, ...p } } });
+        return (
+          <fieldset key={m.id} className="item">
+            <legend>{m.label}</legend>
+            <TextField label={tr('Nom')} value={t.label} placeholder={m.label} onChange={(label) => patch({ label })} />
+            <TextArea label={tr('Instructions')} value={t.instructions} onChange={(instructions) => patch({ instructions })} />
+          </fieldset>
+        );
+      })}
+    </section>
+  );
+}
+
+function General({ settings }: { settings: Shop }) {
+  const [d, setD] = useState(settings);
+  const [base, setBase] = useState(settings);
+  const canEdit = useCan('admin');
+  const second = useSecondLang();
+  const save = useAction((s: Shop) => api.put<Shop>('/api/shop/settings', s), 'shop');
+  const submit = () => {
+    if (!canEdit || save.isPending) return;
+    save.mutate(d, { onSuccess: (s) => { setD(s); setBase(s); toast(tr('Réglages enregistrés')); }, onError: showError });
+  };
+  useUnsaved(JSON.stringify(d) !== JSON.stringify(base), submit);
+  const patch = <K extends 'shippingMethods' | 'taxes' | 'offlineMethods'>(key: K, id: string, value: Partial<Shop[K][number]>) => setD({ ...d, [key]: d[key].map((x) => (x.id === id ? { ...x, ...value } : x)) });
+  const drop = (key: 'shippingMethods' | 'taxes' | 'offlineMethods', id: string, label: string) => (
+    <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {label}', { label })} onClick={() => setD({ ...d, [key]: d[key].filter((x) => x.id !== id) })} />
+  );
+  const tax = (name: string, rate: number) => ({ id: newId(), name, rate, number: '', onShipping: true });
+  return (
+    <fieldset className="plain" disabled={!canEdit}>
+      <section className="card">
+        <h2>{tr('Livraison')}</h2>
+        <p className="hint">{tr('Le client choisit un mode. Un ramassage n’exige aucune adresse. Il en faut au moins un pour vendre un article à livrer ou à ramasser.')}</p>
+        {d.shippingMethods.map((m) => (
+          <fieldset key={m.id} className="item">
+            <legend>{m.label || tr('Mode de livraison')}</legend>
+            <div className="two">
+              <TextField label={tr('Nom')} value={m.label} onChange={(label) => patch('shippingMethods', m.id, { label })} />
+              <MoneyField label={tr('Frais')} value={m.price} onChange={(price) => patch('shippingMethods', m.id, { price })} />
+            </div>
+            <div className="row spread">
+              <Toggle label={tr('Adresse demandée')} checked={m.needsAddress} onChange={(needsAddress) => patch('shippingMethods', m.id, { needsAddress })} />
+              {drop('shippingMethods', m.id, m.label)}
+            </div>
+          </fieldset>
+        ))}
+        <div className="row">
+          <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, shippingMethods: [...d.shippingMethods, { id: newId(), label: tr('Poste'), price: 0, needsAddress: true }] })}>{tr('Livraison')}</Button>
+          <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, shippingMethods: [...d.shippingMethods, { id: newId(), label: tr('Ramassage'), price: 0, needsAddress: false }] })}>{tr('Ramassage')}</Button>
+        </div>
+        <MoneyField label={tr('Livraison gratuite à partir de')} value={d.freeShippingFrom} help={tr('0 : jamais gratuite.')} onChange={(freeShippingFrom) => setD({ ...d, freeShippingFrom })} />
+      </section>
+      <section className="card">
+        <h2>{tr('Taxes')}</h2>
+        <p className="hint">{tr('Ajoutées au prix des articles taxables et détaillées sur la commande. Aucune taxe si vous n’êtes pas inscrit.')}</p>
+        {d.taxes.map((t) => (
+          <fieldset key={t.id} className="item">
+            <legend>{t.name || tr('Taxe')}</legend>
+            <div className="two">
+              <TextField label={tr('Nom')} value={t.name} onChange={(name) => patch('taxes', t.id, { name })} />
+              <TextField label={tr('Taux (%)')} type="number" min={0} max={100} step="0.001" value={String(t.rate)} onChange={(v) => patch('taxes', t.id, { rate: Number(v) })} />
+              <TextField label={tr('Numéro d’inscription')} value={t.number} onChange={(number) => patch('taxes', t.id, { number })} />
+            </div>
+            <div className="row spread">
+              <Toggle label={tr('S’applique à la livraison')} checked={t.onShipping} onChange={(onShipping) => patch('taxes', t.id, { onShipping })} />
+              {drop('taxes', t.id, t.name)}
+            </div>
+          </fieldset>
+        ))}
+        <div className="row">
+          {d.taxes.length < 5 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, taxes: [...d.taxes, tax(tr('Taxe'), 0)] })}>{tr('Ajouter une taxe')}</Button>}
+          {!d.taxes.length && <Button onClick={() => setD({ ...d, taxes: [tax('TPS', 5), tax('TVQ', 9.975)] })}>{tr('TPS et TVQ (Québec)')}</Button>}
+        </div>
+      </section>
+      <section className="card">
+        <h2>{tr('Paiement hors ligne')}</h2>
+        <p className="hint">{tr('Virement Interac, paiement au ramassage… La commande reste en attente jusqu’à ce que vous la marquiez payée.')}</p>
+        {d.offlineMethods.map((m) => (
+          <fieldset key={m.id} className="item">
+            <legend>{m.label || tr('Mode de paiement')}</legend>
+            <TextField label={tr('Nom')} value={m.label} onChange={(label) => patch('offlineMethods', m.id, { label })} />
+            <TextArea label={tr('Instructions')} value={m.instructions} onChange={(instructions) => patch('offlineMethods', m.id, { instructions })} />
+            {drop('offlineMethods', m.id, m.label)}
+          </fieldset>
+        ))}
+        {d.offlineMethods.length < 6 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, offlineMethods: [...d.offlineMethods, { id: newId(), label: tr('Virement Interac'), instructions: '' }] })}>{tr('Ajouter un mode')}</Button>}
+      </section>
+      <section className="card">
+        <h2>{tr('Général')}</h2>
+        <SelectField label={tr('Devise')} value={d.currency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={(currency) => setD({ ...d, currency: currency as Shop['currency'] })} />
+        <TextField label={tr('Courriel avisé des commandes')} type="email" value={d.notifyEmail} onChange={(notifyEmail) => setD({ ...d, notifyEmail })} />
+      </section>
+      {second && <Translation d={d} lang={second} onChange={(translations) => setD({ ...d, translations })} />}
+      {canEdit && <Button variant="primary" busy={save.isPending} onClick={submit}>{tr('Enregistrer')}</Button>}
+    </fieldset>
+  );
+}
+
+function Providers({ pay }: { pay: PaySettings }) {
+  const [stripe, setStripe] = useState({ secretKey: '', webhookSecret: '' });
+  const [paypal, setPaypal] = useState({ clientId: pay.paypal.clientId, secret: '', webhookId: pay.paypal.webhookId, sandbox: pay.paypal.sandbox });
+  const saveStripe = useAction((v: typeof stripe) => api.put('/api/shop/pay/stripe', v), 'shop');
+  const savePaypal = useAction((v: typeof paypal) => api.put('/api/shop/pay/paypal', v), 'shop');
+  const remove = useAction((name: string) => api.del(`/api/shop/pay/${name}`), 'shop');
+  const forget = async (name: 'stripe' | 'paypal', label: string) => {
+    if (await confirmAction({ title: tr('Retirer {label}', { label }), text: tr('Les clés seront effacées et ce mode de paiement ne sera plus offert.'), action: tr('Retirer'), danger: true })) remove.mutate(name, { onSuccess: () => toast(tr('Clés effacées')), onError: showError });
+  };
+  const hook = (name: string) => `${pay.publicUrl || 'https://votre-site'}/boutique/webhook/${name}`;
+  return (
+    <>
+      {!pay.publicUrl && <p className="hint" role="alert">{tr('Les paiements en ligne restent désactivés tant que PUBLIC_URL n’est pas réglée sur le serveur.')}</p>}
+      <section className="card">
+        <h2>Stripe {pay.stripe.configured && <span className={pay.stripe.test ? 'tag tag-warn' : 'tag tag-ok'}>{pay.stripe.test ? tr('Mode essai') : tr('Mode réel')}</span>}</h2>
+        <p>{tr('Webhook à créer chez Stripe : {url} (événements checkout.session.completed, async_payment_succeeded et async_payment_failed).', { url: hook('stripe') })}</p>
+        <TextField label={tr('Clé secrète')} type="password" autoComplete="off" value={stripe.secretKey} placeholder={pay.stripe.configured ? tr('Enregistrée : laisser vide pour la garder') : 'sk_…'} onChange={(secretKey) => setStripe({ ...stripe, secretKey })} />
+        <TextField label={tr('Secret de signature du webhook')} type="password" autoComplete="off" value={stripe.webhookSecret} placeholder={pay.stripe.webhook ? tr('Enregistrée : laisser vide pour la garder') : 'whsec_…'} onChange={(webhookSecret) => setStripe({ ...stripe, webhookSecret })} />
+        <div className="row">
+          <Button variant="primary" busy={saveStripe.isPending} onClick={() => saveStripe.mutate(stripe, { onSuccess: () => { setStripe({ secretKey: '', webhookSecret: '' }); toast(tr('Réglages enregistrés')); }, onError: showError })}>{tr('Enregistrer')}</Button>
+          {pay.stripe.configured && <Button onClick={() => void forget('stripe', 'Stripe')}>{tr('Retirer')}</Button>}
+        </div>
+      </section>
+      <section className="card">
+        <h2>PayPal {pay.paypal.configured && <span className={pay.paypal.sandbox ? 'tag tag-warn' : 'tag tag-ok'}>{pay.paypal.sandbox ? tr('Mode essai') : tr('Mode réel')}</span>}</h2>
+        <p>{tr('Webhook à créer chez PayPal : {url} (événements CHECKOUT.ORDER.APPROVED et PAYMENT.CAPTURE.COMPLETED).', { url: hook('paypal') })}</p>
+        <TextField label={tr('Identifiant client (Client ID)')} autoComplete="off" value={paypal.clientId} onChange={(clientId) => setPaypal({ ...paypal, clientId })} />
+        <TextField label={tr('Secret')} type="password" autoComplete="off" value={paypal.secret} placeholder={pay.paypal.configured ? tr('Enregistrée : laisser vide pour la garder') : ''} onChange={(secret) => setPaypal({ ...paypal, secret })} />
+        <TextField label={tr('Identifiant du webhook')} autoComplete="off" value={paypal.webhookId} onChange={(webhookId) => setPaypal({ ...paypal, webhookId })} />
+        <Toggle label={tr('Bac à sable (essais, sans argent réel)')} checked={paypal.sandbox} onChange={(sandbox) => setPaypal({ ...paypal, sandbox })} />
+        <div className="row">
+          <Button variant="primary" busy={savePaypal.isPending} onClick={() => savePaypal.mutate(paypal, { onSuccess: () => { setPaypal((p) => ({ ...p, secret: '' })); toast(tr('Réglages enregistrés')); }, onError: showError })}>{tr('Enregistrer')}</Button>
+          {pay.paypal.configured && <Button onClick={() => void forget('paypal', 'PayPal')}>{tr('Retirer')}</Button>}
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function ShopSettingsPage() {
+  const settings = useApi<Shop>('shop/settings');
+  const admin = useCan('admin');
+  const pay = useApi<PaySettings>('shop/pay', admin);
+  return (
+    <>
+      <PageHead title={tr('Réglages de la boutique')} />
+      <ProNotice feature="shop" />
+      {admin && <Loader query={pay}>{() => <Providers pay={pay.data!} />}</Loader>}
+      <Loader query={settings}>{() => <General settings={settings.data!} />}</Loader>
+    </>
+  );
+}

@@ -26,13 +26,14 @@ const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 /** Dit si une adresse interne ou une image de la médiathèque répond encore. */
 async function resolver(store: Store, settings: Settings) {
-  const [pages, posts, categories, activities, polls, media] = await Promise.all([
+  const [pages, posts, categories, activities, polls, media, products] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null } }, { projection: { slug: 1, lang: 1, translationOf: 1 } }).toArray(),
     store.posts.find(onlinePosts(settings), { projection: { slug: 1, lang: 1 } }).toArray(),
     store.categories.find({}, { projection: { slug: 1 } }).toArray(),
     store.activities.find({}, { projection: { _id: 1 } }).toArray(),
     store.polls.find({}, { projection: { _id: 1 } }).toArray(),
     store.media.find().toArray(),
+    store.products.find({ status: 'published' }, { projection: { slug: 1 } }).toArray(),
   ]);
   const key = (lang: string | undefined | null, path: string) => `${lang ?? ''}:${path}`;
   const known = new Set<string>();
@@ -46,6 +47,7 @@ async function resolver(store: Store, settings: Settings) {
     for (const c of categories) known.add(key(lang, `/categories/${c.slug}`));
     for (const a of activities) known.add(key(lang, `/activite/${a._id}`));
     for (const p of polls) known.add(key(lang, `/sondages/${p._id}`));
+    if (products.length) for (const path of ['/boutique', '/boutique/panier', ...products.map((p) => `/boutique/produit/${p.slug}`)]) known.add(key(lang, path));
   }
   const files = new Set(media.map((f) => String(f._id)));
   const file = (path: string) => /^\/media\/([^/]+)\//.exec(path)?.[1];

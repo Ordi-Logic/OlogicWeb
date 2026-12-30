@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck } from 'lucide-react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, ReceiptText, TicketPercent, Store } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
@@ -40,6 +40,10 @@ const Stats = load(() => import('./pages/Stats'), 'Stats');
 const Redirects = load(() => import('./pages/Redirects'), 'Redirects');
 const Categories = load(() => import('./pages/Categories'), 'Categories');
 const Forms = load(forms, 'Forms'), FormEditor = load(forms, 'FormEditor'), FormResponses = load(forms, 'FormResponses');
+const Products = load(() => import('./pages/shop/Products'), 'Products'), ProductEditor = load(() => import('./pages/shop/Products'), 'ProductEditor');
+const Orders = load(() => import('./pages/shop/Orders'), 'Orders'), OrderDetail = load(() => import('./pages/shop/Orders'), 'OrderDetail');
+const Promos = load(() => import('./pages/shop/Promos'), 'Promos');
+const ShopSettingsPage = load(() => import('./pages/shop/Settings'), 'ShopSettingsPage');
 const Polls = load(polls, 'Polls'), PollEditor = load(polls, 'PollEditor'), PollResults = load(polls, 'PollResults');
 const Themes = load(themes, 'Themes'), ThemeEditor = load(themes, 'ThemeEditor');
 const Collections = load(data, 'Collections'), Entries = load(data, 'Entries'), Sources = load(data, 'Sources'), Browser = load(data, 'Browser');
@@ -47,6 +51,7 @@ const Users = load(system, 'Users'), Account = load(system, 'Account'), Settings
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
   { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/sondages', tr('Sondages'), Vote], ['/activites', tr('Activités'), CalendarCheck], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
+  { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'ecriture'], ['/boutique/promos', tr('Codes promo'), TicketPercent], ['/boutique/reglages', tr('Réglages de la boutique'), Store]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
   { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
   { title: tr('Système'), items: [['/verification', tr('Vérification'), ListChecks], ['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin'], ['/licence', tr('Licence'), BadgeCheck, 'admin']] },
@@ -136,6 +141,13 @@ const router = createBrowserRouter([
         { path: '/activites/:id', element: <ActivityEditor /> },
         { path: '/activites/:id/inscriptions', element: <ActivityRegistrations /> },
         { path: '/courriels', element: <Mailings /> },
+        { path: '/boutique', element: <Navigate to="/boutique/produits" replace /> },
+        { path: '/boutique/produits', element: <Products /> },
+        { path: '/boutique/produits/:id', element: <ProductEditor /> },
+        { path: '/boutique/commandes', element: <Orders /> },
+        { path: '/boutique/commandes/:id', element: <OrderDetail /> },
+        { path: '/boutique/promos', element: <Promos /> },
+        { path: '/boutique/reglages', element: <ShopSettingsPage /> },
         { path: '/themes', element: <Themes /> },
         { path: '/themes/:id', element: <ThemeEditor /> },
         { path: '/collections', element: <Collections /> },

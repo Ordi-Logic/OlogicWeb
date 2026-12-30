@@ -16,6 +16,7 @@ const TYPES: Record<MediaUse['type'], [label: string, path: (id: string) => stri
   entry: [tr('Collection'), (id) => `/collections/${id}`],
   redirect: [tr('Redirection'), () => '/redirections'],
   trash: [tr('Corbeille'), () => '/corbeille'],
+  product: [tr('Produit'), (id) => `/boutique/produits/${id}`],
 };
 
 export const describeUse = (u: MediaUse) => `${TYPES[u.type][0]}${u.lang ? ` (${u.lang.toUpperCase()})` : ''} : ${u.title}`;

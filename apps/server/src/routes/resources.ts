@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role, type Poll } from '@ologic/shared';
+import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role, type Poll, type ProFeature } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { toCsv } from '../csv';
@@ -22,6 +22,8 @@ type Resource = Exclude<keyof Docs, 'pages'>;
 interface Options<C extends Resource> {
   write: Role;
   read?: Role;
+  /** Fonction Pro exigée pour écrire. */
+  feature?: ProFeature;
   sort?: Record<string, 1 | -1>;
   /** Transformation avant écriture; `prev` est null à la création. */
   before?: (next: Docs[C], prev: Docs[C] | null, userName: string) => Promise<Docs[C]> | Docs[C];
@@ -62,7 +64,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     const col = store.collection<{ _id: string }>(name);
     const view = (d: unknown) => (o.view ? o.view(d as Docs[C]) : (d as Docs[C]));
     const read = { config: { access: o.read ?? ('lecture' as Role) } };
-    const write = { config: { access: o.write }, bodyLimit: 4 * 1024 * 1024 };
+    const write = { config: { access: o.write, feature: o.feature }, bodyLimit: 4 * 1024 * 1024 };
     const url = `/api/${name}`;
 
     app.get(url, read, async () => (await col.find().sort(o.sort ?? { name: 1 }).toArray()).map(view));
@@ -168,6 +170,14 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     // Des places ajoutées profitent à la liste d'attente.
     after: (next) => activities.fill(next._id),
     beforeDelete: async (id) => void (await store.registrations.deleteMany({ activityId: id })),
+  });
+  resource('products', {
+    write: 'ecriture',
+    feature: 'shop',
+    fill: (body) => ({ slug: slugify(String(body.name ?? '')) || `produit-${newId().slice(1, 7)}` }),
+    beforeDelete: async (id) => {
+      for (const s of await store.shopStock.find().toArray()) if (s._id.startsWith(`${id}_`)) await store.shopStock.deleteOne({ _id: s._id });
+    },
   });
   resource('templates', { write: 'ecriture' });
   resource('blockTemplates', {

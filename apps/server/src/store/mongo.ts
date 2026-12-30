@@ -47,6 +47,7 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
     media: bucket(db, 'media'),
     backups: bucket(db, 'backups'),
     variants: bucket(db, 'variants'),
+    shopFiles: bucket(db, 'shopFiles'),
   });
   await Promise.all([
     db.collection('users').createIndex({ email: 1 }, { unique: true }),
@@ -64,6 +65,10 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
     db.collection('revisions').createIndex({ pageId: 1, publishedAt: -1 }),
     db.collection('registrations').createIndex({ activityId: 1, createdAt: 1 }),
     db.collection('stats').createIndex({ day: 1 }),
+    db.collection('products').createIndex({ slug: 1 }, { unique: true }),
+    db.collection('promos').createIndex({ code: 1 }, { unique: true }),
+    db.collection('orders').createIndex({ createdAt: -1 }),
+    db.collection('orders').createIndex({ tokens: 1 }),
   ]);
   return store;
 }

@@ -417,6 +417,8 @@ document.addEventListener('submit', async (e) => {
     if (res.ok) {
       // Un vote change ce que la page montre.
       if (body.reload) return location.reload();
+      // La commande a sa propre page.
+      if (body.redirect) return location.assign(body.redirect);
       form.reset();
       show('ok', body.message);
     } else {

@@ -1,6 +1,6 @@
 // Licence : ce que l'édition Pro ajoute, et l'état montré par l'administration.
 
-export const PRO_FEATURES = ['members', 'mailings', 'activities-pro', 'google-calendar', 'white-label'] as const;
+export const PRO_FEATURES = ['members', 'mailings', 'activities-pro', 'google-calendar', 'white-label', 'shop'] as const;
 export type ProFeature = (typeof PRO_FEATURES)[number];
 
 export type Edition = 'community' | 'pro' | 'grace';
