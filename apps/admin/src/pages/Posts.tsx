@@ -11,6 +11,7 @@ import { DocLang, OtherVersion, useSecondLang } from '../components/Translations
 import { tr, locale } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 import { Revisions } from '../components/Revisions';
+import { AiAssist } from '../components/AiAssist';
 
 /** `AAAA-MM-JJ` en date lisible; midi évite de changer de jour avec le fuseau. */
 const day = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString(locale, { dateStyle: 'medium' });
@@ -164,6 +165,7 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
         <div>
           <TextField label={tr('Adresse')} value={d.slug} placeholder={slugify(d.title)} help={d.lang ? tr('Sous /{lang}/articles/', { lang: d.lang }) : tr('Sous /articles/')} onChange={(slug) => set({ slug })} />
           <TextArea label={tr('Résumé')} value={d.excerpt} onChange={(excerpt) => set({ excerpt })} />
+          {canEdit && <AiAssist actions={['excerpt']} text={() => `${d.title}\n${JSON.stringify(d.blocks.map((b) => b.props))}`} onResult={({ text }) => set({ excerpt: text ?? '' })} />}
           <CategoryPicker value={d.categories} canEdit={canEdit} onChange={(categories) => set({ categories })} />
           <ImageInput label={tr('Image principale')} value={d.cover} onChange={(cover) => set({ cover })} />
           <TextField label={tr('Auteur')} value={d.author} onChange={(author) => set({ author })} />

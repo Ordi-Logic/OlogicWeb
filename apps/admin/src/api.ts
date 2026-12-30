@@ -1,4 +1,4 @@
-import type { Lang } from '@ologic/shared';
+import type { AiEvent, Lang } from '@ologic/shared';
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasRole, type PublicUser, type Role } from '@ologic/shared';
 import { lang, tr } from './i18n';
@@ -27,6 +27,25 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   }
   return data as T;
 }
+/** Envoie une demande à l'assistant et suit sa réponse, événement par événement. */
+export async function streamAi(url: string, body: unknown, onEvent: (e: AiEvent) => void, signal: AbortSignal): Promise<void> {
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify(body), headers: { 'accept-language': lang, 'content-type': 'application/json' }, signal });
+  if (!res.ok) {
+    if (res.status === 401) void queryClient.invalidateQueries({ queryKey: ['me'] });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, data.error ?? tr('Erreur {status}', { status: res.status }));
+  }
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    const parts = (buffer + value).split('\n\n');
+    buffer = parts.pop()!;
+    for (const part of parts) if (part.startsWith('data: ')) onEvent(JSON.parse(part.slice(6)) as AiEvent);
+  }
+}
+
 export const api = {
   get: <T>(url: string) => call<T>('GET', url),
   post: <T>(url: string, body: unknown = {}) => call<T>('POST', url, body),

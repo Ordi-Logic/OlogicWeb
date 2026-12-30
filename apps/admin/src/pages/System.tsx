@@ -8,6 +8,7 @@ import { GoogleCalendarCard } from '../components/GoogleCalendarCard';
 import { MailCard } from '../components/MailCard';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
+import { AiCard } from '../components/AiCard';
 import { tr, trx } from '../i18n';
 import { LangSelect } from '../components/LangSelect';
 import { ThemeSelect } from '../components/ThemeSelect';
@@ -124,6 +125,7 @@ export function Account() {
       </form>
       <div className="card narrow"><LangSelect onChoose={(language) => api.put('/api/auth/language', { language }).catch(showError)} /><ThemeSelect /></div>
       {me.data && <TwoFactor active={me.data.totp} />}
+      <AiCard />
     </>
   );
 }

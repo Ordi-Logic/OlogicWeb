@@ -10,6 +10,7 @@ import { Login, Relogin, Setup } from './pages/Access';
 import { Brand } from './components/Brand';
 import { NavGroup } from './components/NavGroup';
 import { BackupAlert } from './components/BackupAlert';
+import { Assistant } from './components/Assistant';
 import { anyUnsaved, confirmLeave, UnsavedGuard } from './components/Unsaved';
 import { Pages, Templates } from './pages/Pages';
 import './styles.css';
@@ -104,6 +105,7 @@ function Guard() {
   return (
     <>
       <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense>
+      {me.data && <Assistant key={me.data._id} />}
       {!me.data && last && <Relogin user={last} />}
     </>
   );

@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { Order, Product, Promo, ShopSettings, Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { AiConfigInput, AiEntry, AiProviderKind, Order, Product, Promo, ShopSettings, Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux trois modes (MongoDB, fichiers et SQLite). Seules les opérations dont le CMS se sert sont
@@ -57,6 +57,23 @@ export interface RedirectDoc { _id: string; ref?: { collection: 'pages' | 'posts
 export interface MissingDoc { _id: string; count: number; lastAt: string; referrer?: string }
 /** Compteur d'un jour : `page` par adresse, `source` par site de provenance, `visits` sans clé. */
 export interface StatDoc { _id: string; day: string; kind: 'page' | 'source' | 'visits'; key: string; views: number }
+
+/** Configuration d'IA d'un utilisateur; `apiKey` est chiffrée. */
+export type AiConfigDoc = Omit<AiConfigInput, 'apiKey'> & { _id: string; userId: string; apiKey: string; createdAt: string };
+/** Jetons d'une personne sur une configuration pendant un mois : `_id` = « configuration:personne:AAAA-MM ». */
+export interface AiUsageDoc { _id: string; configId: string; userId: string; month: string; tokens: number; requests: number }
+/** Action proposée par l'IA; `stamp` est l'état de la cible au moment de la proposition. */
+export interface AiCall { id: string; name: string; input: unknown; stamp?: string | number }
+/**
+ * Conversation privée. `messages` est l'historique au format du fournisseur, seulement complété, jamais modifié;
+ * `entries` est ce que la personne voit. `created` : contenus créés ici, modifiables sans confirmation.
+ */
+export interface AiChatDoc {
+  _id: string; userId: string; configId: string; provider: AiProviderKind; model: string; title: string; system: string;
+  messages: unknown[]; entries: AiEntry[]; created: string[];
+  pending: { calls: AiCall[]; results: { id: string; content: string; isError: boolean }[] } | null;
+  createdAt: string; updatedAt: string;
+}
 
 export type Doc = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
@@ -150,6 +167,9 @@ export interface Store {
   shopStock: Collection<StockDoc>;
   shopSettings: Collection<ShopSettingsDoc>;
   shopPay: Collection<PayDoc>;
+  aiConfigs: Collection<AiConfigDoc>;
+  aiUsage: Collection<AiUsageDoc>;
+  aiChats: Collection<AiChatDoc>;
 }
 
 type Core = Pick<Store, 'kind' | 'location' | 'collection' | 'listCollections' | 'close' | 'media' | 'backups' | 'variants' | 'shopFiles'>;
@@ -190,5 +210,8 @@ export function withCollections(core: Core): Store {
     shopStock: core.collection('shopStock'),
     shopSettings: core.collection('shopSettings'),
     shopPay: core.collection('shopPay'),
+    aiConfigs: core.collection('aiConfigs'),
+    aiUsage: core.collection('aiUsage'),
+    aiChats: core.collection('aiChats'),
   };
 }

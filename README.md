@@ -424,6 +424,22 @@ Un administrateur configure le serveur dans « Réglages » : un serveur SMTP, o
 
 Le mot de passe SMTP est enregistré **en clair** dans le stockage (et donc dans les copies complètes). L'administration ne le réaffiche pas, et il n'est ni dans les exports, ni dans les sauvegardes internes, ni dans « Base de données ». Les liens envoyés aux membres demandent toujours `PUBLIC_URL`.
 
+## Assistant IA
+
+Chaque personne de niveau « lecture » ou plus ajoute ses configurations dans « Mon compte » : Anthropic (Claude), OpenAI, Google Gemini ou un serveur compatible OpenAI (Ollama, LM Studio, Mistral, OpenRouter…). La consommation est facturée par le fournisseur au titulaire de la clé. La fonction est gratuite.
+
+**Partage.** Une configuration peut être partagée avec des personnes ou des niveaux choisis, avec une limite mensuelle de jetons par personne. Les invités s'en servent sans voir la clé; le propriétaire voit la consommation de chacun.
+
+**Ce qu'il fait.** Le bouton « Assistant IA » ouvre une discussion : lire le site, créer et modifier des pages, des articles, des catégories et des thèmes, faire des rapports (fréquentation, ventes, stock, formulaires, sondages, activités, courriels, vérification, adresses introuvables). Un bouton ✨ dans les éditeurs de texte, le résumé d'article et les thèmes propose un texte ou des réglages, à accepter puis à enregistrer.
+
+**Ce qu'il ne fait pas sans vous.** Il agit avec vos droits, par les mêmes routes que l'administration. Ce qu'il crée reste en brouillon. Publier, activer un thème, créer une catégorie ou modifier un contenu en ligne ou qu'il n'a pas créé demande votre confirmation. Il ne supprime rien.
+
+**Données envoyées au fournisseur.** Vos demandes, et le contenu du site que l'assistant lit pour y répondre, brouillons compris. Les rapports ne transmettent que des totaux : ni noms, ni courriels, ni adresses, ni texte des réponses. Ce que vous écrivez vous-même dans la discussion est transmis tel quel.
+
+**Clés.** Elles sont chiffrées avec `AI_SECRET_KEY`, sinon avec le fichier `ai.key` du dossier des données (`DATA_DIR`, volume `data` avec Docker). Les sauvegardes et la migration copient les clés chiffrées, pas ce secret : après une restauration sur une autre machine, ressaisissez-les ou recopiez le secret. En mode fichiers ou SQLite, copier tout le dossier `data/` emporte aussi `ai.key`. Les configurations et les conversations ne sont pas dans l'export JSON.
+
+**Serveur local.** Une adresse du réseau local n'est appelée que si elle figure dans `AI_ALLOW_PRIVATE_HOSTS`, par exemple `localhost:11434` pour Ollama. Tout utilisateur de l'assistant peut alors l'indiquer.
+
 ## Comptes et connexion
 
 Chaque utilisateur peut activer la double authentification dans « Mon compte » : une application d'authentification (TOTP) donne alors un code à chaque connexion, et huit codes de secours à usage unique sont affichés à l'activation. Un administrateur peut la retirer à un autre utilisateur dans « Utilisateurs ».

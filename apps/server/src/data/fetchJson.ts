@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from 'node:dns';
 import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
-import { Agent, request } from 'undici';
+import { Agent, request, fetch as undiciFetch } from 'undici';
 import type { DataSource } from '@ologic/shared';
 import { HttpError } from '../errors';
 
@@ -57,6 +57,26 @@ export async function download(url: URL, { headers, allowedPrivateHosts, maxByte
     chunks.push(chunk);
   }
   return { status: 200, body: Buffer.concat(chunks) };
+}
+
+/**
+ * `fetch` en flux pour une adresse choisie par un utilisateur : mêmes protections que `download`, sans redirection.
+ * Un hôte du réseau local doit figurer dans `allowed`, en `hôte` ou `hôte:port`.
+ */
+export function guardedFetch(allowed: string[]): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const direct_ = assertReachable(url, allowed);
+    return undiciFetch(url, { ...(init as object), redirect: 'error', dispatcher: direct_ ? direct : guarded });
+  }) as unknown as typeof fetch;
+}
+
+/** Vrai si l'hôte est permis explicitement; refuse une adresse IP littérale privée qui ne l'est pas. */
+export function assertReachable(url: URL, allowed: string[]): boolean {
+  const host = hostOf(url);
+  const listed = allowed.includes(host) || allowed.includes(url.host.toLowerCase());
+  if (!listed && (host === 'localhost' || (isIP(host) && !isPublicAddress(host)))) throw new HttpError(400, 'Adresse privée refusée : {host}', undefined, { host });
+  return listed;
 }
 
 export const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, '').toLowerCase();

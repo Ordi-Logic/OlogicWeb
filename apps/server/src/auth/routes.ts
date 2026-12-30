@@ -12,6 +12,7 @@ import { siteLang } from '../i18n';
 import { closeSession, openSession, publicUser } from './plugin';
 import { hashPassword, verifyPassword } from './passwords';
 import { currentStep, hashRecovery, newRecoveryCodes, newSecret, otpauthUri, verifyTotp } from './totp';
+import { forgetAiUser } from '../ai/configs';
 
 /** Courriel, mot de passe et second facteur d'un compte actif; partagé entre l'administration et le site. */
 export type Authenticate = (email: string, password: string, code: string) => Promise<UserDoc>;
@@ -211,6 +212,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       await assertAnotherAdmin(id);
       if (!(await store.users.deleteOne({ _id: id })).deletedCount) throw notFound('Utilisateur');
       await store.sessions.deleteMany({ userId: id });
+      await forgetAiUser(store, id);
       return { ok: true };
     }),
   );

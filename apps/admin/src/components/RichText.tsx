@@ -5,6 +5,7 @@ import { Bold, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MediaPicker } from './MediaPicker';
 import { LinkInput } from './LinkInput';
+import { AiAssist } from './AiAssist';
 import { Button, Modal } from '../ui';
 import { BUILTIN_VARS, isSafeHref, type Settings } from '@ologic/shared';
 import { useApi } from '../api';
@@ -60,6 +61,8 @@ export function RichText({ value, onChange, label, images, variables, readOnly }
           {images && tool(tr('Image'), <ImagePlus size={15} />, () => setPicking(true))}
           {tool(tr('Annuler'), <Undo2 size={15} />, () => chain().undo().run())}
           {tool(tr('Rétablir'), <Redo2 size={15} />, () => chain().redo().run())}
+          <AiAssist actions={['write', 'rephrase', 'fix', 'shorten']} text={() => (editor.isEmpty ? '' : editor.getHTML())}
+            onResult={({ text }, action) => { if (action === 'write') chain().insertContent(text ?? '').run(); else editor.chain().focus().setContent(text ?? '', { emitUpdate: true }).run(); }} />
           {variables && (
             <select className="rich-vars" aria-label={tr('Insérer une variable')} value="" onChange={(e) => chain().insertContent(`{{${e.target.value}}}`).run()}>
               <option value="" disabled>{tr('{{ }} Variable')}</option>

@@ -26,6 +26,10 @@ export interface Env {
   licenseServerUrl: string;
   /** Faux : aucune annonce, quoi que dise l'administration. */
   telemetry: boolean;
+  /** Secret de chiffrement des clés d'IA; vide : fichier `ai.key` du dossier des données. */
+  aiSecret: string;
+  /** Serveurs d'IA du réseau local permis, en `hôte` ou `hôte:port`. */
+  aiAllowedHosts: string[];
 }
 
 export function readEnv(e: NodeJS.ProcessEnv = process.env): Env {
@@ -41,6 +45,8 @@ export function readEnv(e: NodeJS.ProcessEnv = process.env): Env {
     backupKeep,
     licenseServerUrl: (e.LICENSE_SERVER_URL?.trim() || 'https://licensing.ordilogic.ca').replace(/\/+$/, ''),
     telemetry: e.TELEMETRY?.trim() !== 'false',
+    aiSecret: e.AI_SECRET_KEY?.trim() ?? '',
+    aiAllowedHosts: (e.AI_ALLOW_PRIVATE_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
     mongoUri: e.MONGODB_URI?.trim() ?? '',
     dbName: e.MONGODB_DB || undefined,
     sqlitePath: e.SQLITE_PATH?.trim() ? resolve(appRoot, e.SQLITE_PATH.trim()) : '',

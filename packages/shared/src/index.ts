@@ -1,6 +1,7 @@
 export * from './schema/common';
 export * from './schema/layout';
 export * from './schema/documents';
+export * from './schema/ai';
 export * from './grid';
 export * from './css';
 export * from './parts';

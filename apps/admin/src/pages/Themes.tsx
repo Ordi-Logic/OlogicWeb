@@ -12,6 +12,7 @@ import { SiteFrame } from '../editor/SiteFrame';
 import { CssInput } from '../editor/StylePanel';
 import { themeSample } from '../editor/themeSample';
 import { Button, confirmAction, download, Field, Loader, PageHead, SelectField, showError, TextArea, TextField, toast } from '../ui';
+import { AiAssist } from '../components/AiAssist';
 import { tr, trx } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
@@ -92,7 +93,7 @@ const COLORS: [keyof Tokens['colors'], string][] = [['background', tr('Fond')], 
 const FONT_OPTIONS = Object.entries(FONTS).map(([value, f]) => ({ value, label: f.label }));
 
 function ThemeForm({ theme }: { theme: Theme }) {
-  const { d, setD, dirty, rev, saved, reload } = useDraft(theme);
+  const { d, setD, dirty, rev, saved, reload, apply } = useDraft(theme);
   const [tab, setTab] = useState<'reglages' | 'composants' | 'css'>('reglages');
   const [preview, setPreview] = useState<'accueil' | 'composants'>('accueil');
   const [device, setDevice] = useState<Device>('desktop');
@@ -132,6 +133,7 @@ function ThemeForm({ theme }: { theme: Theme }) {
               <>
                 <TextField label={tr('Nom')} value={d.name} onChange={(name) => setD({ ...d, name })} />
                 <TextArea label={tr('Description')} rows={2} value={d.description} onChange={(description) => setD({ ...d, description })} />
+                {admin && <AiAssist actions={['theme']} text={() => JSON.stringify(d.tokens)} onResult={({ tokens: next }) => next && apply((x) => ({ ...x, tokens: { ...next, parts: x.tokens.parts } }))} />}
                 <h3>{tr('Couleurs')}</h3>
                 {COLORS.map(([k, l]) => <ColorInput key={k} theme={false} label={l} value={d.tokens.colors[k]} onChange={(v) => tokens({ colors: { ...d.tokens.colors, [k]: v } })} />)}
                 <h3>{tr('Texte')}</h3>

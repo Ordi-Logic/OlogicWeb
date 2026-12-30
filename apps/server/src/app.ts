@@ -12,6 +12,7 @@ import { createPolls, registerPolls } from './polls';
 import { createShop } from './shop/service';
 import { registerShopAdmin } from './shop/admin';
 import { createMailings, MAIL_INTERVAL, registerMailings } from './mailings';
+import { registerAi } from './ai/routes';
 import { registerAuth } from './auth/plugin';
 import { createBackups, registerBackups, type Backups } from './backup';
 import { createBackupAlert } from './backup-alert';
@@ -43,9 +44,9 @@ import { getSettings } from './render/context';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
-export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number; /** Appels aux fournisseurs de paiement. */ shopFetch?: typeof fetch }
+export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number; /** Appels aux fournisseurs de paiement. */ shopFetch?: typeof fetch; /** Appels aux fournisseurs d'IA. */ aiFetch?: typeof fetch }
 
-export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense, shopFetch = fetch }: AppOptions) {
+export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense, shopFetch = fetch, aiFetch }: AppOptions) {
   const app = Fastify({ logger, trustProxy: env.trustProxy, rewriteUrl: stripLang, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
@@ -128,6 +129,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerMailings(app, store, env, mailings, mailer);
   mailings.start(mailInterval);
   app.addHook('onClose', () => mailings.stop());
+  registerAi(app, store, env, aiFetch);
   app.all('/api/*', { config: { access: 'public' } }, async () => {
     throw new HttpError(404, "Cette adresse d'API n'existe pas");
   });

@@ -69,6 +69,7 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
     db.collection('promos').createIndex({ code: 1 }, { unique: true }),
     db.collection('orders').createIndex({ createdAt: -1 }),
     db.collection('orders').createIndex({ tokens: 1 }),
+    db.collection('aiChats').createIndex({ userId: 1, updatedAt: -1 }),
   ]);
   return store;
 }
