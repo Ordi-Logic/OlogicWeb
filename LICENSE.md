@@ -63,7 +63,7 @@ Ni le contenu du site, ni les noms, courriels ou données de vos utilisateurs, n
 
 Ces données servent à gérer les licences, à les remettre en ligne, à repérer leur partage et à connaître les versions utilisées. L'historique des envois, adresse IP comprise, est conservé 30 jours ; le dernier état connu de chaque installation est conservé tant qu'elle est suivie.
 
-L'envoi se coupe dans « Licence », à l'installation ou avec `TELEMETRY=false`. La licence reste vérifiée hors ligne. Pour consulter, corriger ou faire supprimer ces renseignements, adressez-vous à Ordi-Logic.
+L'envoi se coupe dans « Licence », à l'installation ou avec `TELEMETRY=false`. La licence reste vérifiée hors ligne. Pour consulter, corriger ou faire supprimer ces renseignements, adressez-vous à Ordi-Logic par <https://www.ordilogic.ca>.
 
 ## 8. Absence de garantie
 
@@ -82,3 +82,7 @@ Vos droits prennent fin si vous ne respectez pas ces conditions et ne corrigez p
 Ces conditions peuvent changer avec une nouvelle version. La version publiée avec le logiciel que vous utilisez s'applique à celui-ci.
 
 Elles sont régies par les lois du Québec et les lois du Canada qui s'y appliquent. Rien ici ne retire les droits que la loi accorde aux consommateurs.
+
+## 12. Contact
+
+Pour toute question sur ces conditions, une licence ou vos renseignements : <https://www.ordilogic.ca>.
