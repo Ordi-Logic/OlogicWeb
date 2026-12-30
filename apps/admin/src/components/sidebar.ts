@@ -16,5 +16,5 @@ export function useMiniSidebar() {
     localStorage.setItem(KEY, mini ? '0' : '1');
     setMini(!mini);
   };
-  return [mini && !isNarrow, toggle] as const;
+  return [mini && !isNarrow, toggle, isNarrow] as const;
 }

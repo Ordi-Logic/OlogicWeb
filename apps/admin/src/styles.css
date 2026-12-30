@@ -101,6 +101,9 @@ td > .tag:first-child, .list .tag { margin-left: 0; }
 .nav-foot { margin-top: auto; }
 .nav-group a.bmc-link { justify-content: center; margin-bottom: 8px; border: 1px solid #000; background: #fd0; color: #000; font-weight: 600; }
 .nav-group a.bmc-link:hover { background: #ffe74d; color: #000; }
+/* Le conteneur du menu ne compte que sur écran étroit. */
+.sidebar-menu { display: contents; }
+.sidebar-burger { display: none; }
 /* Barre d'icônes */
 .shell-mini { grid-template-columns: 64px minmax(0, 1fr); }
 .shell-mini .sidebar { gap: 8px; padding-inline: 8px; border-right: 1px solid var(--line); scrollbar-width: thin; }
@@ -335,16 +338,19 @@ button.media-tile:hover { border-color: var(--grid); }
   .editor-title { max-width: 140px; }
 }
 @media (max-width: 860px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
+  /* En colonne et non en grille : la barre supérieure reste ainsi collée en haut pendant le défilement. */
+  .shell { display: flex; flex-direction: column; }
   .sidebar-toggle { display: none; }
-  .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; gap: 8px 14px; }
-  .sidebar-head, .site-link { width: 100%; }
-  .nav-group { display: flex; flex-wrap: wrap; width: 100%; }
-  .nav-group h2 { width: 100%; }
-  .nav-items:not([hidden]) { flex-direction: row; flex-wrap: wrap; }
-  .nav-group a, .nav-group button { width: auto; }
+  .sidebar { z-index: 35; height: auto; max-height: 100dvh; overscroll-behavior: contain; gap: 16px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .sidebar > *, .sidebar-menu > * { flex-shrink: 0; }
+  .sidebar-burger { display: inline-flex; min-height: 44px; }
+  .sidebar-menu { display: none; }
+  .sidebar-open .sidebar-menu { display: flex; flex-direction: column; gap: 16px; padding-bottom: 16px; }
+  .sidebar-open { height: 100dvh; }
+  .nav-group a, .nav-group button, .nav-group h2 button { min-height: 44px; }
   .content { padding: 20px 16px 48px; }
-  .content > table, .content > .page-head + table { display: block; overflow-x: auto; }
+  /* Un tableau trop large défile sur place, où qu'il soit dans l'écran. */
+  .content table { display: block; position: relative; overflow-x: auto; }
   .split, .two, .category-row, .menu-row, .menu-options, .menu-extra, .type-row, .browser, .theme-main { grid-template-columns: minmax(0, 1fr); }
   .menu-summary { flex-wrap: wrap; }
   .menu-options > .field:is(:first-child, :nth-child(2)), .menu-extra { grid-column: auto; }
@@ -353,6 +359,9 @@ button.media-tile:hover { border-color: var(--grid); }
   .editor-main { grid-template-columns: minmax(0, 1fr); }
   .resizer { display: none; }
   .stage { height: 70vh; }
+  /* L'éditeur de thème défile avec la page : réglages en entier, puis l'aperçu. */
+  .theme-editor { height: auto; margin-bottom: 0; }
+  .theme-main { flex: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .modal[open] { animation: rise 0.16s ease-out; }
