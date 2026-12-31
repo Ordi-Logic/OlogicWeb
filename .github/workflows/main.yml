@@ -18,6 +18,6 @@ jobs:
         uses: jluo1996/delete-releases-action@v1
         with:
           tag-pattern: '*' # Cible toutes les releases (ex: 'nightly-*' pour filtrer)
-          keep-latest: '5' # Nombre de releases récentes à conserver
+          keep-latest: '10' # Nombre de releases récentes à conserver
           remove-tags: 'true' # Mettre à 'false' si vous voulez garder les tags Git
           token: ${{ secrets.GITHUB_TOKEN }}
