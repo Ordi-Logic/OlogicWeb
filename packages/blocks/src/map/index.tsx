@@ -15,16 +15,18 @@ export const map = defineBlock({
     position: z.string().max(500).default(''),
     zoom: z.number().int().min(3).max(19).default(16),
     directions: z.boolean().default(true),
+    autoLoad: z.boolean().default(false),
     phone: z.string().max(100).default(''),
     email: z.string().max(200).default(''),
     hours: z.string().max(2000).default(''),
   }),
-  defaults: { address: '', position: '', zoom: 16, directions: true, phone: '', email: '', hours: '' },
+  defaults: { address: '', position: '', zoom: 16, directions: true, autoLoad: false, phone: '', email: '', hours: '' },
   defaultSpan: 6,
   fields: [
     { key: 'address', label: 'Adresse', kind: 'textarea' },
     { key: 'position', label: 'Position sur la carte', kind: 'text', help: 'Latitude et longitude (ex. : 45.5017, -73.5673) ou adresse openstreetmap.org. Vide : pas de carte.' },
     { key: 'zoom', label: 'Zoom de la carte', kind: 'number', min: 3, max: 19 },
+    { key: 'autoLoad', label: 'Afficher le plan automatiquement', kind: 'toggle', help: 'Chaque visiteur contacte OpenStreetMap sans avoir cliqué.' },
     { key: 'directions', label: 'Lien « Itinéraire »', kind: 'toggle' },
     { key: 'phone', label: 'Téléphone', kind: 'text' },
     { key: 'email', label: 'Courriel', kind: 'text' },
@@ -48,10 +50,15 @@ export const map = defineBlock({
       <div className="ol-map">
         {links ? (
           <div className="ol-map-frame">
-            <a className="ol-map-show" href={links.page} data-embed={links.embed} data-title={title}>
-              <span className="ol-map-button">{t('Afficher la carte')}</span>
-              <small>{t('Fournie par OpenStreetMap')}</small>
-            </a>
+            {props.autoLoad ? (
+              // Dans l'éditeur, le plan laisse passer les clics pour que le bloc reste sélectionnable.
+              <iframe src={links.embed} title={title} loading="lazy" style={ctx.mode === 'edit' ? { pointerEvents: 'none' } : undefined} />
+            ) : (
+              <a className="ol-map-show" href={links.page} data-embed={links.embed} data-title={title}>
+                <span className="ol-map-button">{t('Afficher la carte')}</span>
+                <small>{t('Fournie par OpenStreetMap')}</small>
+              </a>
+            )}
           </div>
         ) : (
           props.position && <Placeholder ctx={ctx} text={msg('Position non reconnue')} />

@@ -153,7 +153,7 @@ Le bloc Tableau affiche jusqu'à 1000 lignes d'une collection ou d'une API. La r
 
 Le bloc Vidéo accepte les adresses YouTube, Vimeo et les fichiers MP4 ou WebM. Le lecteur YouTube ou Vimeo n'est chargé qu'au clic du visiteur ; ces domaines et OpenStreetMap sont les seuls autorisés en cadre par la politique de sécurité (`apps/server/src/app.ts`).
 
-Le bloc Carte et coordonnées affiche une adresse, un téléphone, un courriel, des horaires et un plan OpenStreetMap. La position se saisit en latitude et longitude, ou en collant une adresse openstreetmap.org ; l'adresse postale n'est pas convertie en position. Le plan n'est chargé qu'au clic du visiteur.
+Le bloc Carte et coordonnées affiche une adresse, un téléphone, un courriel, des horaires et un plan OpenStreetMap. La position se saisit en latitude et longitude, ou en collant une adresse openstreetmap.org ; l'adresse postale n'est pas convertie en position. Le plan n'est chargé qu'au clic du visiteur, sauf si « Afficher le plan automatiquement » est activé : chaque visiteur de la page contacte alors OpenStreetMap, ce qu'il convient d'indiquer dans la politique de confidentialité.
 
 Le bloc Documents à télécharger propose des fichiers de la médiathèque (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP ou ZIP, 15 Mo au maximum), avec leur type et leur taille. Ils peuvent aussi venir d'une collection ou d'une API. L'adresse d'un fichier est publique, comme celle d'une image : réserver le bloc aux membres masque le lien, pas le fichier.
 

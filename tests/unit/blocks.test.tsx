@@ -192,6 +192,12 @@ describe('carte et coordonnées', () => {
     expect(out).toContain('href="mailto:info@exemple.ca"');
     expect(out).toContain('Itinéraire');
   });
+  it('affiche le plan sans clic si demandé', () => {
+    const out = html('map', { position: '45.5, -73.5', autoLoad: true });
+    expect(out).toContain('<iframe src="https://www.openstreetmap.org/export/embed.html?bbox=');
+    expect(out).toContain('loading="lazy"');
+    expect(out).not.toContain('data-embed');
+  });
   it('affiche les coordonnées sans position, et rien sans contenu', () => {
     const out = html('map', { address: '1, rue Principale' });
     expect(out).toContain('<address>');

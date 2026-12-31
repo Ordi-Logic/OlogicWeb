@@ -111,6 +111,8 @@ export const labels = {
   "Position sur la carte": "Map position",
   "Latitude et longitude (ex. : 45.5017, -73.5673) ou adresse openstreetmap.org. Vide : pas de carte.": "Latitude and longitude (e.g. 45.5017, -73.5673) or openstreetmap.org address. Empty: no map.",
   "Zoom de la carte": "Map zoom",
+  "Afficher le plan automatiquement": "Show the map automatically",
+  "Chaque visiteur contacte OpenStreetMap sans avoir cliqué.": "Every visitor contacts OpenStreetMap without clicking.",
   "Lien « Itinéraire »": "“Directions” link",
   "Horaires": "Opening hours",
   "Séparateur": "Separator",
