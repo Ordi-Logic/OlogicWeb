@@ -15,9 +15,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Supprimer les anciennes releases
-        uses: jluo1996/delete-releases-action@v1
-        with:
-          tag-pattern: '*' # Cible toutes les releases (ex: 'nightly-*' pour filtrer)
-          keep-latest: '10' # Nombre de releases récentes à conserver
-          remove-tags: 'true' # Mettre à 'false' si vous voulez garder les tags Git
-          token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }} # Aucun checkout : gh doit savoir quel dépôt viser
+          KEEP: 10 # Nombre de releases récentes à conserver
+        # Les tags Git sont conservés (ajouter --cleanup-tag à la suppression pour les effacer aussi).
+        run: |
+          set -euo pipefail
+          tags=$(gh release list --limit 1000 --exclude-drafts --json tagName,publishedAt \
+            --jq "sort_by(.publishedAt) | reverse | .[$KEEP:] | .[].tagName")
+          for tag in $tags; do
+            echo "Suppression de la release $tag"
+            gh release delete "$tag" --yes
+          done
