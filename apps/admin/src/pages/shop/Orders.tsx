@@ -65,6 +65,7 @@ function OrderView({ order: o }: { order: Order }) {
   return (
     <>
       <PageHead title={tr('Commande n° {n}', { n: o.number })} intro={`${fmtDate(o.createdAt)} · ${o.payment.label}`}>
+        {o.history.some((h) => h.status === 'paid') && <Button icon={<Download size={15} />} onClick={() => download(`/api/orders/${o._id}/invoice.pdf`)}>{tr('Facture (PDF)')}</Button>}
         {ORDER_NEXT[o.status].map((s) => <Button key={s} variant={s === 'cancelled' || s === 'refunded' ? 'default' : 'primary'} busy={change.isPending} onClick={() => void set(s)}>{ACTIONS[s]}</Button>)}
       </PageHead>
       <p><span className={tone(o.status)}>{statusLabel(o.status)}</span></p>

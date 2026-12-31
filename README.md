@@ -403,11 +403,16 @@ Limites : les images de la médiathèque restent accessibles à qui connaît leu
 
 Fonction Pro. Dans l'administration, sous « Boutique » :
 
-1. **Réglages de la boutique** : modes de livraison (un ramassage ne demande aucune adresse), seuil de livraison gratuite, taxes (nom, taux, numéro d'inscription), modes de paiement hors ligne avec leurs instructions, devise et courriel avisé des commandes.
-2. **Produits** : images, prix, variantes, stock, questions de personnalisation et fichiers demandés au client. Seuls les produits « En vente » sont visibles.
+1. **Réglages de la boutique** : modes de livraison (un ramassage ne demande aucune adresse), seuil de livraison gratuite, taxes (nom, taux, numéro d'inscription), modes de paiement hors ligne avec leurs instructions, devise et courriel avisé des commandes. L'onglet « Facturation » reçoit les coordonnées et le logo de l'entreprise.
+2. **Produits** : images, prix, variantes, stock, questions de personnalisation et fichiers demandés au client, et le coûtant (du produit ou de chaque variante) pour le calcul du profit. Seuls les produits « En vente » sont visibles.
 3. **Codes promo** : pourcentage ou montant, période, achat minimum et nombre d'utilisations.
 4. **Commandes** : statuts, numéro de suivi, fichiers joints et export CSV.
 5. **Remise** : pour les billets et les ramassages sur place.
+6. **Rapports de vente** : ventes, taxes, coûtant et profit sur une période, à l'écran, en PDF ou en CSV.
+
+**Factures.** Une commande payée a une facture PDF : jointe au courriel qui confirme le paiement, et téléchargeable sur la page de suivi et dans la fiche de la commande. Son numéro est celui de la commande. Elle est produite à la demande avec les coordonnées actuelles de l'entreprise. Les polices intégrées couvrent les alphabets d'Europe de l'Ouest; les autres caractères s'impriment mal.
+
+**Rapports.** Ils comptent les commandes payées, au jour du paiement; les commandes annulées et remboursées sont exclues. Le profit est le montant des articles après rabais moins leur coûtant, sans les taxes ni la livraison. Le coûtant est celui du jour de la commande; à défaut, celui de la fiche actuelle, signalé comme estimé. Les articles sans coûtant sont exclus du profit.
 
 **Remise à la porte.** Cochez « Suivre la remise » dans la fiche d'un produit ; les commandes déjà passées comptent aussi. L'écran `/admin/porte`, pensé pour le téléphone, cherche par nom, courriel ou numéro de commande et note ce qui est remis, en tout ou en partie. La page de suivi du client affiche un code QR qui ouvre sa commande (connexion requise). Une commande impayée peut être encaissée puis remise. Donnez aux bénévoles le niveau « Remise à la porte ». L'écran demande une connexion Internet.
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { LANG_NAMES, newId, priceRange, stockKey, type FileRequest, type Lang, type Product, type ProductVariant } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../../api';
-import { Button, confirmAction, Empty, Loader, moveItem, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
+import { Button, confirmAction, Empty, Loader, moveItem, PageHead, Section, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
 import { FieldList, FieldTranslations, nameFields } from '../../components/FormFields';
 import { ImageInput } from '../../components/MediaPicker';
 import { useSecondLang } from '../../components/Translations';
@@ -56,15 +56,14 @@ function Translation({ product, lang, onChange }: { product: Product; lang: Lang
   const own = product.translations?.[lang] ?? { name: '', description: '', category: '', variants: {}, fields: {}, files: {} };
   const set = (patch: Partial<typeof own>) => onChange({ ...product.translations, [lang]: { ...own, ...patch } });
   return (
-    <section className="card">
-      <h2>{tr('Version : {lang}', { lang: LANG_NAMES[lang] })}</h2>
+    <Section title={tr('Version : {lang}', { lang: LANG_NAMES[lang] })} defaultOpen={Boolean(own.name || own.description)}>
       <TextField label={tr('Nom')} value={own.name} placeholder={product.name} onChange={(name) => set({ name })} />
       <TextArea label={tr('Description')} rows={5} value={own.description} onChange={(description) => set({ description })} />
       {product.category && <TextField label={tr('Catégorie')} value={own.category} placeholder={product.category} onChange={(category) => set({ category })} />}
       {product.variants.map((v) => <TextField key={v.id} label={tr('Variante « {name} »', { name: v.name })} value={own.variants[v.id] ?? ''} placeholder={v.name} onChange={(name) => set({ variants: { ...own.variants, [v.id]: name } })} />)}
       <FieldTranslations fields={product.fields} texts={own.fields} onChange={(fields) => set({ fields })} />
       {product.fileRequests.map((f) => <TextField key={f.id} label={tr('Fichier « {name} »', { name: f.label })} value={own.files[f.id]?.label ?? ''} placeholder={f.label} onChange={(label) => set({ files: { ...own.files, [f.id]: { help: own.files[f.id]?.help ?? '', label } } })} />)}
-    </section>
+    </Section>
   );
 }
 
@@ -107,10 +106,12 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
       <ProNotice feature="shop" />
       <fieldset key={rev} className="plain split" disabled={!canEdit}>
         <div>
-          <TextField label={tr('Nom')} value={d.name} onChange={(name) => setD({ ...d, name })} />
-          <TextArea label={tr('Description')} rows={6} value={d.description} onChange={(description) => setD({ ...d, description })} />
+          <Section title={tr('Général|produit')} defaultOpen>
+            <TextField label={tr('Nom')} value={d.name} onChange={(name) => setD({ ...d, name })} />
+            <TextArea label={tr('Description')} rows={6} value={d.description} onChange={(description) => setD({ ...d, description })} />
+          </Section>
 
-          <h2>{tr('Images')}</h2>
+          <Section title={tr('Images')} defaultOpen={d.images.length > 0}>
           {d.images.map((src, i) => (
             <fieldset key={i} className="item">
               <ImageInput label={i ? tr('Image {n}', { n: i + 1 }) : tr('Image principale')} value={src} onChange={(url) => setD({ ...d, images: d.images.map((x, n) => (n === i ? url : x)) })} />
@@ -122,8 +123,9 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
             </fieldset>
           ))}
           {d.images.length < 12 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, images: [...d.images, ''] })}>{tr('Ajouter une image')}</Button>}
+          </Section>
 
-          <h2>{tr('Variantes')}</h2>
+          <Section title={tr('Variantes')} defaultOpen={d.variants.length > 0}>
           <p className="hint">{tr('Tailles, couleurs, formats : chacune a son prix et son stock. Sans variante, le prix du produit s’applique.')}</p>
           {d.variants.map((v, i) => (
             <fieldset key={v.id} className="item">
@@ -131,6 +133,7 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
               <div className="two">
                 <TextField label={tr('Nom')} value={v.name} onChange={(name) => variant(v.id, { name })} />
                 <MoneyField label={tr('Prix')} value={v.price} onChange={(price) => variant(v.id, { price })} />
+                <MoneyField label={tr('Coûtant')} value={v.cost ?? 0} onChange={(cost) => variant(v.id, { cost })} />
                 <TextField label={tr('Code (SKU)')} value={v.sku} onChange={(sku) => variant(v.id, { sku })} />
                 {v.trackStock && quantity(v.id)}
               </div>
@@ -144,13 +147,15 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
               </div>
             </fieldset>
           ))}
-          <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, variants: [...d.variants, { id: newId(), name: tr('Variante'), price: d.price, sku: '', trackStock: false }] })}>{tr('Ajouter une variante')}</Button>
+          <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, variants: [...d.variants, { id: newId(), name: tr('Variante'), price: d.price, cost: d.cost ?? 0, sku: '', trackStock: false }] })}>{tr('Ajouter une variante')}</Button>
+          </Section>
 
-          <h2>{tr('Personnalisation')}</h2>
+          <Section title={tr('Personnalisation')} defaultOpen={d.fields.length > 0}>
           <p className="hint">{tr('Questions posées au client quand il ajoute l’article au panier : texte à graver, couleur, date…')}</p>
           <FieldList fields={d.fields} onChange={(fields) => setD({ ...d, fields })} />
+          </Section>
 
-          <h2>{tr('Fichiers demandés au client')}</h2>
+          <Section title={tr('Fichiers demandés au client')} defaultOpen={d.fileRequests.length > 0}>
           <p className="hint">{tr('Image ou PDF (logo à imprimer, photo à graver), 15 Mo au maximum. Seul le personnel peut les télécharger.')}</p>
           {d.fileRequests.map((f) => (
             <fieldset key={f.id} className="item">
@@ -166,12 +171,14 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
             </fieldset>
           ))}
           {d.fileRequests.length < 5 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, fileRequests: [...d.fileRequests, { id: newId(), label: tr('Votre fichier'), required: false, help: '' }] })}>{tr('Demander un fichier')}</Button>}
+          </Section>
 
           {second && <Translation product={d} lang={second} onChange={(translations) => setD({ ...d, translations })} />}
         </div>
         <div>
           <SelectField label={tr('Statut')} value={d.status} options={[{ value: 'draft', label: tr('Brouillon') }, { value: 'published', label: tr('En vente') }]} onChange={(status) => setD({ ...d, status: status as Product['status'] })} />
           {!d.variants.length && <MoneyField label={tr('Prix')} value={d.price} onChange={(price) => setD({ ...d, price })} />}
+          {!d.variants.length && <MoneyField label={tr('Coûtant')} help={tr('Sert au calcul du profit; jamais montré aux clients. 0 : non saisi.')} value={d.cost ?? 0} onChange={(cost) => setD({ ...d, cost })} />}
           {!d.variants.length && <Toggle label={tr('Suivre le stock')} checked={d.trackStock} onChange={(trackStock) => setD({ ...d, trackStock })} />}
           {!d.variants.length && d.trackStock && quantity('')}
           <Toggle label={tr('Taxable')} checked={d.taxable} onChange={(taxable) => setD({ ...d, taxable })} />

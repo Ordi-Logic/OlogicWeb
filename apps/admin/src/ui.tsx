@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { tr, locale } from './i18n';
 
@@ -114,6 +114,16 @@ export function Feedback() {
 export const PageHead = ({ title, children, intro }: { title: string; children?: ReactNode; intro?: ReactNode }) => (
   <header className="page-head"><div><h1>{title}</h1>{intro && <p>{intro}</p>}</div><div className="actions">{children}</div></header>
 );
+/** Carte réductible; `defaultOpen` ne vaut qu'à son apparition. Le contenu reste monté : la saisie est gardée. */
+export function Section({ title, defaultOpen = false, children }: { title: string; defaultOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <details className="card section" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><h2>{title}</h2></summary>
+      <div className="section-body">{children}</div>
+    </details>
+  );
+}
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
 export function Loader({ query, children }: { query: { isPending: boolean; error: Error | null; data?: unknown }; children: () => ReactNode }) {
   // Un rafraîchissement raté ne doit pas faire disparaître ce qui est affiché, ni la saisie en cours.

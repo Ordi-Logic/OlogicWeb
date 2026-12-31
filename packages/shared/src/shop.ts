@@ -14,6 +14,8 @@ export const zProductVariant = z.object({
   id: zId,
   name: z.string().trim().min(1, 'Nom de variante requis').max(120),
   price: zCents,
+  /** Coûtant, pour les rapports; 0 : non saisi. */
+  cost: zCents.default(0),
   sku: z.string().trim().max(80).default(''),
   trackStock: z.boolean().default(false),
 });
@@ -37,6 +39,8 @@ export const zProduct = z.object({
   category: z.string().trim().max(80).default(''),
   /** Prix du produit sans variante; avec des variantes, chacune a le sien. */
   price: zCents.default(0),
+  /** Coûtant du produit sans variante; 0 : non saisi. Jamais montré au public. */
+  cost: zCents.default(0),
   /** Stock suivi du produit sans variante. */
   trackStock: z.boolean().default(false),
   variants: z.array(zProductVariant).max(50).default([]).refine((l) => unique(l, (v) => v.id), 'Deux variantes ont le même identifiant'),
@@ -122,6 +126,22 @@ export const zOfflineMethod = z.object({
 });
 export type OfflineMethod = z.infer<typeof zOfflineMethod>;
 
+/** L'entreprise qui vend, imprimée sur les factures et les rapports. */
+export const zBusiness = z.object({
+  /** Vide : nom du site. */
+  name: z.string().trim().max(200).default(''),
+  address: z.string().trim().max(500).default(''),
+  phone: z.string().trim().max(60).default(''),
+  email: z.union([z.literal(''), z.string().trim().pipe(z.email('Adresse courriel invalide'))]).default(''),
+  website: z.string().trim().max(200).default(''),
+  logo: zImage.default(''),
+  /** Numéro d'entreprise (NEQ, SIRET…). */
+  registration: z.string().trim().max(100).default(''),
+  /** Au bas de la facture. */
+  note: z.string().trim().max(1000).default(''),
+});
+export type Business = z.infer<typeof zBusiness>;
+
 /** Présentations du catalogue. */
 export const SHOP_LAYOUTS = { grid: msg('Cartes'), list: msg('Liste') } as const;
 export type ShopLayout = keyof typeof SHOP_LAYOUTS;
@@ -145,6 +165,7 @@ export const zShopSettings = z.object({
   taxes: z.array(zTax).max(5).default([]),
   offlineMethods: z.array(zOfflineMethod).max(6).default([]),
   notifyEmail: z.union([z.literal(''), z.string().trim().pipe(z.email('Adresse courriel invalide'))]).default(''),
+  business: zBusiness.prefault({}),
   translations: z
     .partialRecord(
       z.enum(LANGS),
@@ -278,6 +299,8 @@ export interface OrderLine extends PricedLine {
   sku: string;
   answers: { label: string; value: FieldValues[string] }[];
   files: OrderFile[];
+  /** Coûtant unitaire au moment de la commande; absent s'il n'était pas saisi. */
+  cost?: number;
   /** Remise à suivre, d'après le produit au moment de la commande. */
   handout?: boolean;
   /** Quantité déjà remise. */
@@ -323,3 +346,41 @@ export interface HandoutOrder {
   lines: HandoutLine[];
   log: Handout[];
 }
+
+/* ---------- Rapports de vente ---------- */
+export type ReportGroup = 'day' | 'month';
+/** Montants en cents; le profit ne porte que sur les articles dont le coûtant est connu. */
+export interface ReportAmounts {
+  /** Articles, après rabais; sans taxes ni livraison. */
+  sales: number;
+  cost: number;
+  profit: number;
+}
+export interface SalesSummary extends ReportAmounts {
+  orders: number;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  taxes: { name: string; rate: number; amount: number }[];
+  total: number;
+  /** Ventes comprises dans `sales` sans aucun coûtant : absentes du profit. */
+  unknownSales: number;
+  /** Coûtant repris du produit actuel, la commande n'en ayant pas. */
+  estimatedCost: number;
+}
+export interface ProductSales extends ReportAmounts {
+  name: string;
+  quantity: number;
+  unknownSales: number;
+  estimated: boolean;
+}
+export interface PeriodSales extends ReportAmounts { period: string; orders: number; total: number }
+export interface PaymentSales { label: string; orders: number; total: number }
+export interface CurrencyReport {
+  currency: string;
+  summary: SalesSummary;
+  products: ProductSales[];
+  periods: PeriodSales[];
+  payments: PaymentSales[];
+}
+export interface SalesReport { from: string; to: string; group: ReportGroup; currencies: CurrencyReport[] }

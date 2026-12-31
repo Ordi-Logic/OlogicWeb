@@ -1,7 +1,7 @@
 // Boutique dans l'administration : réglages, clés de paiement, stock, codes promo et commandes.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { createT, newId, ORDER_STATUS, ROLE_LABELS, stockKey, zId, zPromo, zShopSettings, type HandoutOrder, type PaySettings, type Promo } from '@ologic/shared';
+import { createT, dayIn, newId, ORDER_STATUS, ROLE_LABELS, stockKey, zId, zPromo, zShopSettings, type HandoutOrder, type PaySettings, type Promo } from '@ologic/shared';
 import { toCsv } from '../csv';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
@@ -9,6 +9,9 @@ import { headerLang } from '../i18n';
 import { readFile } from '../routes/media';
 import type { PayDoc, Store } from '../store';
 import { square } from './providers';
+import { company } from './pdf';
+import { reportCsvRows, reportPdf, salesReport } from './report';
+import { getSettings } from '../render/context';
 import { orderView, type Shop } from './service';
 
 const zSecret = z.string().trim().max(300).regex(/^[\x21-\x7e]*$/, 'Clé invalide').default('');
@@ -17,6 +20,8 @@ const zPaypal = z.object({ clientId: zSecret, secret: zSecret, webhookId: zSecre
 const zSquare = z.object({ accessToken: zSecret, signatureKey: zSecret, locationId: zSecret, sandbox: z.boolean().default(true) });
 const zStock = z.object({ productId: zId, variantId: z.union([z.literal(''), zId]).default(''), quantity: z.number().int('Quantité invalide').min(0, 'Quantité invalide').max(1_000_000, 'Quantité invalide') });
 const zHand = z.object({ line: z.number().int().min(0), qty: z.number().int().min(-999).max(999).refine((n) => n !== 0, 'Quantité invalide'), collect: z.boolean().default(false) });
+const zReportDay = z.union([z.literal(''), z.iso.date('Date invalide')]).default('');
+const zReport = z.object({ from: zReportDay, to: zReportDay, group: z.enum(['day', 'month']).default('day') });
 const zStatus = z.object({ status: z.enum(Object.keys(ORDER_STATUS) as [keyof typeof ORDER_STATUS]), tracking: z.string().trim().max(200).optional() });
 
 export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, shop: Shop) {
@@ -153,6 +158,33 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     // Toujours en téléchargement : le contenu vient d'un visiteur.
     return reply.type(file.type).header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`).send(await readFile(store.shopFiles, file.fileId));
   });
+  app.get<{ Params: { id: string } }>('/api/orders/:id/invoice.pdf', staff, async (req, reply) => {
+    const { filename, content, contentType } = await shop.invoice(await find(req.params.id));
+    return reply.type(contentType).header('content-disposition', `attachment; filename="${filename}"`).send(content);
+  });
+
+  /* ---------- Rapports : comme les commandes, accessibles même sans le Pro ---------- */
+  // Sans dates : du premier du mois à aujourd'hui.
+  const report = async (query: unknown) => {
+    const { from, to, group } = zReport.parse(query);
+    const { timeZone } = await getSettings(store);
+    const today = dayIn(timeZone);
+    const [orders, products] = await Promise.all([store.orders.find().toArray(), store.products.find().toArray()]);
+    return salesReport(orders, products, { from: from || `${today.slice(0, 7)}-01`, to: to || today, group, timeZone });
+  };
+  app.get('/api/shop/report', staff, (req) => report(req.query));
+  app.get('/api/shop/report.csv', staff, async (req, reply) => {
+    const t = createT(headerLang(req));
+    const data = await report(req.query);
+    return reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="ventes-${data.from}-${data.to}.csv"`).send(toCsv(reportCsvRows(data, t), t));
+  });
+  app.get('/api/shop/report.pdf', staff, async (req, reply) => {
+    const lang = headerLang(req);
+    const data = await report(req.query);
+    const from = await company(store, (await shop.settings()).business, lang);
+    return reply.type('application/pdf').header('content-disposition', `attachment; filename="ventes-${data.from}-${data.to}.pdf"`).send(await reportPdf(data, from, lang, createT(lang)));
+  });
+
   /* ---------- Remise à la porte ---------- */
   // Le niveau « lecture » est au-dessus de « porte » mais ne voit pas les commandes : il est refusé ici.
   const door = {

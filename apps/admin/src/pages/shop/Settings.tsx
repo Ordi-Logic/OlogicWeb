@@ -6,6 +6,7 @@ import { api, useAction, useApi, useCan } from '../../api';
 import { Button, confirmAction, Loader, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
 import { useSecondLang } from '../../components/Translations';
 import { useUnsaved } from '../../components/Unsaved';
+import { ImageInput } from '../../components/MediaPicker';
 import { ProNotice } from '../../components/ProNotice';
 import { tr } from '../../i18n';
 import { MoneyField } from './common';
@@ -40,7 +41,7 @@ function LayoutPicker({ value, columns, onChange }: { value: ShopLayout; columns
   );
 }
 
-const TABS = { general: msg('Général'), catalogue: msg('Catalogue'), livraison: msg('Livraison'), taxes: msg('Taxes'), paiements: msg('Paiements') };
+const TABS = { general: msg('Général'), facturation: msg('Facturation'), catalogue: msg('Catalogue'), livraison: msg('Livraison'), taxes: msg('Taxes'), paiements: msg('Paiements') };
 type Tab = keyof typeof TABS;
 
 /** Tous les panneaux restent montés : la saisie n'est pas perdue en changeant d'onglet. */
@@ -63,6 +64,7 @@ function Settings({ settings, providers }: { settings: Shop; providers: ReactNod
   const drop = (key: 'shippingMethods' | 'taxes' | 'offlineMethods', id: string, label: string) => (
     <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {label}', { label })} onClick={() => setD({ ...d, [key]: d[key].filter((x) => x.id !== id) })} />
   );
+  const company = (value: Partial<Shop['business']>) => setD({ ...d, business: { ...d.business, ...value } });
   const tax = (name: string, rate: number) => ({ id: newId(), name, rate, number: '', onShipping: true });
   const [params, setParams] = useSearchParams();
   const asked = params.get('onglet') ?? '';
@@ -78,6 +80,24 @@ function Settings({ settings, providers }: { settings: Shop; providers: ReactNod
             <h2>{tr('Général')}</h2>
             <SelectField label={tr('Devise')} value={d.currency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={(currency) => setD({ ...d, currency: currency as Shop['currency'] })} />
             <TextField label={tr('Courriel avisé des commandes')} type="email" value={d.notifyEmail} onChange={(notifyEmail) => setD({ ...d, notifyEmail })} />
+          </section>
+        </fieldset>
+      </Panel>
+      <Panel id="facturation" tab={tab}>
+        <fieldset className="plain" disabled={!canEdit}>
+          <section className="card">
+            <h2>{tr('Entreprise')}</h2>
+            <p className="hint">{tr('Imprimée sur les factures et les rapports de vente. Les numéros de taxes se saisissent dans l’onglet Taxes.')}</p>
+            <TextField label={tr('Nom de l’entreprise')} help={tr('Vide : le nom du site.')} maxLength={200} value={d.business.name} onChange={(name) => company({ name })} />
+            <TextArea label={tr('Adresse postale')} value={d.business.address} onChange={(address) => company({ address })} />
+            <div className="two">
+              <TextField label={tr('Téléphone')} type="tel" value={d.business.phone} onChange={(phone) => company({ phone })} />
+              <TextField label={tr('Courriel')} type="email" value={d.business.email} onChange={(email) => company({ email })} />
+              <TextField label={tr('Site web')} value={d.business.website} onChange={(website) => company({ website })} />
+              <TextField label={tr('Numéro d’entreprise')} value={d.business.registration} onChange={(registration) => company({ registration })} />
+            </div>
+            <ImageInput label={tr('Logo')} help={tr('Une image de la médiathèque.')} value={d.business.logo} onChange={(logo) => company({ logo })} />
+            <TextArea label={tr('Note au bas de la facture')} value={d.business.note} onChange={(note) => company({ note })} />
           </section>
         </fieldset>
       </Panel>

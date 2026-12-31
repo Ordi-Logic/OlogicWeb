@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { priceOrder, priceRange, promoProblem, zProduct, zPromo, type Tax } from '../../packages/shared/src';
+import { salesReport } from '../../apps/server/src/shop/report';
+import { priceOrder, priceRange, promoProblem, zProduct, zPromo, type Order, type Tax } from '../../packages/shared/src';
 
 const taxes: Tax[] = [
   { id: 'tps', name: 'TPS', rate: 5, number: '', onShipping: true },
@@ -40,5 +41,37 @@ describe('produits et codes promo', () => {
     expect(promoProblem({ ...promo, uses: 1 }, 2000, '2027-01-01')).not.toBeNull();
     expect(promoProblem(promo, 999, '2027-01-01')).not.toBeNull();
     expect(zPromo.safeParse({ _id: 'p', code: 'TROP', value: 101 }).success).toBe(false);
+  });
+});
+
+describe('rapport des ventes', () => {
+  const order = (values: Partial<Order>, at = '2026-03-10T15:00:00.000Z'): Order => ({
+    _id: 'o', number: 1001, status: 'paid', customer: { name: 'Ada', email: 'ada@test.ca' }, address: null, shippingMethod: null, currency: 'CAD', promoCode: '', note: '', tracking: '', createdAt: at,
+    payment: { method: 'offline', label: 'Virement' }, history: [{ at, status: 'paid', by: '' }],
+    lines: [], totals: { subtotal: 0, discount: 0, shipping: 0, taxes: [], total: 0 }, ...values,
+  });
+  const sold = (productId: string, unitPrice: number, qty: number, cost?: number) =>
+    ({ ...line(unitPrice, qty), productId, variantId: '', name: productId, variantName: '', sku: '', answers: [], files: [], ...(cost && { cost }) });
+  const options = { from: '2026-03-01', to: '2026-03-31', group: 'day' as const, timeZone: 'America/Toronto' };
+
+  it('répartit le rabais, estime le coûtant manquant et écarte du profit ce qui n’en a aucun', () => {
+    const products = [zProduct.parse({ _id: 'b', name: 'b', slug: 'b', cost: 300 })];
+    const totals = { subtotal: 3000, discount: 300, shipping: 1000, taxes: [{ name: 'TPS', rate: 5, number: '', amount: 185 }], total: 3885 };
+    const report = salesReport([order({ lines: [sold('a', 1000, 1, 400), sold('b', 500, 2), sold('c', 1000, 1)], totals })], products, options);
+    expect(report.currencies[0]!.summary).toMatchObject({ orders: 1, sales: 2700, cost: 1000, profit: 500 + 300, unknownSales: 900, estimatedCost: 600, taxes: [{ name: 'TPS', amount: 185 }] });
+    expect(report.currencies[0]!.products.find((p) => p.name === 'b')).toMatchObject({ quantity: 2, profit: 300, estimated: true });
+  });
+
+  it('date les ventes du paiement dans le fuseau du site et ignore les autres', () => {
+    const lines = [sold('a', 1000, 1, 400)];
+    const orders = [
+      order({ lines }, '2026-04-01T02:00:00.000Z'),
+      order({ lines }, '2026-03-01T02:00:00.000Z'),
+      order({ lines, status: 'refunded' }),
+      order({ lines, status: 'pending', history: [] }),
+    ];
+    const report = salesReport(orders, [], options);
+    expect(report.currencies[0]!.periods.map((p) => p.period)).toEqual(['2026-03-31']);
+    expect(salesReport(orders, [], { ...options, group: 'month' }).currencies[0]!.periods[0]).toMatchObject({ period: '2026-03', orders: 1, profit: 600 });
   });
 });

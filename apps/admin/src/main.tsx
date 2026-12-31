@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, ChartLine, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
@@ -46,6 +46,7 @@ const Forms = load(forms, 'Forms'), FormEditor = load(forms, 'FormEditor'), Form
 const Products = load(() => import('./pages/shop/Products'), 'Products'), ProductEditor = load(() => import('./pages/shop/Products'), 'ProductEditor');
 const Orders = load(() => import('./pages/shop/Orders'), 'Orders'), OrderDetail = load(() => import('./pages/shop/Orders'), 'OrderDetail');
 const Handout = load(() => import('./pages/shop/Handout'), 'Handout'), HandoutDetail = load(() => import('./pages/shop/Handout'), 'HandoutDetail');
+const Reports = load(() => import('./pages/shop/Reports'), 'Reports');
 const Promos = load(() => import('./pages/shop/Promos'), 'Promos');
 const ShopSettingsPage = load(() => import('./pages/shop/Settings'), 'ShopSettingsPage');
 const Polls = load(polls, 'Polls'), PollEditor = load(polls, 'PollEditor'), PollResults = load(polls, 'PollResults');
@@ -55,7 +56,7 @@ const Users = load(system, 'Users'), Account = load(system, 'Account'), Settings
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
   { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/sondages', tr('Sondages'), Vote], ['/activites', tr('Activités'), CalendarCheck], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
-  { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'ecriture'], ['/porte', tr('Remise'), PackageCheck, 'ecriture'], ['/boutique/promos', tr('Codes promo'), TicketPercent], ['/boutique/reglages', tr('Réglages de la boutique'), Store]] },
+  { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'ecriture'], ['/porte', tr('Remise'), PackageCheck, 'ecriture'], ['/boutique/rapports', tr('Rapports de vente'), ChartLine, 'ecriture'], ['/boutique/promos', tr('Codes promo'), TicketPercent], ['/boutique/reglages', tr('Réglages de la boutique'), Store]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
   { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
   { title: tr('Système'), items: [['/verification', tr('Vérification'), ListChecks], ['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin'], ['/licence', tr('Licence'), BadgeCheck, 'admin']] },
@@ -198,6 +199,7 @@ const router = createBrowserRouter([
         { path: '/boutique/produits/:id', element: <ProductEditor /> },
         { path: '/boutique/commandes', element: <Orders /> },
         { path: '/boutique/commandes/:id', element: <OrderDetail /> },
+        { path: '/boutique/rapports', element: <Reports /> },
         { path: '/boutique/promos', element: <Promos /> },
         { path: '/porte', element: <Handout /> },
         { path: '/porte/:id', element: <HandoutDetail /> },

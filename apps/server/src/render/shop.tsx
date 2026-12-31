@@ -12,6 +12,7 @@ import { checkCaptcha, newChallenge } from '../captcha';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
 import { pageLang, translateIssue } from '../i18n';
+import { paidAt } from '../shop/invoice';
 import { centsOf, paypal, squarePayment, stripePayment, verifySquareSignature, verifyStripeSignature } from '../shop/providers';
 import { CART_DAYS, MAX_FILE, MAX_QTY, PAY_WINDOW, type CartView, type Shop, type Upload } from '../shop/service';
 import type { OrderDoc, Store } from '../store';
@@ -446,6 +447,7 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
         </table>
         {order.address && <p className="ol-text-pre">{[order.customer.name, order.address.line1, order.address.line2, `${order.address.city} ${order.address.region} ${order.address.postal}`, order.address.country].filter(Boolean).join('\n')}</p>}
         <p>{t('Paiement')} : {order.payment.label}</p>
+        {paidAt(order) && <p><a className="ol-button ol-button-outline" href={`${path}/facture.pdf`} rel="nofollow">{t('Télécharger la facture (PDF)')}</a></p>}
         {pending && offline?.instructions && <p className="ol-text-pre">{offline.instructions}</p>}
         {pending && order.payment.method !== 'offline' && <p><a className="ol-button ol-button-solid" href={`${path}/payer`} rel="nofollow">{t('Payer maintenant')}</a></p>}
         {pending && (
@@ -472,6 +474,11 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
       order = await load(req.params.token);
     }
     return showOrder(req, reply, order, req.params.token);
+  });
+
+  app.get<ByToken>('/boutique/commande/:token/facture.pdf', limit(10), async (req, reply) => {
+    const { filename, content, contentType } = await shop.invoice(await load(req.params.token));
+    return reply.type(contentType).header('content-disposition', `attachment; filename="${filename}"`).header('cache-control', 'private, no-store').send(content);
   });
 
   app.get<ByToken>('/boutique/commande/:token/payer', limit(10), async (req, reply) => {

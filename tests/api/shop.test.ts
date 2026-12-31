@@ -2,11 +2,14 @@ import { createHmac } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { solves } from '../../apps/server/src/captcha';
 import { openFiles } from '../../apps/server/src/store';
 import { migrate } from '../../apps/server/src/store/migrate';
 import { licenseKey, testKeys } from '../license';
+import type { Mail } from '../../apps/server/src/mail';
+import { saveMedia } from '../../apps/server/src/routes/media';
 import { startApp, PASSWORD, type TestApp } from './helpers';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpiGQAAAABJRU5ErkJggg==', 'base64');
@@ -69,10 +72,11 @@ const fetchShop = (async (input: string, init: RequestInit = {}) => {
 }) as unknown as typeof fetch;
 
 let t: TestApp;
+const mails: Mail[] = [];
 let session: string;
 
 beforeAll(async () => {
-  t = await startApp({ PUBLIC_URL: 'https://site.test' }, true, undefined, undefined, undefined, fetchShop);
+  t = await startApp({ PUBLIC_URL: 'https://site.test' }, true, undefined, async (mail) => void mails.push(mail), undefined, fetchShop);
   const res = await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'admin@test.ca', password: PASSWORD } });
   session = String([res.headers['set-cookie']].flat()[0]).split(';')[0]!;
   await settings();
@@ -380,6 +384,47 @@ describe('paiements en ligne', () => {
     expect((await getOrder(first.order._id)).status).toBe('cancelled');
     expect((await getOrder(second.order._id)).status).toBe('paid');
     expect(await stockOf(lost._id)).toBe(4);
+  });
+});
+
+describe('adresses, factures et rapports', () => {
+  it('donne une adresse libre à un produit du même nom et refuse une adresse prise', async () => {
+    const make = async () => (await t.admin('POST', '/api/products', { name: 'Nouveau produit' })).body;
+    const [a, b, c] = [await make(), await make(), await make()];
+    expect([a.slug, b.slug, c.slug]).toEqual(['nouveau-produit', 'nouveau-produit-2', 'nouveau-produit-3']);
+    const refused = await t.admin('PUT', `/api/products/${b._id}`, { ...b, slug: a.slug });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toContain('autre produit');
+    expect((await t.admin('PUT', `/api/products/${b._id}`, b)).status).toBe(200);
+  });
+
+  it('fige le coûtant, puis produit et joint la facture au paiement', async () => {
+    await saveMedia(t.store, 'logo', 'logo.png', await sharp({ create: { width: 300, height: 120, channels: 3, background: '#336699' } }).png().toBuffer());
+    await settings({ business: { name: 'Atelier Zoé', address: '1 rue des Pins', note: 'Merci!', logo: '/media/logo/logo.png' } });
+    const p = await product({ cost: 800 });
+    const { b, path, order: o } = await order(p);
+    expect(o.lines[0].cost).toBe(800);
+    expect((await b('GET', path)).body).not.toContain('facture.pdf');
+    expect((await b('GET', `${path}/facture.pdf`)).statusCode).toBe(409);
+    expect((await t.admin('GET', `/api/orders/${o._id}/invoice.pdf`)).status).toBe(409);
+
+    mails.length = 0;
+    expect((await t.admin('POST', `/api/orders/${o._id}/status`, { status: 'paid' })).status).toBe(200);
+    await expect.poll(() => mails.flatMap((m) => m.attachments ?? []).map((a) => a.filename)).toContain(`facture-${o.number}.pdf`);
+    expect((await b('GET', path)).body).toContain('facture.pdf');
+    const pdf = await b('GET', `${path}/facture.pdf`);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pdf.rawPayload.toString('latin1')).toContain('/Subtype /Image');
+    expect((await t.admin('GET', `/api/orders/${o._id}/invoice.pdf`)).status).toBe(200);
+    expect((await t.anon('GET', `/api/orders/${o._id}/invoice.pdf`)).status).toBe(401);
+
+    const report = (await t.admin('GET', '/api/shop/report')).body;
+    expect(report.currencies[0].products.find((x: { quantity: number; cost: number }) => x.cost === 800)).toMatchObject({ sales: 2000, profit: 1200 });
+    expect((await t.admin('GET', '/api/shop/report.csv')).body).toContain('Profit');
+    expect((await t.admin('GET', '/api/shop/report.pdf')).body.startsWith('%PDF-')).toBe(true);
+    expect((await t.admin('GET', '/api/shop/report?from=hier')).status).toBe(400);
+    expect((await t.anon('GET', '/api/shop/report')).status).toBe(401);
   });
 });
 

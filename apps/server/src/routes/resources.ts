@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role, type Poll, type ProFeature } from '@ologic/shared';
+import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role, type Poll, type Product, type ProFeature } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { toCsv } from '../csv';
@@ -175,6 +175,17 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     write: 'ecriture',
     feature: 'shop',
     fill: (body) => ({ slug: slugify(String(body.name ?? '')) || `produit-${newId().slice(1, 7)}` }),
+    before: async (next: Product, prev) => {
+      const taken = (slug: string) => store.products.findOne({ slug, _id: { $ne: next._id } });
+      if (prev) {
+        if (next.slug !== prev.slug && (await taken(next.slug))) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre produit');
+        return next;
+      }
+      // Deux « Nouveau produit » de suite ont le même nom : l'adresse reçoit un numéro.
+      let slug = next.slug;
+      for (let n = 2; await taken(slug); n++) slug = `${next.slug.slice(0, 190)}-${n}`;
+      return { ...next, slug };
+    },
     beforeDelete: async (id) => {
       for (const s of await store.shopStock.find().toArray()) if (s._id.startsWith(`${id}_`)) await store.shopStock.deleteOne({ _id: s._id });
     },

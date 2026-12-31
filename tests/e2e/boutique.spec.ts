@@ -14,6 +14,9 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await admin.getByLabel('Instructions').fill('Virement à boutique@test.ca');
   await admin.getByRole('tab', { name: 'Taxes' }).click();
   await admin.getByRole('button', { name: 'TPS et TVQ (Québec)' }).click();
+  await admin.getByRole('tab', { name: 'Facturation' }).click();
+  await admin.getByLabel('Nom de l’entreprise').fill('Atelier Zoé');
+  await admin.getByLabel('Adresse postale').fill('12, rue des Érables\nQuébec (Québec) G1G 1G1');
   await admin.getByRole('button', { name: 'Enregistrer' }).last().click();
   await expect(admin.getByText('Réglages enregistrés')).toBeVisible();
 
@@ -22,17 +25,23 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await admin.getByLabel('Nom', { exact: true }).fill('Planche gravée');
   await admin.getByLabel('Adresse', { exact: true }).fill('planche-gravee');
   await admin.getByLabel('Prix').fill('20,00');
+  await admin.getByLabel('Coûtant').fill('8,00');
+  const section = (name: string) => admin.locator('summary').filter({ hasText: name }).click();
+  await section('Images');
   await admin.getByRole('button', { name: 'Ajouter une image' }).click();
   await admin.getByRole('button', { name: 'Choisir une image' }).click();
   await admin.getByRole('dialog').getByRole('button', { name: 'atelier (exemple)' }).click();
+  await section('Personnalisation');
   await admin.getByRole('button', { name: 'Texte court' }).click();
   await admin.getByRole('group', { name: 'Texte court' }).getByLabel('Libellé').fill('Texte à graver');
+  await section('Fichiers demandés');
   await admin.getByRole('button', { name: 'Demander un fichier' }).click();
   await admin.getByRole('group', { name: 'Votre fichier' }).getByLabel('Libellé').fill('Logo');
   await admin.getByRole('checkbox', { name: /Suivre la remise/ }).or(admin.getByRole('switch', { name: /Suivre la remise/ })).click();
   await admin.getByLabel('Statut').selectOption('published');
   await admin.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(admin.getByText('Produit enregistré')).toBeVisible();
+  await admin.screenshot({ path: process.env.PRODUCT_SHOT || 'test-results/produit.png', fullPage: true });
 
   const context = await browser.newContext({ locale: 'fr-CA' });
   const visitor = await context.newPage();
@@ -59,6 +68,16 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await expect(admin.getByRole('link', { name: 'logo.png' })).toBeVisible();
   await admin.getByRole('button', { name: 'Marquer payée' }).click();
   await expect(admin.getByText('Commande mise à jour')).toBeVisible();
+
+  const invoice = admin.waitForEvent('download');
+  await admin.getByRole('button', { name: 'Facture (PDF)' }).click();
+  await (await invoice).saveAs(process.env.INVOICE_PDF || 'test-results/facture.pdf');
+  await admin.goto(`${ready.url}/admin/boutique/rapports`);
+  await expect(admin.getByRole('cell', { name: 'Planche gravée' })).toBeVisible();
+  await admin.screenshot({ path: process.env.REPORT_SHOT || 'test-results/rapports.png', fullPage: true });
+  const report = admin.waitForEvent('download');
+  await admin.getByRole('button', { name: 'Exporter (PDF)' }).click();
+  await (await report).saveAs(process.env.REPORT_PDF || 'test-results/rapport.pdf');
 
   await visitor.goto(orderUrl);
   await expect(visitor.getByText('Payée', { exact: true })).toBeVisible();

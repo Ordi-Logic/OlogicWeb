@@ -13,6 +13,8 @@ import { memberMail, type Mailer } from '../mail';
 import { getSettings } from '../render/context';
 import { sniffImage } from '../routes/media';
 import type { CartDoc, CartFile, CartLine, OrderDoc, Store } from '../store';
+import { invoiceName, invoicePdf, paidAt } from './invoice';
+import { company } from './pdf';
 import { paypal, square, stripe, type Payment } from './providers';
 
 export const CART_DAYS = 7;
@@ -206,6 +208,14 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     }
   }
 
+  /* ---------- Factures ---------- */
+  async function invoice(order: OrderDoc) {
+    if (!paidAt(order)) throw new HttpError(409, 'Cette commande n’est pas payée : elle n’a pas de facture.');
+    const [shop, site] = await Promise.all([settings(), getSettings(store)]);
+    const content = await invoicePdf(order, await company(store, shop.business, order.lang), order.lang, site.timeZone);
+    return { filename: invoiceName(order, order.lang), content, contentType: 'application/pdf' };
+  }
+
   /* ---------- Courriels ---------- */
   /** Adresse de suivi, avec un nouveau jeton : seules les empreintes sont gardées. */
   async function link(order: OrderDoc) {
@@ -257,7 +267,11 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       url && t('Suivre la commande : {url}', { url }),
       url && event !== 'cancelled' && event !== 'refunded' && (await tracker())(order).length > 0 && t('À l’entrée, présentez le code QR affiché sur la page de suivi.'),
     ].filter(Boolean).join('\n\n');
-    await mailer.send(memberMail(siteName, order.customer.email, subject!, `${text}\n`));
+    // La facture accompagne la confirmation du paiement. Sans elle, le courriel part quand même.
+    const attached = order.status === 'paid' && (event === 'paid' || event === 'created')
+      ? await invoice(order).catch((e: unknown) => void log.warn(e, 'Facture non jointe'))
+      : undefined;
+    await mailer.send({ ...memberMail(siteName, order.customer.email, subject!, `${text}\n`), ...(attached && { attachments: [attached] }) });
   }
 
   async function notifySeller(order: OrderDoc) {
@@ -298,7 +312,9 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       // Le produit a pu changer depuis l'ajout au panier.
       const missing = p.fields.find((f) => f.required && !line.answers[f.name]) || p.fileRequests.find((f) => f.required && !line.files.some((x) => x.requestId === f.id));
       if (missing) throw new HttpError(409, '« {name} » : il manque « {label} ». Retirez l’article et ajoutez-le de nouveau.', undefined, { name: p.name, label: missing.label });
+      const cost = variant ? variant.cost : p.cost;
       return {
+        ...(cost && { cost }),
         productId: p._id, variantId: line.variantId, name: p.name, variantName: variant?.name ?? '', sku: variant?.sku ?? '',
         unitPrice, qty: line.qty, taxable: p.taxable, shippable: p.shippable,
         ...(p.handout && { handout: true }),
@@ -563,6 +579,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     setStatus,
     markPaid,
     remove,
+    invoice,
     tracker,
     handoutOrder,
     hand,
