@@ -1,0 +1,23 @@
+name: Nettoyer les anciennes releases
+
+on:
+  release:
+    types: [published] # Se lance à chaque nouvelle release publiée
+  schedule:
+    - cron: '0 3 * * 0' # Ou chaque dimanche à 3h00 UTC
+  workflow_dispatch: # Permet de lancer le nettoyage manuellement
+
+permissions:
+  contents: write # Nécessaire pour supprimer les releases et tags
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Supprimer les anciennes releases
+        uses: jluo1996/delete-releases-action@v1
+        with:
+          tag-pattern: '*' # Cible toutes les releases (ex: 'nightly-*' pour filtrer)
+          keep-latest: '5' # Nombre de releases récentes à conserver
+          remove-tags: 'true' # Mettre à 'false' si vous voulez garder les tags Git
+          token: ${{ secrets.GITHUB_TOKEN }}
