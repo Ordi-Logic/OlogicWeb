@@ -20,10 +20,10 @@ const create = (type: string, props: Record<string, unknown> = {}): Block => {
   return { ...block, props: { ...block.props, ...props } };
 };
 
-/** Les blocs d'un article, dans l'ordre. Un article antérieur aux blocs devient un seul paragraphe. */
+/** Les blocs d'un article, dans l'ordre. Le texte d'un article antérieur aux blocs devient un paragraphe. */
 export function postBlocks(post: Pick<Post, 'html' | 'layout'>): Block[] {
   const blocks = post.layout.sections.flatMap((s) => s.blocks);
-  return blocks.length ? blocks : [create('paragraph', { html: post.html })];
+  return blocks.length || !post.html ? blocks : [create('paragraph', { html: post.html })];
 }
 
 /** Une section unique, les blocs empilés en pleine largeur. */

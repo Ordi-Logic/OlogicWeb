@@ -56,6 +56,7 @@ test('un bloc modèle créé, inséré dans une page et un article, puis modifi�
   // Article : une liste de blocs, avec l'aperçu avant publication.
   await page.goto(`${ready.url}/admin/articles/nouveau`);
   await page.getByLabel('Titre', { exact: true }).fill('Rentrée');
+  await page.getByRole('group', { name: 'Ajouter un bloc' }).getByRole('button', { name: 'Paragraphe' }).click();
   await page.getByRole('textbox', { name: 'Texte', exact: true }).fill('Voici la prochaine rencontre.');
   await page.getByRole('group', { name: 'Ajouter un bloc' }).getByRole('button', { name: 'Atelier' }).click();
   const block = page.getByRole('region', { name: 'Atelier (bloc 2)' });
