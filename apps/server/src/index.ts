@@ -23,6 +23,10 @@ try {
   });
   const address = await app.listen({ port: env.port, host: env.host });
   console.log(`OlogicWeb est prêt : ${address} (${store.location})`);
+  console.log(`  Hôte : ${env.host}\n  Port : ${env.port}`);
+  // Seulement le ou les serveurs : l'identifiant et le mot de passe ne vont pas dans le journal.
+  const mongoHosts = /^mongodb(?:\+srv)?:\/\/(?:[^/]*@)?([^/?]+)/.exec(env.mongoUri)?.[1];
+  if (mongoHosts) console.log(`  MongoDB : ${mongoHosts}`);
   backups.start();
   license?.start();
   if (env.telemetry) console.log(`Annonce quotidienne à ${env.licenseServerUrl} (« Licence » ou TELEMETRY=false pour la couper)`);
