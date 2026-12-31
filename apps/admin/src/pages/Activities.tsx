@@ -35,7 +35,7 @@ export function Activities() {
   };
   return (
     <>
-      <PageHead title={tr('Activités')} intro={tr('Pour les afficher sur le site, choisissez « Activités » comme origine d’un bloc Agenda.')}>
+      <PageHead title={tr('Activités')} intro={tr('Pour les afficher sur le site, ajoutez un bloc Activité, ou choisissez « Activités » comme origine d’un bloc Agenda.')}>
         {canEdit && <Button variant="primary" icon={<Plus size={16} />} busy={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (a) => navigate(`/activites/${a._id}`), onError: showError })}>{tr('Nouvelle activité')}</Button>}
       </PageHead>
       <Loader query={list}>
@@ -54,13 +54,14 @@ export function Activities() {
 }
 
 function ActivityTranslation({ activity, lang, onChange }: { activity: Activity; lang: Lang; onChange: (translations: Activity['translations']) => void }) {
-  const own = activity.translations?.[lang] ?? { title: '', place: '', description: '', fields: {} };
+  const own = activity.translations?.[lang] ?? { title: '', place: '', description: '', category: '', fields: {} };
   const set = (patch: Partial<typeof own>) => onChange({ ...activity.translations, [lang]: { ...own, ...patch } });
   return (
     <section className="card">
       <h2>{tr('Version : {lang}', { lang: LANG_NAMES[lang] })}</h2>
       <TextField label={tr('Titre')} value={own.title} placeholder={activity.title} onChange={(title) => set({ title })} />
       <TextField label={tr('Lieu')} value={own.place} placeholder={activity.place} onChange={(place) => set({ place })} />
+      {activity.category && <TextField label={tr('Catégorie')} value={own.category ?? ''} placeholder={activity.category} onChange={(category) => set({ category })} />}
       <TextArea label={tr('Description')} value={own.description} onChange={(description) => set({ description })} />
       <FieldTranslations fields={activity.fields ?? []} texts={own.fields ?? {}} onChange={(fields) => set({ fields })} />
     </section>
@@ -99,6 +100,8 @@ function ActivityForm({ activity }: { activity: Activity }) {
   const canEdit = useCan('activites');
   const second = useSecondLang();
   const mail = useApi<{ configured: boolean; links: boolean }>('mail');
+  const all = useApi<Activity[]>('activities');
+  const categories = [...new Set((all.data ?? []).map((a) => a.category).filter(Boolean))].sort((x, y) => x.localeCompare(y));
   const save = useAction((a: Activity) => api.put<Activity>(`/api/activities/${a._id}`, a), 'activities', 'registrations');
   const submit = (updatedAt = d.updatedAt) => {
     if (!canEdit || save.isPending) return;
@@ -126,6 +129,8 @@ function ActivityForm({ activity }: { activity: Activity }) {
           </div>
           <TextArea label={tr('Description')} rows={6} value={d.description} onChange={(description) => setD({ ...d, description })} />
           </fieldset>
+          <TextField label={tr('Catégorie')} list="activity-categories" maxLength={80} value={d.category ?? ''} help={tr('Facultative. Les blocs Agenda et Activité peuvent filtrer dessus.')} onChange={(category) => setD({ ...d, category })} />
+          <datalist id="activity-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
           <h2>{tr('Formulaire d’inscription')}</h2>
           <p className="hint">{tr('Le nom, le courriel, le téléphone et la note sont toujours proposés. Ajoutez ici vos propres questions.')}</p>
           <ProNotice feature="activities-pro" />

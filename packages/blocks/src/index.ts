@@ -10,6 +10,7 @@ export * from './vars';
 export * from './templates';
 export * from './categories';
 export { calendar, vevent } from './events/ics';
+export { ANSWER_PREFIX, SignupDetails } from './activity/form';
 export { menuNodes } from './menu';
 export { Field } from './form';
 export { PollView } from './poll';

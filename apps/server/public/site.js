@@ -1,4 +1,4 @@
-// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, agrandissement des images, comptes à rebours, barres latérales, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
+// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, agrandissement des images, comptes à rebours, calendrier de l’agenda, barres latérales, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
 document.documentElement.classList.add('js');
 // Les quelques textes du script suivent la langue de la page.
 const english = document.documentElement.lang.startsWith('en');
@@ -301,6 +301,21 @@ function setupTable(root) {
   show();
 }
 document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.ol-datatable').forEach(setupTable));
+
+// Calendrier de l'Agenda : un mois à la fois, en commençant par le mois en cours.
+function setupCalendar(root) {
+  const months = [...root.querySelectorAll('.ol-cal-month')];
+  const buttons = [...root.querySelectorAll('[data-step]')];
+  let current = months.findIndex((month) => month.classList.contains('is-current'));
+  const show = (index) => {
+    current = Math.min(months.length - 1, Math.max(0, index));
+    months.forEach((month, i) => month.classList.toggle('is-current', i === current));
+    for (const button of buttons) button.disabled = current + Number(button.dataset.step) < 0 || current + Number(button.dataset.step) >= months.length;
+  };
+  for (const button of buttons) button.addEventListener('click', () => show(current + Number(button.dataset.step)));
+  show(current);
+}
+document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.ol-cal').forEach(setupCalendar));
 
 // Le défilement repose sur celui du navigateur (glissement au doigt compris); le script ajoute les boutons et l'automatisme.
 function setupCarousel(root) {

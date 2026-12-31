@@ -64,6 +64,60 @@ test('activité : création, agenda, inscription et annulation', async ({ admin,
   expect(problems).toEqual([]);
 });
 
+test('bloc Activité et calendrier : inscription dans la page et changement de mois', async ({ admin, ready, browser, problems }) => {
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv');
+  for (const [title, date] of [['Randonnée', inDays(1)], ['Gala', inDays(45)]])
+    expect((await admin.request.post(`${ready.url}/api/activities`, { data: { title, date, access: 'public', category: 'Loisirs', description: 'Venez nombreux.' } })).ok()).toBe(true);
+  const block = (id: string, type: string, row: number, props: object) => ({ id, type, props, layout: { desktop: { col: 1, span: 12, row, rowSpan: 1 } } });
+  const page = await (await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Vitrine', slug: 'vitrine' } })).json();
+  page.draft.layout = { sections: [{ id: 's', blocks: [
+    block('f', 'activity', 1, { format: 'form', category: 'Loisirs' }),
+    block('b', 'activity', 2, { format: 'banner', category: 'Loisirs' }),
+    block('c', 'activity', 3, { format: 'compact', category: 'Loisirs' }),
+    block('k', 'events', 4, { source: 'activities', view: 'calendar', category: 'Loisirs' }),
+    block('g', 'events', 5, { source: 'activities', view: 'cards', category: 'Loisirs' }),
+    block('m', 'events', 6, { source: 'activities', view: 'compact', category: 'Loisirs' }),
+  ] }] };
+  const saved = await (await admin.request.put(`${ready.url}/api/pages/${page._id}`, { data: { version: page.version, slug: page.slug, draft: page.draft } })).json();
+  expect((await admin.request.post(`${ready.url}/api/pages/${page._id}/publish`, { data: { version: saved.version } })).ok()).toBe(true);
+
+  const context = await browser.newContext();
+  const visitor = await context.newPage();
+  await visitor.goto(`${ready.url}/vitrine`);
+  const calendar = visitor.locator('.ol-cal');
+  await expect(calendar.locator('table:visible')).toHaveCount(1);
+  const first = await calendar.locator('table:visible caption').textContent();
+  await expect(calendar.getByRole('button', { name: 'Mois précédent' })).toBeDisabled();
+  await calendar.getByRole('button', { name: 'Mois suivant' }).click();
+  await expect(calendar.locator('table:visible caption')).not.toHaveText(first!);
+  await calendar.getByRole('button', { name: 'Mois précédent' }).click();
+  await expect(calendar.locator('table:visible caption')).toHaveText(first!);
+
+  const form = visitor.locator('.ol-activity-form');
+  await form.getByLabel('Nom', { exact: true }).fill('Léa');
+  await form.getByLabel('Courriel').fill('lea@test.ca');
+  await form.getByRole('button', { name: 'S’inscrire' }).click();
+  await expect(form.getByText('Inscription enregistrée.')).toBeVisible();
+  await visitor.screenshot({ path: 'test-results/bloc-activite.png', fullPage: true });
+  await visitor.setViewportSize({ width: 390, height: 844 });
+  await expect(calendar.locator('thead:visible')).toHaveCount(0);
+  await visitor.screenshot({ path: 'test-results/bloc-activite-mobile.png', fullPage: true });
+  await expect(calendar.getByRole('cell', { name: 'Rien ce mois-ci.' })).toBeVisible();
+  await context.close();
+
+  // Dans l'éditeur, un seul mois et les choix tirés des activités.
+  await admin.goto(`${ready.url}/admin/pages/${page._id}`);
+  const canvas = admin.frameLocator('iframe[title="Aperçu du site"]');
+  await expect(canvas.locator('.ol-cal table:visible')).toHaveCount(1);
+  await expect(canvas.locator('.ol-cal-controls')).toBeHidden();
+  await canvas.locator('.ol-activity-banner').click({ position: { x: 5, y: 5 } });
+  await expect(admin.getByLabel('Catégorie').locator('option')).toHaveText(['Toutes', 'Loisirs']);
+  await admin.getByLabel('Activité affichée').selectOption('chosen');
+  await expect(admin.getByLabel('Activité', { exact: true }).locator('option', { hasText: 'Gala' })).toHaveCount(1);
+  await admin.screenshot({ path: 'test-results/bloc-activite-editeur.png' });
+  expect(problems).toEqual([]);
+});
+
 test('présences : à la porte sur téléphone, puis rapport', async ({ admin, ready, problems }) => {
   const today = new Date().toLocaleDateString('sv');
   const activity = (await (await admin.request.post(`${ready.url}/api/activities`, { data: { title: 'Souper', date: today, access: 'public', maxPersons: 4 } })).json()) as { _id: string };

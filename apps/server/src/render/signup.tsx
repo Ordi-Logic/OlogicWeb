@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { toDataURL } from 'qrcode';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { Field, formatDate } from '@ologic/blocks';
+import { ANSWER_PREFIX, formatDate, SignupDetails } from '@ologic/blocks';
 import { createT, dayIn, groupLimit, localActivity, prefixed, secondLang, signupOpen, validateSubmission, zEmail, zPhone, type FieldValues, type FormField, type RegistrationStatus, type T } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { LOGIN_PATH, type SendView } from '../auth/members';
@@ -25,31 +25,11 @@ const zDetails = (max: number) =>
     persons: z.coerce.number('Nombre de personnes invalide').int('Nombre de personnes invalide').min(1, 'Nombre de personnes invalide').max(max, 'Nombre de personnes invalide').default(1),
   });
 
-/** Préfixe des champs ajoutés : un libellé « Note » ou « Courriel » ne doit pas écraser les champs fixes. */
-const PREFIX = 'q_';
-
 /** Réponses aux champs ajoutés de l'activité, ou le premier message d'erreur. */
 function readAnswers(fields: FormField[], body: Record<string, unknown>, lang: Parameters<typeof translateIssue>[0]): { values: FieldValues; error?: string } {
-  const { values, errors } = validateSubmission({ fields }, Object.fromEntries(fields.map((f) => [f.name, body[PREFIX + f.name]])));
+  const { values, errors } = validateSubmission({ fields }, Object.fromEntries(fields.map((f) => [f.name, body[ANSWER_PREFIX + f.name]])));
   const failed = fields.find((f) => errors[f.name]);
   return { values, error: failed && `${failed.label} : ${translateIssue(lang, errors[failed.name])}` };
-}
-
-function Details({ t, max, capacity, fields, phone }: { t: T; max: number; capacity: number; fields: FormField[]; phone?: string }) {
-  return (
-    <>
-      <div className="ol-field"><label htmlFor="a-phone">{t('Téléphone (facultatif)')}</label><input id="a-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} defaultValue={phone} /></div>
-      {max > 1 && (
-        <div className="ol-field">
-          <label htmlFor="a-persons">{t('Nombre de personnes')}</label>
-          <input id="a-persons" name="persons" type="number" min={1} max={max} defaultValue={1} required />
-          {capacity > 0 && <small>{t('Un groupe qui dépasse les places disponibles va au complet sur la liste d’attente.')}</small>}
-        </div>
-      )}
-      {fields.length > 0 && <div className="ol-fields">{fields.map((f) => <Field key={f.id} t={t} f={{ ...f, name: PREFIX + f.name }} id={`a-q-${f.name}`} />)}</div>}
-      <div className="ol-field"><label htmlFor="a-note">{t('Note (facultative)')}</label><textarea id="a-note" name="note" rows={3} maxLength={1000} /></div>
-    </>
-  );
 }
 
 export function registerSignup(app: FastifyInstance, { store, env, activities, view }: { store: Store; env: Env; activities: Activities; view: SendView }) {
@@ -110,7 +90,7 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
     else if (user)
       form = (
         <form className="ol-member" method="post" action={action}>
-          <Details t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} phone={user.phone} />
+          <SignupDetails t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} phone={user.phone} />
           <button type="submit" className="ol-button ol-button-solid">{submit}</button>
         </form>
       );
@@ -121,7 +101,7 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
           <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>
           <div className="ol-field"><label htmlFor="a-name">{t('Nom')}</label><input id="a-name" name="name" autoComplete="name" maxLength={200} required /></div>
           <div className="ol-field"><label htmlFor="a-email">{t('Courriel')}</label><input id="a-email" name="email" type="email" autoComplete="email" required /></div>
-          <Details t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} />
+          <SignupDetails t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} />
           <p className="ol-field ol-nojs">{t('Ce formulaire nécessite JavaScript.')}</p>
           <p className="ol-form-status" role="status"></p>
           <button type="submit" className="ol-button ol-button-solid">{submit}</button>
@@ -176,7 +156,9 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
         if (answers.error) return refuse(400, answers.error);
         await activities.register(original, { ...details.data, answers: answers.values, name: user.name, email: user.email, userId: user._id }, lang);
       }
-      return reply.redirect(`/activite/${original._id}`, 303);
+      // Depuis le bloc Activité, on revient à sa page; seul un chemin du site est suivi.
+      const from = str(b._page);
+      return reply.redirect(/^\/(?![/\\])[^\s\\]*$/.test(from) ? `${from.split(/[?#]/)[0]}#activite-${original._id}` : `/activite/${original._id}`, 303);
     }
     if (original.access === 'members') throw new HttpError(401, 'Connectez-vous pour vous inscrire à cette activité');
     // Champ piège rempli : on répond comme si tout allait bien, sans rien enregistrer.

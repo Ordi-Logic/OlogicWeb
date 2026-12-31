@@ -36,9 +36,9 @@ const localFields = (fields: FormField[], texts: FieldTexts = {}): FormField[] =
     return t ? { ...f, label: t.label || f.label, placeholder: t.placeholder || f.placeholder, help: t.help || f.help, optionLabels: f.options.map((o, i) => t.options[i] || o) } : f;
   });
 
-export function localActivity<A extends Pick<Activity, 'title' | 'place' | 'description' | 'translations'> & { fields?: FormField[] }>(activity: A, lang: Lang | null): A {
+export function localActivity<A extends Pick<Activity, 'title' | 'place' | 'description' | 'translations'> & { category?: string; fields?: FormField[] }>(activity: A, lang: Lang | null): A {
   const own = lang ? activity.translations?.[lang] : undefined;
-  return own ? { ...activity, title: own.title || activity.title, place: own.place || activity.place, description: own.description || activity.description, fields: localFields(activity.fields ?? [], own.fields) } : activity;
+  return own ? { ...activity, title: own.title || activity.title, place: own.place || activity.place, description: own.description || activity.description, category: own.category || activity.category, fields: localFields(activity.fields ?? [], own.fields) } : activity;
 }
 
 export function localPoll(poll: Poll, lang: Lang | null): Poll {

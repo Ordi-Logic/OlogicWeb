@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { Activity, Block, BlockTemplate, Category, Form, Lang, Menu, Poll, PollState } from '@ologic/shared';
+import type { Activity, Block, BlockTemplate, Category, Form, FormField, Lang, Menu, Poll, PollState, RegistrationStatus } from '@ologic/shared';
 
 export type BlockFieldKind =
-  | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'poll' | 'color' | 'category' | 'date' }
+  | { kind: 'text' | 'textarea' | 'richtext' | 'toggle' | 'image' | 'link' | 'menu' | 'form' | 'poll' | 'color' | 'category' | 'date' | 'activity' | 'activityCategory' }
   | { kind: 'number'; min: number; max: number }
   | { kind: 'select'; options: { value: string; label: string }[] }
   | { kind: 'images' }
@@ -32,8 +32,26 @@ export interface BindableProp {
 export interface PageRef { _id: string; title: string; slug: string; isHome: boolean; href?: string; translationId?: string; untranslated?: boolean }
 export interface PostSummary { _id: string; title: string; slug: string; excerpt: string; cover: string; categories: string[]; publishedAt: string | null }
 export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 'description'>;
-/** Activité ouverte à l'inscription, pour le bloc Agenda. `signup` : inscriptions acceptées aujourd'hui. */
-export type ActivitySummary = Pick<Activity, '_id' | 'title' | 'date' | 'endDate' | 'time' | 'place' | 'description'> & { signup: boolean; full: boolean };
+/**
+ * Activité, pour les blocs Agenda, Activité et Compte à rebours. `signup` : inscriptions acceptées aujourd'hui.
+ * `category` est la valeur saisie, pour filtrer; `categoryLabel` sa traduction, pour l'affichage.
+ */
+export type ActivitySummary = Pick<Activity, '_id' | 'title' | 'date' | 'endDate' | 'time' | 'place' | 'description' | 'access' | 'category' | 'deadline'> & {
+  categoryLabel: string;
+  signup: boolean;
+  full: boolean;
+  /** Places restantes; null : illimitées. Connues seulement quand les inscriptions sont ouvertes. */
+  places: number | null;
+};
+/** Formulaire d'inscription d'une activité, tel que la personne courante le voit. */
+export interface SignupState {
+  fields: FormField[];
+  maxPersons: number;
+  capacity: number;
+  /** Inscription de la personne connectée. */
+  mine?: { status: RegistrationStatus; persons: number };
+  phone?: string;
+}
 /** Produit publié, pour le bloc et le catalogue. */
 export interface ProductSummary { _id: string; name: string; slug: string; image: string; category: string; price: number; varies: boolean; soldOut: boolean; donation?: boolean }
 export interface Heading { blockId: string; anchor: string; level: number; text: string }
@@ -59,6 +77,8 @@ export interface RenderContext {
   pollStates?: Record<string, PollState>;
   categories: CategoryRef[];
   activities?: ActivitySummary[];
+  /** Formulaires d'inscription affichés dans la page, par identifiant d'activité; absent dans l'éditeur. */
+  signups?: Record<string, SignupState>;
   products?: ProductSummary[];
   /** Devise des prix de la boutique. */
   currency?: string;

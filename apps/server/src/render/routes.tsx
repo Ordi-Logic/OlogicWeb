@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { currentLayout, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
-import { allBlocks, createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Content, type Lang, type Layout, type Page, type Poll, type Post, type Settings, type Side, type ZoneKind } from '@ologic/shared';
+import { allBlocks, createT, translate, dayIn, groupLimit, localActivity, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type Block, type BlockTemplate, type Content, type Lang, type Layout, type Page, type Poll, type Post, type Settings, type Side, type ZoneKind } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { registerFeeds } from './feeds';
 import { registerSignup } from './signup';
@@ -84,10 +84,31 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   /** Un sondage réservé par son réglage, ou publié seulement dans du contenu réservé. */
   const membersOnly = async (poll: Poll) => poll.access === 'members' || reserved('poll', poll._id);
 
-  /** `withLayouts`, avec l'état des sondages affichés pour la personne qui consulte. */
+  /** Formulaires d'inscription que des blocs Activité affichent, tels que la personne qui consulte les voit. */
+  async function signupStates(req: FastifyRequest, ctx: RenderContext, blocks: Block[]): Promise<RenderContext['signups']> {
+    const forms = blocks.filter((b) => b.type === 'activity' && b.props.format === 'form');
+    if (!forms.length) return undefined;
+    // La prochaine activité dépend des filtres du bloc : toutes les activités à venir sont alors préparées.
+    const chosen = new Set(forms.map((b) => (b.props.choice === 'chosen' ? b.props.activityId : null)));
+    const ids = (ctx.activities ?? []).filter((a) => chosen.has(a._id) || (chosen.has(null) && a.signup)).map((a) => a._id);
+    const found = await store.activities.find({ _id: { $in: ids } }).toArray();
+    const user = await sessionUser(store, req);
+    const pro = activities.pro();
+    return Object.fromEntries(await Promise.all(found.map(async (a) => {
+      const mine = user ? await activities.of(a._id, user) : null;
+      // Sans le Pro : une personne par inscription et aucune question ajoutée.
+      const shown = localActivity(pro ? a : { ...a, fields: [], maxPersons: 1 }, ctx.base ? ctx.lang : null);
+      return [a._id, { fields: shown.fields ?? [], maxPersons: groupLimit(shown), capacity: a.capacity, phone: user?.phone, ...(mine && { mine: { status: mine.status, persons: mine.persons ?? 1 } }) }] as const;
+    })));
+  }
+
+  /** `withLayouts`, avec l'état des sondages et des inscriptions affichés pour la personne qui consulte. */
   async function linkLayouts(req: FastifyRequest, ...[ctx, service, main, others, onError]: Parameters<typeof withLayouts>): Promise<RenderContext> {
     const linked = await withLayouts(ctx, service, main, others, onError);
-    const shown = new Set([main, ...others].flatMap(allBlocks).filter((b) => b.type === 'poll').map((b) => b.props.pollId));
+    const blocks = [main, ...others].flatMap(allBlocks);
+    const signups = await signupStates(req, linked, blocks);
+    if (signups) linked.signups = signups;
+    const shown = new Set(blocks.filter((b) => b.type === 'poll').map((b) => b.props.pollId));
     const found = linked.polls?.filter((p) => shown.has(p._id)) ?? [];
     if (!found.length) return linked;
     const states = await polls.states(found, await voterOf(store, req), linked.today, membersOnly);

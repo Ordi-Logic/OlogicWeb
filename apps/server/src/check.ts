@@ -145,6 +145,8 @@ function collector(site: Resolver, ctx: RenderContext) {
           }
       }
     }
+    // Une activité choisie peut avoir été supprimée.
+    if (block.type === 'activity' && props.choice === 'chosen' && text(props.activityId)) await link(`/activite/${text(props.activityId)}`, block.type);
     // Sans lien saisi, le bouton d'un compte à rebours mène à la prochaine activité.
     const linked = block.type === 'countdown' && (props.source === 'activity' || Boolean(props.href));
     for (const [label, href] of linked ? [] : (BUTTONS[block.type] ?? [])) {

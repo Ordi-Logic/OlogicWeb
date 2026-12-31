@@ -345,7 +345,7 @@ describe('compte à rebours', () => {
   });
   it('choisit la prochaine activité', () => {
     vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
-    const activity = (id: string, date: string) => ({ _id: id, title: `Activité ${id}`, date, endDate: '', time: '10:00', place: 'Local', description: '', signup: true, full: false });
+    const activity = (id: string, date: string) => ({ _id: id, title: `Activité ${id}`, date, endDate: '', time: '10:00', place: 'Local', description: '', signup: true, full: false, access: 'public' as const, category: '', categoryLabel: '', deadline: '', places: null });
     const activities = [activity('loin', '2026-09-01'), activity('proche', '2026-07-01'), activity('passee', '2026-06-15')];
     const out = html('countdown', { source: 'activity', buttonLabel: 'S’inscrire' }, { activities, timeZone: 'UTC' });
     expect(out).toContain('<a href="/activite/proche">Activité proche</a>');
@@ -375,5 +375,108 @@ describe('commanditaires et chronologie', () => {
     const out = html('timeline', { items: [{ date: '2004', title: 'Local', text: '' }, { date: '1985', title: 'Fondation', text: 'Début' }] });
     expect(out).toMatch(/2004.*Local.*1985.*Fondation.*Début/s);
     expect(html('timeline')).toBe('');
+  });
+});
+
+const activite = (id: string, date: string, more: Partial<NonNullable<RenderContext['activities']>[number]> = {}) => ({ _id: id, title: `Titre ${id}`, date, endDate: '', time: '', place: '', description: '', access: 'public' as const, category: '', categoryLabel: '', deadline: '', signup: true, full: false, places: null, ...more });
+const titres = (out: string) => [...out.matchAll(/Titre (\w+)<\/a><\/h[34]>/g)].map((m) => m[1]);
+
+describe('agenda des activités : filtres et présentations', () => {
+  const activities = [
+    activite('a', '2026-06-20', { category: 'Sport', categoryLabel: 'Sport' }),
+    activite('b', '2026-07-10', { access: 'members', full: true, places: 0 }),
+    activite('c', '2026-10-01', { signup: false }),
+    activite('d', '2026-06-02'),
+  ];
+  const show = (props: Record<string, unknown> = {}) => html('events', { source: 'activities', ...props }, { activities });
+
+  it('filtre selon les inscriptions, le public, la catégorie et la période', () => {
+    expect(titres(show())).toEqual(['a', 'b', 'c']);
+    expect(titres(show({ signupFilter: 'open' }))).toEqual(['a', 'b']);
+    expect(titres(show({ signupFilter: 'available' }))).toEqual(['a']);
+    expect(titres(show({ access: 'members' }))).toEqual(['b']);
+    expect(titres(show({ category: 'Sport' }))).toEqual(['a']);
+    expect(titres(show({ period: '7' }))).toEqual(['a']);
+    expect(titres(show({ period: '30' }))).toEqual(['a', 'b']);
+    expect(titres(show({ period: 'month' }))).toEqual(['a']);
+    expect(titres(show({ period: 'month', showPast: true }))).toEqual(['a', 'd']);
+    expect(show({ category: 'Autre' })).toContain('Aucun événement à venir.');
+  });
+  it('applique la période avant la limite d’une source', () => {
+    const rows = [{ title: 'Loin', date: '2026-09-01' }, { title: 'Proche', date: '2026-06-20' }];
+    const def = getBlock('events')!;
+    expect(def.selectRows!({ ...def.defaults, period: '7' }, rows, ctx.today).map((r) => r.title)).toEqual(['Proche']);
+  });
+  it('présente en liste, par mois, en liste compacte et en cartes', () => {
+    expect(show({ view: 'months' })).toMatch(/<h3>juin 2026<\/h3>.*<h4>.*Titre a.*<h3>juillet 2026<\/h3>.*Titre b/s);
+    expect(titres(show({ view: 'compact' }))).toEqual(['a', 'b', 'c']);
+    expect(show({ view: 'compact' })).toContain('ol-date-badge');
+    expect(show({ view: 'cards', columns: 2, limit: 2 })).toContain('--cols:2');
+    expect(titres(show({ view: 'cards', limit: 2 }))).toEqual(['a', 'b']);
+  });
+});
+
+describe('agenda en calendrier', () => {
+  const event = (title: string, date: string, endDate = '') => ({ title, date, endDate, time: '', place: '', description: '', href: '' });
+  const captions = (out: string) => [...out.matchAll(/<caption>(.*?)<\/caption>/g)].map((m) => m[1]);
+  const show = (items: ReturnType<typeof event>[], props: Record<string, unknown> = {}, today = '2026-06-15') => html('events', { view: 'calendar', items, limit: 1, period: '7', ...props }, { today });
+  const busy = (out: string) => [...out.matchAll(/<td class="ol-cal-busy"[^>]*><time dateTime="([\d-]+)"/g)].map((m) => m[1]);
+
+  it('va du mois courant au dernier événement, sans limite ni période', () => {
+    const out = show([event('Passé du mois', '2026-06-01'), event('Mois passé', '2026-05-30'), event('Plus tard', '2026-08-03')]);
+    expect(captions(out)).toEqual(['juin 2026', 'juillet 2026', 'août 2026']);
+    expect(busy(out)).toEqual(['2026-06-01', '2026-08-03']);
+    expect(captions(show([]))).toEqual(['juin 2026']);
+  });
+  it('répète un événement chaque jour, d’une année et d’un mois à l’autre', () => {
+    const out = show([event('Camp', '2026-12-30', '2027-01-02')], {}, '2026-12-15');
+    expect(captions(out)).toEqual(['décembre 2026', 'janvier 2027']);
+    expect(busy(out)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  });
+  it('donne à février son nombre de jours et commence la semaine le dimanche', () => {
+    const out = show([], {}, '2028-02-10');
+    expect(out.match(/<time /g)).toHaveLength(29);
+    // Le 1er février 2028 est un mardi : deux cases vides le précèdent.
+    expect(out).toContain('<tbody><tr><td class="ol-cal-out"></td><td class="ol-cal-out"></td><td><time dateTime="2028-02-01">');
+  });
+  it('s’arrête à douze mois, et remonte d’autant sur demande', () => {
+    const items = [event('Ancien', '2020-01-01'), event('Lointain', '2030-01-01')];
+    expect(captions(show(items))).toHaveLength(12);
+    expect(captions(show(items, { showPast: true }))).toHaveLength(24);
+    expect(captions(show(items, { showPast: true }))[0]).toBe('juin 2025');
+  });
+});
+
+describe('bloc activité', () => {
+  const activities = [activite('loin', '2026-09-01'), activite('proche', '2026-07-01', { places: 3, description: 'Détails ici' }), activite('passee', '2026-06-01', { signup: false })];
+  const show = (props: Record<string, unknown> = {}, extra: Partial<RenderContext> = {}) => html('activity', props, { activities, ...extra });
+
+  it('montre la prochaine, selon les filtres, ou celle qui est choisie', () => {
+    expect(titres(show())).toEqual(['proche']);
+    expect(show()).toContain('Places disponibles : 3');
+    expect(titres(show({ choice: 'chosen', activityId: 'loin' }))).toEqual(['loin']);
+    const past = show({ choice: 'chosen', activityId: 'passee', format: 'form' });
+    expect(past).toContain('Activité terminée');
+    expect(past).not.toContain('<form');
+    expect(show({ choice: 'chosen', activityId: 'inconnue' })).toBe('<p>Aucune activité à venir.</p>');
+    expect(show({ choice: 'chosen' }, { mode: 'edit' })).toContain('ol-placeholder');
+    expect(show({ category: 'Autre' })).toBe('<p>Aucune activité à venir.</p>');
+  });
+  it('a un format bannière et un format compact', () => {
+    expect(show({ format: 'banner' })).toContain('ol-activity-banner');
+    expect(show({ format: 'compact' })).not.toContain('Détails ici');
+    expect(show({ showDescription: false })).not.toContain('Détails ici');
+    expect(show({ calendar: false })).not.toContain('text/calendar');
+  });
+  it('propose le formulaire selon la personne', () => {
+    const visitor = show({ format: 'form' });
+    expect(visitor).toContain('data-captcha="/activite/proche/captcha" action="/activite/proche"');
+    expect(visitor).toContain('name="email"');
+    const member = show({ format: 'form' }, { viewer: { name: 'M' }, path: '/page' });
+    expect(member).toContain('<input type="hidden" name="_page" value="/page"/>');
+    expect(member).not.toContain('name="email"');
+    const signups = { proche: { fields: [], maxPersons: 4, capacity: 10, mine: { status: 'waiting' as const, persons: 1 } } };
+    expect(show({ format: 'form' }, { signups })).toContain('Vous êtes sur la liste d’attente.');
+    expect(show({ format: 'form' }, { activities: [activite('m', '2026-07-01', { access: 'members' })], path: '/page' })).toContain('/espace-membre/connexion?suite=%2Fpage');
   });
 });

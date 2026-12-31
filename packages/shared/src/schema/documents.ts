@@ -331,6 +331,8 @@ export const zActivity = z
     time: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure invalide')]).default(''),
     place: z.string().trim().max(200).default(''),
     description: z.string().max(2000).default(''),
+    /** Texte libre; les blocs Agenda et Activité peuvent filtrer dessus. */
+    category: z.string().trim().max(80).default(''),
     /** 0 : places illimitées. */
     capacity: z.number().int().min(0).max(100000).default(0),
     /** Personnes permises par inscription; 1 : le nombre n'est pas demandé. */
@@ -345,7 +347,7 @@ export const zActivity = z
     reminderDays: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(7)]).default(0),
     /** Événement importé de Google Agenda : ses dates et ses textes s'y gèrent. `removed` : annulé, mais il a des inscrits. */
     google: z.object({ key: z.string().max(600), removed: z.boolean().default(false) }).optional(),
-    translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default(''), fields: zFieldTexts })),
+    translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default(''), category: z.string().max(80).default(''), fields: zFieldTexts })),
     ...zStamps,
   })
   .refine((a) => !a.endDate || a.date <= a.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] });

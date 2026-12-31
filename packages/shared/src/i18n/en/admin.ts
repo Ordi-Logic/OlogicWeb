@@ -1252,4 +1252,6 @@ export const admin = {
   "Tout le rôle « {role} »": "Everyone with the “{role}” role",
   "Format d’affichage": "Display format",
   "Niveau": "Level",
+  "Pour les afficher sur le site, ajoutez un bloc Activité, ou choisissez « Activités » comme origine d’un bloc Agenda.": "To show them on the site, add an Activity block, or choose “Activities” as the source of an Events block.",
+  "Facultative. Les blocs Agenda et Activité peuvent filtrer dessus.": "Optional. Events and Activity blocks can filter on it.",
 };

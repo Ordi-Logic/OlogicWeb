@@ -49,15 +49,16 @@ function pageRefs(pages: Page[], settings: Settings, second: Lang | null): PageR
 /** Blocs modèles à déplier pour cette langue. */
 export const blockTemplatesFor = async (store: Store, second: Lang | null): Promise<BlockTemplate[]> => translated(await store.blockTemplates.find().sort({ name: 1 }).toArray(), second);
 
-/** Activités pour le bloc Agenda, avec l'état des inscriptions. */
+/** Activités pour les blocs, avec l'état des inscriptions. */
 async function activitiesFor(store: Store, second: Lang | null, today: string): Promise<ActivitySummary[]> {
   const found = (await store.activities.find().sort({ date: -1 }).limit(500).toArray()).filter((a) => !a.google?.removed);
   return Promise.all(
     found.map(async (a) => {
-      const { _id, title, date, endDate, time, place, description } = localActivity(a, second);
+      const { _id, title, date, endDate, time, place, description, category } = localActivity(a, second);
       const signup = signupOpen(a, today);
-      const full = signup && a.capacity > 0 && headCount(await store.registrations.find({ activityId: _id, status: 'confirmed' }, { projection: { persons: 1 } }).toArray()) >= a.capacity;
-      return { _id, title, date, endDate, time, place, description, signup, full };
+      const places = signup && a.capacity > 0 ? Math.max(0, a.capacity - headCount(await store.registrations.find({ activityId: _id, status: 'confirmed' }, { projection: { persons: 1 } }).toArray())) : null;
+      // Les activités enregistrées avant les catégories n'en ont pas.
+      return { _id, title, date, endDate, time, place, description, access: a.access, deadline: a.deadline, category: a.category ?? '', categoryLabel: category ?? '', signup, full: places === 0, places };
     }),
   );
 }

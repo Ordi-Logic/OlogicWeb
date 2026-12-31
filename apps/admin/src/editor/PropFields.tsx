@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import type { BlockDefinition, BlockField, ItemField } from '@ologic/blocks';
-import { categoryTree, type Category, type Form, type Menu, type Poll } from '@ologic/shared';
+import { formatDate, type BlockDefinition, type BlockField, type ItemField } from '@ologic/blocks';
+import { categoryTree, type Activity, type Category, type Form, type Menu, type Poll } from '@ologic/shared';
 import { useApi } from '../api';
 import { ColorInput } from '../components/ColorInput';
 import { LinkInput } from '../components/LinkInput';
@@ -8,6 +8,7 @@ import { FileInput, ImageInput } from '../components/MediaPicker';
 import { RichText } from '../components/RichText';
 import { Button, Field, moveItem, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
 import { tr } from '../i18n';
+import { locale } from '../i18n';
 
 interface ImageItem { src: string; alt: string; caption: string; href: string }
 
@@ -77,6 +78,7 @@ function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; v
   const forms = useApi<Form[]>('forms', f.kind === 'form');
   const polls = useApi<Poll[]>('polls', f.kind === 'poll');
   const categories = useApi<Category[]>('categories', f.kind === 'category');
+  const activities = useApi<Activity[]>('activities', f.kind === 'activity' || f.kind === 'activityCategory');
   const text = String(value ?? '');
   const named = (list?: { _id: string; name: string }[]) => [{ value: '', label: tr('Aucun') }, ...(list ?? []).map((m) => ({ value: m._id, label: m.name }))];
   switch (f.kind) {
@@ -95,6 +97,14 @@ function PropField({ f, value, onChange, blockId, readOnly }: { f: BlockField; v
     case 'menu': return <SelectField label={f.label} value={text} options={named(menus.data?.filter((m) => !m.translationOf))} onChange={onChange} />;
     case 'form': return <SelectField label={f.label} value={text} options={named(forms.data)} onChange={onChange} />;
     case 'poll': return <SelectField label={f.label} value={text} options={named(polls.data)} onChange={onChange} />;
+    case 'activity': {
+      const options = (activities.data ?? []).filter((a) => !a.google?.removed).map((a) => ({ value: a._id, label: `${a.title} · ${formatDate(a.date, locale)}` }));
+      return <SelectField label={f.label} help={f.help} value={text} options={[{ value: '', label: tr('Aucun') }, ...options]} onChange={onChange} />;
+    }
+    case 'activityCategory': {
+      const names = [...new Set([text, ...(activities.data ?? []).map((a) => a.category ?? '')])].filter(Boolean).sort((a, b) => a.localeCompare(b));
+      return <SelectField label={f.label} help={f.help} value={text} options={[{ value: '', label: tr('Toutes') }, ...names.map((n) => ({ value: n, label: n }))]} onChange={onChange} />;
+    }
     case 'category': {
       const options = categoryTree(categories.data ?? []).map(({ category, depth }) => ({ value: category._id, label: `${depth ? '— ' : ''}${category.name}` }));
       // Les blocs enregistrés avant les identifiants désignent la catégorie par son nom.
