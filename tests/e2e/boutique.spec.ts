@@ -73,7 +73,8 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await admin.getByRole('button', { name: 'Facture (PDF)' }).click();
   await (await invoice).saveAs(process.env.INVOICE_PDF || 'test-results/facture.pdf');
   await admin.goto(`${ready.url}/admin/boutique/rapports`);
-  await expect(admin.getByRole('cell', { name: 'Planche gravée' })).toBeVisible();
+  await admin.getByLabel('Produit').selectOption({ label: 'Planche gravée' });
+  await expect(admin.getByTitle('Aperçu du rapport').or(admin.getByText('Ce navigateur n’affiche pas les PDF'))).toBeVisible();
   await admin.screenshot({ path: process.env.REPORT_SHOT || 'test-results/rapports.png', fullPage: true });
   const report = admin.waitForEvent('download');
   await admin.getByRole('button', { name: 'Exporter (PDF)' }).click();

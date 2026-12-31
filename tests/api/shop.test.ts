@@ -424,6 +424,11 @@ describe('adresses, factures et rapports', () => {
     expect((await t.admin('GET', '/api/shop/report.csv')).body).toContain('Profit');
     expect((await t.admin('GET', '/api/shop/report.pdf')).body.startsWith('%PDF-')).toBe(true);
     expect((await t.admin('GET', '/api/shop/report?from=hier')).status).toBe(400);
+    const { products } = (await t.admin('GET', '/api/shop/report/choices')).body;
+    const filtered = (await t.admin('GET', `/api/shop/report.csv?product=${products[0].value}`)).body;
+    expect(filtered).toContain(products[0].label);
+    expect(filtered).not.toContain('Total encaissé');
+    expect((await t.admin('GET', '/api/shop/report.pdf?inline=1&lang=en')).headers['content-disposition']).toMatch(/^inline/);
     expect((await t.anon('GET', '/api/shop/report')).status).toBe(401);
   });
 });

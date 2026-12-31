@@ -62,6 +62,15 @@ describe('rapport des ventes', () => {
     expect(report.currencies[0]!.products.find((p) => p.name === 'b')).toMatchObject({ quantity: 2, profit: 300, estimated: true });
   });
 
+  it('filtre par produit sans reprendre les montants de la commande entière', () => {
+    const totals = { subtotal: 2000, discount: 200, shipping: 1000, taxes: [{ name: 'TPS', rate: 5, number: '', amount: 140 }], total: 2940 };
+    const orders = [order({ lines: [sold('a', 1000, 1, 400), sold('b', 1000, 1, 300)], totals }), order({ lines: [sold('b', 1000, 1, 300)] })];
+    const report = salesReport(orders, [], { ...options, product: 'a' });
+    expect(report.currencies[0]!.summary).toMatchObject({ orders: 1, subtotal: 1000, discount: 100, sales: 900, profit: 500, shipping: 0, taxes: [], total: 0 });
+    expect(report.currencies[0]!.products).toHaveLength(1);
+    expect(salesReport(orders, [], { ...options, payment: 'Inconnu' }).currencies).toEqual([]);
+  });
+
   it('date les ventes du paiement dans le fuseau du site et ignore les autres', () => {
     const lines = [sold('a', 1000, 1, 400)];
     const orders = [

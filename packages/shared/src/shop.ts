@@ -383,4 +383,8 @@ export interface CurrencyReport {
   periods: PeriodSales[];
   payments: PaymentSales[];
 }
-export interface SalesReport { from: string; to: string; group: ReportGroup; currencies: CurrencyReport[] }
+/** Filtres actifs, par leur libellé. Avec `product` ou `category`, seuls ces articles comptent : ni taxes, ni livraison, ni total encaissé. */
+export interface ReportFilters { product?: string; category?: string; payment?: string }
+export interface SalesReport { from: string; to: string; group: ReportGroup; filters: ReportFilters; currencies: CurrencyReport[] }
+/** Choix offerts par les filtres du rapport. */
+export interface ReportChoices { products: { value: string; label: string }[]; categories: string[]; payments: string[] }

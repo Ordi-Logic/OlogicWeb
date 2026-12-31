@@ -147,7 +147,8 @@ td a { font-weight: 550; }
 .section[open] > summary { margin-bottom: 0; }
 .section[open] > summary::before { transform: rotate(135deg); }
 .report-filters { display: flex; flex-wrap: wrap; gap: 0 12px; }
-.report-table { overflow-x: auto; }
+.report-filters select { max-width: 260px; }
+.report-preview { display: block; width: 100%; max-width: 960px; height: max(480px, calc(100vh - 260px)); border: 1px solid var(--line); border-radius: 6px; }
 .recovery-codes { columns: 2; list-style: none; padding: 0; margin: 0 0 14px; }
 .secret { overflow-wrap: anywhere; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; }

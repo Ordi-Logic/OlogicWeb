@@ -1,5 +1,5 @@
 // Rapport des ventes : calcul, puis les mêmes tableaux pour le CSV et le PDF.
-import { dayIn, formatMoney, type CurrencyReport, type Lang, type Order, type Product, type ReportAmounts, type ReportGroup, type SalesReport, type T } from '@ologic/shared';
+import { dayIn, formatMoney, type CurrencyReport, type Lang, type Order, type Product, type ReportAmounts, type ReportChoices, type ReportFilters, type ReportGroup, type SalesReport, type T } from '@ologic/shared';
 import { paidAt } from './invoice';
 import { createPdf, type Column, type Company } from './pdf';
 
@@ -7,7 +7,32 @@ import { createPdf, type Column, type Company } from './pdf';
 const SOLD = new Set(['paid', 'ready', 'shipped', 'done']);
 const ONLINE = { stripe: 'Stripe', paypal: 'PayPal', square: 'Square' } as const;
 
-export interface ReportOptions { from: string; to: string; group: ReportGroup; timeZone: string }
+export interface ReportOptions {
+  from: string;
+  to: string;
+  group: ReportGroup;
+  timeZone: string;
+  /** Identifiant d'un produit, toutes variantes comprises. */
+  product?: string;
+  /** Catégorie actuelle du produit : la commande ne la garde pas. */
+  category?: string;
+  /** Libellé du mode de paiement. */
+  payment?: string;
+}
+
+const paymentLabel = ({ payment }: Order) => (payment.method === 'offline' ? payment.label : ONLINE[payment.method]);
+
+/** Les produits actuels et ceux, supprimés depuis, qui figurent dans une commande. */
+export function reportChoices(orders: Order[], products: Product[]): ReportChoices {
+  const sold = orders.filter((o) => SOLD.has(o.status));
+  const names = new Map([...sold.flatMap((o) => o.lines.map((l) => [l.productId, l.name] as const)), ...products.map((p) => [p._id, p.name] as const)]);
+  const sorted = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  return {
+    products: [...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'fr')),
+    categories: sorted(products.map((p) => p.category)),
+    payments: sorted(sold.map(paymentLabel)),
+  };
+}
 
 const amounts = (): ReportAmounts => ({ sales: 0, cost: 0, profit: 0 });
 const entry = <V>(map: Map<string, V>, key: string, create: () => V): V => map.get(key) ?? map.set(key, create()).get(key)!;
@@ -24,14 +49,17 @@ function currencyAccumulator(currency: string) {
 }
 
 /** Les commandes payées entre `from` et `to` inclus, au jour du paiement dans le fuseau du site. */
-export function salesReport(orders: Order[], products: Product[], { from, to, group, timeZone }: ReportOptions): SalesReport {
+export function salesReport(orders: Order[], products: Product[], { from, to, group, timeZone, product, category, payment: method }: ReportOptions): SalesReport {
   const current = new Map(products.map((p) => [p._id, p]));
+  const byItem = Boolean(product || category);
+  const wanted = (id: string) => (!product || id === product) && (!category || current.get(id)?.category === category);
   const found = new Map<string, ReturnType<typeof currencyAccumulator>>();
   const sold = orders
     .flatMap((o) => {
       const at = SOLD.has(o.status) ? paidAt(o) : null;
       const day = at ? dayIn(timeZone, new Date(at)) : '';
-      return day && day >= from && day <= to ? [{ o, day }] : [];
+      const kept = day && day >= from && day <= to && (!method || paymentLabel(o) === method) && (!byItem || o.lines.some((l) => wanted(l.productId)));
+      return kept ? [{ o, day }] : [];
     })
     .sort((a, b) => a.day.localeCompare(b.day));
 
@@ -39,16 +67,18 @@ export function salesReport(orders: Order[], products: Product[], { from, to, gr
     const c = entry(found, o.currency, () => currencyAccumulator(o.currency));
     const { summary } = c;
     const period = entry(c.periods, group === 'month' ? day.slice(0, 7) : day, () => ({ ...amounts(), period: group === 'month' ? day.slice(0, 7) : day, orders: 0, total: 0 }));
-    const label = o.payment.method === 'offline' ? o.payment.label : ONLINE[o.payment.method];
+    const label = paymentLabel(o);
     const payment = entry(c.payments, label, () => ({ label, orders: 0, total: 0 }));
     for (const x of [summary, period, payment]) {
       x.orders++;
-      x.total += o.totals.total;
+      if (!byItem) x.total += o.totals.total;
     }
-    summary.subtotal += o.totals.subtotal;
-    summary.discount += o.totals.discount;
-    summary.shipping += o.totals.shipping;
-    for (const x of o.totals.taxes) entry(c.taxes, `${x.name}|${x.rate}`, () => ({ name: x.name, rate: x.rate, amount: 0 })).amount += x.amount;
+    if (!byItem) {
+      summary.subtotal += o.totals.subtotal;
+      summary.discount += o.totals.discount;
+      summary.shipping += o.totals.shipping;
+      for (const x of o.totals.taxes) entry(c.taxes, `${x.name}|${x.rate}`, () => ({ name: x.name, rate: x.rate, amount: 0 })).amount += x.amount;
+    }
 
     // Le rabais est réparti au prorata; les arrondis cumulés gardent le total exact.
     let gross = 0;
@@ -58,6 +88,12 @@ export function salesReport(orders: Order[], products: Product[], { from, to, gr
       const upTo = o.totals.subtotal ? Math.round((o.totals.discount * gross) / o.totals.subtotal) : 0;
       const sales = l.unitPrice * l.qty - (upTo - taken);
       taken = upTo;
+      // Après le prorata, qui porte sur toute la commande.
+      if (!wanted(l.productId)) continue;
+      if (byItem) {
+        summary.subtotal += l.unitPrice * l.qty;
+        summary.discount += l.unitPrice * l.qty - sales;
+      }
 
       const product = current.get(l.productId);
       // Commande sans coûtant figé : celui d'aujourd'hui, à titre d'estimation.
@@ -83,8 +119,13 @@ export function salesReport(orders: Order[], products: Product[], { from, to, gr
     }
   }
 
+  const filters: ReportFilters = {
+    ...(product ? { product: reportChoices(orders, products).products.find((p) => p.value === product)?.label ?? product } : {}),
+    ...(category ? { category } : {}),
+    ...(method ? { payment: method } : {}),
+  };
   return {
-    from, to, group,
+    from, to, group, filters,
     currencies: [...found.values()].map(({ currency, summary, taxes, products: rows, periods, payments }) => ({
       currency,
       summary: { ...summary, taxes: [...taxes.values()] },
@@ -98,20 +139,24 @@ export function salesReport(orders: Order[], products: Product[], { from, to, gr
 export interface ReportTable { title: string; head: string[]; rows: string[][]; widths: number[] }
 
 /** `money` rend un nombre simple pour le CSV, un montant avec devise pour le PDF. */
-export function reportTables(c: CurrencyReport, group: ReportGroup, t: T, money: (cents: number) => string, number: (value: number) => string = String): ReportTable[] {
+export function reportTables(c: CurrencyReport, { group, filters }: Pick<SalesReport, 'group' | 'filters'>, t: T, money: (cents: number) => string, number: (value: number) => string = String): ReportTable[] {
   const s = c.summary;
   const margin = s.sales > s.unknownSales ? `${number(Math.round((1000 * s.profit) / (s.sales - s.unknownSales)) / 10)} %` : '';
-  return [
+  const byItem = Boolean(filters.product || filters.category);
+  // Un filtre par article retire les montants qui portent sur la commande entière.
+  const whole = <V>(...values: V[]) => (byItem ? [] : values);
+  const tables: ReportTable[] = [
     {
       title: t('Sommaire'), head: [t('Élément'), t('Montant')], widths: [3, 1],
       rows: [
         [t('Commandes'), String(s.orders)],
+        ...(byItem ? [[t('Quantité vendue'), String(c.products.reduce((n, p) => n + p.quantity, 0))]] : []),
         [t('Sous-total'), money(s.subtotal)],
         [t('Rabais'), money(s.discount)],
         [t('Ventes après rabais'), money(s.sales)],
-        [t('Frais de livraison'), money(s.shipping)],
+        ...whole([t('Frais de livraison'), money(s.shipping)]),
         ...s.taxes.map((x) => [`${x.name} (${number(x.rate)} %)`, money(x.amount)]),
-        [t('Total encaissé'), money(s.total)],
+        ...whole([t('Total encaissé'), money(s.total)]),
         [t('Coûtant'), money(s.cost)],
         ...(s.estimatedCost ? [[t('dont coûtant estimé'), money(s.estimatedCost)]] : []),
         ...(s.unknownSales ? [[t('Ventes sans coûtant, exclues du profit'), money(s.unknownSales)]] : []),
@@ -124,31 +169,37 @@ export function reportTables(c: CurrencyReport, group: ReportGroup, t: T, money:
       rows: c.products.map((p) => [`${p.name}${p.estimated ? ' *' : ''}`, String(p.quantity), money(p.sales), money(p.cost), p.unknownSales === p.sales && p.sales ? '—' : money(p.profit)]),
     },
     {
-      title: group === 'month' ? t('Par mois') : t('Par jour'), head: [t('Période'), t('Commandes'), t('Total encaissé'), t('Ventes'), t('Coûtant'), t('Profit')], widths: [2, 1.5, 2, 2, 2, 2],
-      rows: c.periods.map((p) => [p.period, String(p.orders), money(p.total), money(p.sales), money(p.cost), money(p.profit)]),
+      title: group === 'month' ? t('Par mois') : t('Par jour'), head: [t('Période'), t('Commandes'), ...whole(t('Total encaissé')), t('Ventes'), t('Coûtant'), t('Profit')], widths: [2, 1.5, ...whole(2), 2, 2, 2],
+      rows: c.periods.map((p) => [p.period, String(p.orders), ...whole(money(p.total)), money(p.sales), money(p.cost), money(p.profit)]),
     },
-    {
+    ...whole<ReportTable>({
       title: t('Par mode de paiement'), head: [t('Paiement'), t('Commandes'), t('Total encaissé')], widths: [3, 1, 1],
       rows: c.payments.map((p) => [p.label, String(p.orders), money(p.total)]),
-    },
+    }),
   ];
+  return tables;
 }
+
+/** « Produit : Planche », une ligne par filtre actif. */
+const filterLines = ({ product, category, payment }: ReportFilters, t: T) =>
+  [[t('Produit'), product], [t('Catégorie'), category], [t('Paiement'), payment]].flatMap(([name, value]) => (value ? [`${name} : ${value}`] : []));
 
 export function reportCsvRows(report: SalesReport, t: T): unknown[][] {
   const money = (cents: number) => (cents / 100).toFixed(2);
   return [
     [t('Rapport des ventes'), report.from, report.to],
-    ...report.currencies.flatMap((c) => reportTables(c, report.group, t, money).flatMap((table) => [[], [`${table.title} (${c.currency})`], table.head, ...table.rows])),
+    ...filterLines(report.filters, t).map((line) => [line]),
+    ...report.currencies.flatMap((c) => reportTables(c, report, t, money).flatMap((table) => [[], [`${table.title} (${c.currency})`], table.head, ...table.rows])),
   ];
 }
 
 export function reportPdf(report: SalesReport, from: Company, lang: Lang, t: T): Promise<Buffer> {
   const title = t('Rapport des ventes');
   const pdf = createPdf(title, lang);
-  pdf.header(from, title, [t('Du {from} au {to}', { from: report.from, to: report.to })]);
+  pdf.header(from, title, [t('Du {from} au {to}', { from: report.from, to: report.to }), ...filterLines(report.filters, t)]);
   if (!report.currencies.length) pdf.text(t('Aucune vente sur cette période.'));
   for (const c of report.currencies) {
-    for (const table of reportTables(c, report.group, t, (cents) => formatMoney(cents, c.currency, lang), (value) => value.toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA'))) {
+    for (const table of reportTables(c, report, t, (cents) => formatMoney(cents, c.currency, lang), (value) => value.toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA'))) {
       // Un titre ne reste pas seul au bas d'une page.
       pdf.room(80);
       pdf.space();
@@ -159,6 +210,7 @@ export function reportPdf(report: SalesReport, from: Company, lang: Lang, t: T):
       pdf.table(columns, table.rows);
     }
     pdf.space(8);
+    if (report.filters.product || report.filters.category) pdf.text(t('Les taxes et la livraison portent sur la commande entière : elles sont exclues d’un rapport filtré par article.'), { grey: true, size: 8 });
     if (c.products.some((p) => p.estimated)) pdf.text(t('* Coûtant estimé d’après la fiche produit actuelle.'), { grey: true, size: 8 });
   }
   return pdf.end();
