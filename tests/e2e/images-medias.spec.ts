@@ -67,3 +67,25 @@ test('une image copiée se colle dans les médias sans passer par un fichier', a
   await expect(admin.locator('figure', { hasText: /image-collee-[\d-]+\.png/ })).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('les médias se renomment et se classent dans des dossiers', async ({ admin, ready, problems }) => {
+  const res = await admin.request.post(`${ready.url}/api/media`, { multipart: { file: { name: 'brut.png', mimeType: 'image/png', buffer: PNG } } });
+  expect(res.ok()).toBe(true);
+  await admin.goto(`${ready.url}/admin/medias`);
+
+  await admin.getByRole('button', { name: 'Renommer brut.png' }).click();
+  await admin.getByRole('dialog').getByLabel('Nouveau nom').fill('Affiche');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Renommer' }).click();
+  await expect(admin.locator('figure', { hasText: 'Affiche.png' })).toBeVisible();
+
+  await admin.getByRole('button', { name: 'Nouveau dossier' }).click();
+  await admin.getByRole('dialog').getByLabel('Nom du dossier').fill('Affiches');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
+  await admin.getByRole('button', { name: /^Tous/ }).click();
+  await admin.getByLabel('Sélectionner Affiche.png').check();
+  await admin.getByRole('combobox', { name: 'Déplacer vers' }).selectOption({ label: 'Affiches' });
+  await expect(admin.getByText('Fichiers déplacés : 1')).toBeVisible();
+  await admin.getByRole('button', { name: /^Affiches/ }).click();
+  await expect(admin.locator('figure')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});

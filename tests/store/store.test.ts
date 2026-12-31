@@ -81,6 +81,21 @@ describe('contrat du stockage', () => {
   });
 });
 
+describe('nom et métadonnées d’un fichier', () => {
+  it('se changent sans toucher au contenu, avec les trois stockages', async () => {
+    for (const store of [await newDb(), await openFiles(newDir()), await openSqlite(newFile())]) {
+      await upload(store, 'image-1', 'contenu');
+      await store.media.update('image-1', { filename: 'neuf.png' });
+      await store.media.update('image-1', { metadata: { contentType: 'image/png', folder: 'd1' } });
+      const [file] = await store.media.find({ _id: 'image-1' }).toArray();
+      expect(file).toMatchObject({ filename: 'neuf.png', metadata: { contentType: 'image/png', folder: 'd1' } });
+      expect((await readFile(store.media, 'image-1')).toString()).toBe('contenu');
+      await expect(store.media.update('absent', { filename: 'x' })).rejects.toThrow();
+      await store.close();
+    }
+  });
+});
+
 describe('stockage en fichiers', () => {
   it('retrouve les documents et les fichiers après une réouverture', async () => {
     const dir = newDir();

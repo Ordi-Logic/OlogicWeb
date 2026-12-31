@@ -16,7 +16,7 @@ export const zExport = z.object({
   data: z.object({
     settings: z.record(z.string(), z.unknown()).optional(),
     ...(Object.fromEntries(TRANSFER_COLLECTIONS.map((c) => [c, zDocs])) as Record<TransferCollection, typeof zDocs>),
-    media: z.array(z.object({ _id: z.string(), filename: z.string().max(300), contentType: z.string(), data: z.base64() })).max(5000).optional(),
+    media: z.array(z.object({ _id: z.string(), filename: z.string().max(300), contentType: z.string(), data: z.base64(), folder: z.string().max(100).optional() })).max(5000).optional(),
   }),
 });
 export type ExportFile = z.infer<typeof zExport>;

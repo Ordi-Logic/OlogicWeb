@@ -607,7 +607,15 @@ export interface PublicUser {
   /** Langue d'interface choisie; absente : celle du navigateur. */
   language?: 'fr' | 'en';
 }
+/** Dossier de la médiathèque : un seul niveau. Son nom ne figure pas dans l'adresse des fichiers. */
+export interface MediaFolder {
+  _id: string;
+  name: string;
+}
+
 export interface MediaItem {
+  /** Identifiant du dossier; absent : à la racine. */
+  folder?: string;
   /** Nombre de remplacements du contenu; absent pour un fichier jamais remplacé. */
   version?: number;
   _id: string;

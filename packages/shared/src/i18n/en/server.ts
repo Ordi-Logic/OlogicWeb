@@ -461,4 +461,6 @@ export const server = {
   "Déjà remis : {n} sur {total}.": "Already handed out: {n} of {total}.",
   "Il n’y a aucune remise à annuler.": "There is no handout to undo.",
   "Cette commande n’est pas payée.": "This order is not paid.",
+  "Un dossier porte déjà ce nom": "A folder already has this name",
+  "Dossier": "Folder",
 };

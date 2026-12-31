@@ -17,6 +17,11 @@ const bucket = (db: Db, name: string): Bucket => {
     openDownloadStream: (id) => b.openDownloadStream(id as never),
     delete: (id) => b.delete(id as never),
     setUploadDate,
+    update: async (id, { filename, metadata }) => {
+      const set = { ...(filename !== undefined && { filename }), ...(metadata !== undefined && { metadata }) };
+      const { matchedCount } = await db.collection(`${name}.files`).updateOne({ _id: id as never }, { $set: set });
+      if (!matchedCount) throw new Error(`Fichier introuvable : ${id}`);
+    },
     // GridFS ne sait pas remplacer : une copie du nouveau contenu reste visible tant que le fichier n'est pas réécrit.
     replace: async (id, content, metadata) => {
       const [file] = await b.find({ _id: id as never }).toArray();

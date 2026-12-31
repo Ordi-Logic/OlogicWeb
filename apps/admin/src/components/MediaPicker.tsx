@@ -1,7 +1,7 @@
 import { FilePlus, FileText, ImagePlus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { MediaItem } from '@ologic/shared';
+import type { MediaFolder, MediaItem } from '@ologic/shared';
 import { api, useApi, useCan } from '../api';
 import { Button, Empty, Field, Loader, Modal, showError } from '../ui';
 import { tr } from '../i18n';
@@ -23,8 +23,22 @@ export const ACCEPTED_SIZE = 15 * 1024 * 1024;
 /** Nombre de fichiers que le serveur accepte par envoi. */
 const BATCH = 20;
 
+/** Filtre par dossier des listes de choix : '' montre tout. Masqué tant qu'aucun dossier n'existe. */
+function useFolderFilter() {
+  const folders = useApi<MediaFolder[]>('media-folders').data ?? [];
+  const [chosen, setChosen] = useState('');
+  const folder = folders.some((f) => f._id === chosen) ? chosen : '';
+  const select = folders.length > 0 && (
+    <select className="folder-filter" aria-label={tr('Dossier')} value={folder} onChange={(e) => setChosen(e.target.value)}>
+      <option value="">{tr('Tous les dossiers')}</option>
+      {folders.map((f) => <option key={f._id} value={f._id}>{f.name}</option>)}
+    </select>
+  );
+  return { folder: folder || undefined, select, inFolder: (m: MediaItem) => !folder || m.folder === folder };
+}
+
 /** Envoi commun au bouton et au glisser-déposer. */
-function useUpload(kind: MediaKind, onDone?: (items: MediaItem[]) => void) {
+function useUpload(kind: MediaKind, onDone?: (items: MediaItem[]) => void, folder?: string) {
   const client = useQueryClient();
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
@@ -32,7 +46,7 @@ function useUpload(kind: MediaKind, onDone?: (items: MediaItem[]) => void) {
       for (let i = 0; i < files.length; i += BATCH) {
         const form = new FormData();
         for (const f of files.slice(i, i + BATCH)) form.append('file', f);
-        saved.push(...(await api.post<MediaItem[]>('/api/media', form)));
+        saved.push(...(await api.post<MediaItem[]>(folder ? `/api/media?folder=${encodeURIComponent(folder)}` : '/api/media', form)));
       }
       return saved;
     },
@@ -48,9 +62,9 @@ function useUpload(kind: MediaKind, onDone?: (items: MediaItem[]) => void) {
   return { send, busy: upload.isPending };
 }
 
-export function UploadButton({ kind = 'image', onDone }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void }) {
+export function UploadButton({ kind = 'image', onDone, folder }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void; folder?: string }) {
   const input = useRef<HTMLInputElement>(null);
-  const { send, busy } = useUpload(kind, onDone);
+  const { send, busy } = useUpload(kind, onDone, folder);
   return (
     <>
       <input ref={input} type="file" accept={ACCEPT[kind]} multiple hidden
@@ -75,9 +89,9 @@ const named = (f: File) => {
 };
 
 /** Zone où déposer des fichiers depuis l'ordinateur, ou coller une image copiée. */
-export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void; children: ReactNode }) {
+export function DropZone({ kind = 'image', onDone, folder, children }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void; folder?: string; children: ReactNode }) {
   const canUpload = useCan('ecriture');
-  const { send, busy } = useUpload(kind, onDone);
+  const { send, busy } = useUpload(kind, onDone, folder);
   const [over, setOver] = useState(false);
   // Un fichier lâché à côté de la zone serait sinon ouvert par le navigateur, qui quitterait l'administration.
   useEffect(() => {
@@ -116,13 +130,16 @@ export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKin
 export function MediaPicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
   const media = useApi<MediaItem[]>('media');
   const canUpload = useCan('ecriture');
+  const { folder, select, inFolder } = useFolderFilter();
+  const images = media.data?.filter((m) => isImage(m) && inFolder(m)) ?? [];
   const tile = (m: { _id: string; url: string; filename: string; version?: number }) => (
     <button key={m._id} type="button" className="media-tile" onClick={() => onPick(m.url)}><img src={freshUrl(m)} alt="" loading="lazy" /><span>{m.filename}</span></button>
   );
   return (
-    <Modal title={tr('Choisir une image')} wide onClose={onClose} footer={canUpload && <UploadButton onDone={(items) => onPick(items[0].url)} />}>
-      <DropZone onDone={(items) => onPick(items[0].url)}>
-        <Loader query={media}>{() => (media.data!.some(isImage) ? <div className="media-grid">{media.data!.filter(isImage).map(tile)}</div> : <Empty>{tr('Aucune image téléversée pour l\'instant.')}</Empty>)}</Loader>
+    <Modal title={tr('Choisir une image')} wide onClose={onClose} footer={canUpload && <UploadButton folder={folder} onDone={(items) => onPick(items[0].url)} />}>
+      {select}
+      <DropZone folder={folder} onDone={(items) => onPick(items[0].url)}>
+        <Loader query={media}>{() => (images.length ? <div className="media-grid">{images.map(tile)}</div> : <Empty>{tr('Aucune image téléversée pour l\'instant.')}</Empty>)}</Loader>
       </DropZone>
       <h3>{tr('Images d\'exemple')}</h3>
       <div className="media-grid">{DEMO.map(tile)}</div>
@@ -152,10 +169,12 @@ export function ImageInput({ label, help, value, onChange }: { label: string; he
 function FilePicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
   const media = useApi<MediaItem[]>('media');
   const canUpload = useCan('ecriture');
-  const documents = media.data?.filter((m) => !isImage(m)) ?? [];
+  const { folder, select, inFolder } = useFolderFilter();
+  const documents = media.data?.filter((m) => !isImage(m) && inFolder(m)) ?? [];
   return (
-    <Modal title={tr('Choisir un document')} wide onClose={onClose} footer={canUpload && <UploadButton kind="file" onDone={(items) => onPick(items[0].url)} />}>
-      <DropZone kind="file" onDone={(items) => onPick(items[0].url)}>
+    <Modal title={tr('Choisir un document')} wide onClose={onClose} footer={canUpload && <UploadButton kind="file" folder={folder} onDone={(items) => onPick(items[0].url)} />}>
+      {select}
+      <DropZone kind="file" folder={folder} onDone={(items) => onPick(items[0].url)}>
         <Loader query={media}>{() => (documents.length ? (
           <div className="media-grid">
             {documents.map((m) => <button key={m._id} type="button" className="media-tile" onClick={() => onPick(m.url)}><FileText size={40} aria-hidden /><span>{m.filename}</span></button>)}

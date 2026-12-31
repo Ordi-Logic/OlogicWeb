@@ -146,6 +146,11 @@ async function bucket(root: string, name: string): Promise<Bucket> {
         await rename(tmp, path(file, 'bin'));
         await saveMeta(file, copy({ ...doc, length: content.length, metadata: metadata ?? doc.metadata }));
       }),
+    update: (id, { filename, metadata }) =>
+      serial(async () => {
+        const { file, doc } = get(id);
+        await saveMeta(file, copy({ ...doc, filename: filename ?? doc.filename, metadata: metadata ?? doc.metadata }));
+      }),
     setUploadDate: (id, uploadDate) =>
       serial(async () => {
         const { file, doc } = get(id);

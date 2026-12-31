@@ -26,6 +26,7 @@ function bucket(db: DatabaseSync, name: string): Bucket {
   const read = db.prepare('SELECT content FROM files WHERE bucket = ? AND id = ?');
   const remove = db.prepare('DELETE FROM files WHERE bucket = ? AND id = ?');
   const update = db.prepare('UPDATE files SET content = ?, length = ?, metadata = COALESCE(?, metadata) WHERE bucket = ? AND id = ?');
+  const relabel = db.prepare('UPDATE files SET filename = COALESCE(?, filename), metadata = COALESCE(?, metadata) WHERE bucket = ? AND id = ?');
   const redate = db.prepare('UPDATE files SET uploadDate = ? WHERE bucket = ? AND id = ?');
   const missing = (id: string) => new Error(`Fichier introuvable : ${id}`);
   const metadataText = (metadata?: Doc) => (metadata === undefined ? null : stringify(copy(metadata)));
@@ -74,6 +75,10 @@ function bucket(db: DatabaseSync, name: string): Bucket {
     replace: (id, content, metadata) =>
       serial(async () => {
         if (!update.run(content, content.length, metadataText(metadata), name, id).changes) throw missing(id);
+      }),
+    update: (id, { filename, metadata }) =>
+      serial(async () => {
+        if (!relabel.run(filename ?? null, metadataText(metadata), name, id).changes) throw missing(id);
       }),
     setUploadDate: (id, date) =>
       serial(async () => {

@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { AiConfigInput, AiEntry, AiProviderKind, Order, Product, Promo, ShopSettings, Mailing, Activity, Registration, Lang, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { AiConfigInput, AiEntry, AiProviderKind, Order, Product, Promo, ShopSettings, Mailing, Activity, Registration, Lang, MediaFolder, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux trois modes (MongoDB, fichiers et SQLite). Seules les opérations dont le CMS se sert sont
@@ -114,6 +114,8 @@ export interface Bucket {
   delete(id: string): Promise<void>;
   /** Change le contenu d'un fichier, qui garde son identifiant, son nom et sa date; sans `metadata`, les siennes aussi. */
   replace(id: string, content: Buffer, metadata?: Doc): Promise<void>;
+  /** Change le nom ou les métadonnées d'un fichier, sans toucher à son contenu. */
+  update(id: string, changes: { filename?: string; metadata?: Doc }): Promise<void>;
   /** Sert à la migration, qui doit conserver l'ordre des fichiers. */
   setUploadDate(id: string, date: Date): Promise<void>;
 }
@@ -157,6 +159,7 @@ export interface Store {
   users: Collection<UserDoc>;
   sessions: Collection<SessionDoc>;
   media: Bucket;
+  mediaFolders: Collection<MediaFolder>;
   backups: Bucket;
   variants: Bucket;
   shopFiles: Bucket;
@@ -178,6 +181,7 @@ export function withCollections(core: Core): Store {
   return {
     ...core,
     settings: core.collection('settings'),
+    mediaFolders: core.collection('mediaFolders'),
     pages: core.collection('pages'),
     posts: core.collection('posts'),
     themes: core.collection('themes'),

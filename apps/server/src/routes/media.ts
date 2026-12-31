@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { IMAGE_WIDTHS, newId, type MediaItem } from '@ologic/shared';
+import { IMAGE_WIDTHS, newId, type MediaFolder, type MediaItem } from '@ologic/shared';
+import { z } from 'zod';
 import type { Store, StoredFile } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
 import { imageSize, versionOf, type Images } from '../images';
@@ -40,14 +41,24 @@ export function sniffFile(b: Buffer, filename: string): { type: string; ext: str
   return b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) && Object.hasOwn(ARCHIVES, ext) ? { type: ARCHIVES[ext], ext } : null;
 }
 
-export async function saveMedia(store: Store, id: string, filename: string, content: Buffer): Promise<void> {
+/** Nom sans caractères gênants; l'extension vient du type réel du fichier, jamais de la saisie. */
+const fileName = (base: string, ext: string) => `${base.normalize('NFC').replace(/[^\p{L}\p{N} _-]+/gu, '-').trim().slice(0, 120) || 'fichier'}.${ext}`;
+
+/** Métadonnées placées dans un dossier, ou retirées de tout dossier. */
+function inFolder(metadata: Record<string, unknown> = {}, folder: string | null) {
+  const next: Record<string, unknown> = { ...metadata, folder };
+  if (!folder) delete next.folder;
+  return next;
+}
+
+export async function saveMedia(store: Store, id: string, filename: string, content: Buffer, folder?: string): Promise<void> {
   if (content.length > MAX_MEDIA) throw new HttpError(413, 'Fichier trop volumineux (maximum 15 Mo)');
   const kind = sniffFile(content, filename);
   if (!kind) throw new HttpError(400, "« {filename} » n'est pas un fichier accepté (image JPEG, PNG, GIF, WebP ou AVIF ; document PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP ou ZIP)", undefined, { filename });
-  const name = `${filename.replace(/\.[^.]*$/, '').normalize('NFC').replace(/[^\p{L}\p{N} _-]+/gu, '-').slice(0, 120) || 'fichier'}.${kind.ext}`;
+  const name = fileName(filename.replace(/\.[^.]*$/, ''), kind.ext);
   const size = kind.type.startsWith('image/') ? await imageSize(content) : null;
   await new Promise<void>((resolve, reject) => {
-    const up = store.media.openUploadStreamWithId(id, name, { metadata: { contentType: kind.type, ...(size ? { width: size[0], height: size[1] } : {}) } });
+    const up = store.media.openUploadStreamWithId(id, name, { metadata: { contentType: kind.type, ...(size ? { width: size[0], height: size[1] } : {}), ...(folder ? { folder } : {}) } });
     up.on('finish', () => resolve()).on('error', reject);
     up.end(content);
   });
@@ -61,7 +72,7 @@ export async function readFile(bucket: Store['media'], id: string): Promise<Buff
 
 export const mediaItem = (f: StoredFile): MediaItem => {
   const id = String(f._id);
-  return { _id: id, filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), size: f.length, uploadedAt: f.uploadDate.toISOString(), version: versionOf(f) || undefined, url: `/media/${id}/${encodeURIComponent(f.filename).replace(/[()']/g, '-')}` };
+  return { _id: id, filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), size: f.length, uploadedAt: f.uploadDate.toISOString(), version: versionOf(f) || undefined, folder: f.metadata?.folder ? String(f.metadata.folder) : undefined, url: `/media/${id}/${encodeURIComponent(f.filename).replace(/[()']/g, '-')}` };
 };
 
 export function registerMedia(app: FastifyInstance, store: Store, images: Images, backups: Backups) {
@@ -72,14 +83,73 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
 
   app.get('/api/media/usage', { config: { access: 'lecture' } }, () => mediaUsage(store));
 
-  app.post('/api/media', { config: { access: 'ecriture' } }, async (req) => {
+  const zFolderName = z.object({ name: z.string().trim().min(1).max(100) });
+  const folderExists = async (id: string) => {
+    if (!(await store.mediaFolders.findOne({ _id: id }))) throw notFound('Dossier');
+  };
+  const nameFree = async (name: string, id?: string) => {
+    const same = (await store.mediaFolders.find().toArray()).some((f) => f._id !== id && f.name.toLowerCase() === name.toLowerCase());
+    if (same) throw new HttpError(409, 'Un dossier porte déjà ce nom');
+  };
+
+  app.get('/api/media-folders', { config: { access: 'lecture' } }, async () => (await store.mediaFolders.find().toArray()).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })));
+
+  app.post('/api/media-folders', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+    const { name } = zFolderName.parse(req.body);
+    await nameFree(name);
+    const folder: MediaFolder = { _id: newId(), name };
+    await store.mediaFolders.insertOne({ ...folder });
+    return folder;
+  }));
+
+  app.put<{ Params: { id: string } }>('/api/media-folders/:id', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+    const { name } = zFolderName.parse(req.body);
+    await folderExists(req.params.id);
+    await nameFree(name, req.params.id);
+    const folder: MediaFolder = { _id: req.params.id, name };
+    await store.mediaFolders.replaceOne({ _id: folder._id }, { ...folder });
+    return folder;
+  }));
+
+  // Les fichiers ne sont pas supprimés avec leur dossier : ils reviennent à la racine.
+  app.delete<{ Params: { id: string } }>('/api/media-folders/:id', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+    await folderExists(req.params.id);
+    for (const file of await store.media.find().toArray()) {
+      if (file.metadata?.folder !== req.params.id) continue;
+      await store.media.update(String(file._id), { metadata: inFolder(file.metadata, null) });
+    }
+    await store.mediaFolders.deleteOne({ _id: req.params.id });
+    return { ok: true };
+  }));
+
+  // Nom et dossier. L'identifiant ne change pas : les adresses déjà citées dans le contenu restent bonnes.
+  app.put<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+    const { name, folder } = z.object({ name: z.string().trim().min(1).max(200).optional(), folder: z.string().nullable().optional() }).parse(req.body);
+    const [file] = await store.media.find({ _id: req.params.id }).toArray();
+    if (!file) throw notFound('Fichier');
+    if (folder) await folderExists(folder);
+    const changes: { filename?: string; metadata?: Record<string, unknown> } = {};
+    if (name) {
+      const ext = /\.([a-z0-9]+)$/i.exec(file.filename)?.[1] ?? '';
+      // L'extension retapée ne doit pas être doublée.
+      changes.filename = fileName(name.toLowerCase().endsWith(`.${ext}`) ? name.slice(0, -ext.length - 1) : name, ext);
+    }
+    if (folder !== undefined) changes.metadata = inFolder(file.metadata, folder);
+    if (Object.keys(changes).length) await store.media.update(req.params.id, changes);
+    const [saved] = await store.media.find({ _id: req.params.id }).toArray();
+    return mediaItem(saved);
+  }));
+
+  app.post<{ Querystring: { folder?: string } }>('/api/media', { config: { access: 'ecriture' } }, async (req) => {
+    const { folder } = req.query;
+    if (folder) await folderExists(folder);
     const saved: MediaItem[] = [];
     const { keepPhotoMetadata } = await getSettings(store);
     for await (const part of req.files({ limits: { fileSize: MAX_MEDIA, files: 20 } })) {
       const id = newId();
       const content = await part.toBuffer();
       const type = sniffImage(content)?.type;
-      await saveMedia(store, id, part.filename || 'fichier', type && !keepPhotoMetadata ? await stripMetadata(content, type) : content);
+      await saveMedia(store, id, part.filename || 'fichier', type && !keepPhotoMetadata ? await stripMetadata(content, type) : content, folder);
       const [file] = await store.media.find({ _id: id }).toArray();
       saved.push(mediaItem(file));
     }
@@ -101,7 +171,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
       if (kind.type.startsWith('image/') && !(await getSettings(store)).keepPhotoMetadata) content = await stripMetadata(content, kind.type);
       const size = kind.type.startsWith('image/') ? await imageSize(content) : null;
       await images.remove(req.params.id);
-      await store.media.replace(req.params.id, content, { contentType: kind.type, ...(size ? { width: size[0], height: size[1] } : {}), version: versionOf(file) + 1 });
+      await store.media.replace(req.params.id, content, { contentType: kind.type, ...(size ? { width: size[0], height: size[1] } : {}), version: versionOf(file) + 1, ...(file.metadata?.folder ? { folder: file.metadata.folder } : {}) });
       const [saved] = await store.media.find({ _id: req.params.id }).toArray();
       return mediaItem(saved);
     });

@@ -212,6 +212,15 @@ button.media-tile:hover { border-color: var(--grid); }
 .media-tile figcaption small { display: block; }
 .media-tile .media-uses { display: block; padding: 0 10px 6px; border: 0; background: none; font: inherit; color: var(--ink-2); }
 .media-tile button.media-uses { cursor: pointer; text-decoration: underline; }
+.media-tile { position: relative; }
+.media-pick { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.folder-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.folder-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--control); border-radius: 999px; background: var(--paper); color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.folder-chip[aria-pressed="true"] { border-color: var(--grid); background: var(--field); font-weight: 600; }
+.folder-chip small { color: var(--ink-2); }
+.media-selection { margin-bottom: 12px; flex-wrap: wrap; }
+.media-selection select { width: auto; }
+.folder-filter { width: auto; margin-bottom: 12px; }
 .media-filter { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 12px; }
 .image-input img { max-width: 100%; max-height: 110px; border-radius: 4px; display: block; margin-bottom: 6px; }
 .slot-preview { max-width: 100%; max-height: 110px; border-radius: 4px; display: block; }

@@ -60,7 +60,8 @@ export async function exportData(store: Store, scope: 'site' | TransferCollectio
     const used = new Set([...JSON.stringify(data).matchAll(/\/media\/([A-Za-z0-9-]+)\//g)].map((m) => m[1]));
     const files = await store.media.find(scope === 'site' ? {} : { _id: { $in: [...used] } }).toArray();
     data.media = [];
-    for (const f of files) (data.media as unknown[]).push({ _id: String(f._id), filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), data: (await readFile(store.media, String(f._id))).toString('base64') });
+    const folders = new Map((await store.mediaFolders.find().toArray()).map((f) => [f._id, f.name]));
+    for (const f of files) (data.media as unknown[]).push({ _id: String(f._id), filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), data: (await readFile(store.media, String(f._id))).toString('base64'), folder: folders.get(String(f.metadata?.folder)) });
   }
   return { format: FORMAT, formatVersion: FORMAT_VERSION, scope, exportedAt: new Date().toISOString(), data } as ExportFile;
 }
@@ -138,9 +139,18 @@ export async function planImport(store: Store, input: unknown): Promise<Plan> {
 
 export interface ImportOptions { mode: 'merge' | 'replace'; onConflict: 'overwrite' | 'skip' }
 
+/** Les dossiers d'un export sont désignés par leur nom : celui qui existe déjà est repris. */
+async function folderNamed(store: Store, name: string): Promise<string> {
+  const found = (await store.mediaFolders.find().toArray()).find((f) => f.name.toLowerCase() === name.toLowerCase());
+  if (found) return found._id;
+  const _id = newId();
+  await store.mediaFolders.insertOne({ _id, name });
+  return _id;
+}
+
 async function write(store: Store, plan: Plan, o: ImportOptions) {
   for (const m of plan.file.data.media ?? []) {
-    if (!(await store.media.find({ _id: m._id }).hasNext())) await saveMedia(store, m._id, m.filename, Buffer.from(m.data, 'base64'));
+    if (!(await store.media.find({ _id: m._id }).hasNext())) await saveMedia(store, m._id, m.filename, Buffer.from(m.data, 'base64'), m.folder ? await folderNamed(store, m.folder) : undefined);
   }
   const secrets = new Map((await store.dataSources.find().toArray()).map((s) => [s._id, s]));
   for (const [name, list] of plan.docs) {
