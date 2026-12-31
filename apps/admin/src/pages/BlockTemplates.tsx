@@ -21,7 +21,7 @@ function NewTemplate({ onClose }: { onClose: () => void }) {
 
 export function BlockTemplates() {
   const list = useApi<BlockTemplate[]>('blockTemplates');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const [creating, setCreating] = useState(false);
   const second = useSecondLang();
   const remove = useAction((id: string) => api.del(`/api/blockTemplates/${id}`), 'blockTemplates', 'editor');

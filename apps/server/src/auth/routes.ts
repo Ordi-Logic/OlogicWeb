@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { proRequired, type License } from '../license';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createT, LANGS, newId, zEmail, zPassword, zPhone, zRole } from '@ologic/shared';
+import { createT, LANGS, newId, zEmail, zPassword, zPhone, zRoles } from '@ologic/shared';
 import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
 import { memberMail, type Mailer } from '../mail';
@@ -33,8 +33,8 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   }
   const dummyHash = await hashPassword(randomBytes(16).toString('hex'));
 
-  const createUser = async (u: { name: string; email: string; password: string; role: UserDoc['role']; phone?: string }) => {
-    const user: UserDoc = { _id: newId(), name: u.name, email: u.email, ...(u.phone && { phone: u.phone }), role: u.role, passwordHash: await hashPassword(u.password), createdAt: new Date().toISOString(), lastLoginAt: null };
+  const createUser = async (u: { name: string; email: string; password: string; roles: UserDoc['roles']; phone?: string }) => {
+    const user: UserDoc = { _id: newId(), name: u.name, email: u.email, ...(u.phone && { phone: u.phone }), roles: u.roles, passwordHash: await hashPassword(u.password), createdAt: new Date().toISOString(), lastLoginAt: null };
     if (await store.users.findOne({ email: u.email })) throw new HttpError(409, 'Cette adresse courriel est déjà utilisée');
     await store.users.insertOne(user);
     return user;
@@ -51,7 +51,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       if (a.length !== b.length || !timingSafeEqual(a, b)) throw new HttpError(403, "Jeton d'installation invalide. Il est affiché dans la console du serveur.");
       await license.setTelemetry(body.telemetry);
       await seedSite(store, body.siteName);
-      const user = await createUser({ ...body, role: 'admin' });
+      const user = await createUser({ ...body, roles: ['admin'] });
       setupToken = null;
       await openSession(store, reply, user._id);
       return publicUser(user);
@@ -100,13 +100,13 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
 
   app.get('/api/auth/me', { config: { access: 'public' } }, async (req) => ({ user: req.user && publicUser(req.user) }));
 
-  app.put('/api/auth/language', { config: { access: 'porte' } }, async (req) => {
+  app.put('/api/auth/language', { config: { access: 'staff' } }, async (req) => {
     const { language } = z.object({ language: z.enum(LANGS) }).parse(req.body);
     await store.users.updateOne({ _id: req.user!._id }, { $set: { language } });
     return { ok: true };
   });
 
-  app.post('/api/auth/password', { config: { access: 'porte', ...limit } }, async (req) => {
+  app.post('/api/auth/password', { config: { access: 'staff', ...limit } }, async (req) => {
     const { current, password } = z.object({ current: z.string().max(200), password: zPassword }).parse(req.body);
     const user = req.user!;
     if (!(await verifyPassword(current, user.passwordHash))) throw new HttpError(400, 'Le mot de passe actuel est incorrect');
@@ -120,7 +120,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   const assertPassword = async (user: UserDoc, password: string) => {
     if (!(await verifyPassword(password, user.passwordHash))) throw new HttpError(400, 'Le mot de passe actuel est incorrect');
   };
-  const own = { config: { access: 'porte' as const, ...limit } };
+  const own = { config: { access: 'staff' as const, ...limit } };
 
   /** Propose un secret. Rien n'est enregistré tant qu'un premier code ne l'a pas confirmé. */
   app.post('/api/auth/totp/setup', own, async (req) => {
@@ -155,28 +155,29 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   /* ---------- Gestion des utilisateurs ---------- */
   const admin = { config: { access: 'admin' as const } };
   const assertAnotherAdmin = async (id: string) => {
-    if (!(await store.users.findOne({ role: 'admin', _id: { $ne: id } }))) throw new HttpError(409, 'Il doit rester au moins un administrateur');
+    if (!(await store.users.findOne({ roles: 'admin', _id: { $ne: id } }))) throw new HttpError(409, 'Il doit rester au moins un administrateur');
   };
 
   app.get('/api/users', admin, async () => (await store.users.find().sort({ name: 1 }).toArray()).map(publicUser));
 
   app.post('/api/users', admin, async (req) => {
-    const body = z.object({ name: zUserName, email: zEmail, password: zPassword, role: zRole, phone: zPhone.optional() }).parse(req.body);
-    if (body.role === 'membre') assertMembers();
+    const body = z.object({ name: zUserName, email: zEmail, password: zPassword, roles: zRoles, phone: zPhone.optional() }).parse(req.body);
+    if (body.roles.includes('membre')) assertMembers();
     return publicUser(await lock(() => createUser(body)));
   });
 
   app.put<{ Params: { id: string } }>('/api/users/:id', admin, async (req) => {
     const { id } = req.params;
-    const body = z.object({ name: zUserName, email: zEmail, role: zRole, password: z.union([zPassword, z.literal('')]).default(''), phone: zPhone.optional() }).parse(req.body);
+    const body = z.object({ name: zUserName, email: zEmail, roles: zRoles, password: z.union([zPassword, z.literal('')]).default(''), phone: zPhone.optional() }).parse(req.body);
     return lock(async () => {
       const user = await store.users.findOne({ _id: id });
       if (!user) throw notFound('Utilisateur');
-      if (body.role !== 'admin') await assertAnotherAdmin(id);
-      if (body.role === 'membre' && user.role !== 'membre') assertMembers();
+      if (!body.roles.includes('admin')) await assertAnotherAdmin(id);
+      const member = body.roles.includes('membre');
+      if (member && !user.roles.includes('membre')) assertMembers();
       if (await store.users.findOne({ email: body.email, _id: { $ne: id } })) throw new HttpError(409, 'Cette adresse courriel est déjà utilisée');
       // Un compte d'administration est toujours actif : « il doit rester un administrateur » en dépend.
-      const next: UserDoc = { ...user, ...(body.role !== 'membre' ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, phone: body.phone ?? user.phone, role: body.role, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
+      const next: UserDoc = { ...user, ...(!member ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, phone: body.phone ?? user.phone, roles: body.roles, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
       await store.users.replaceOne({ _id: id }, next);
       if (body.password) await store.sessions.deleteMany({ userId: id, _id: { $ne: req.sessionId! } });
       return publicUser(next);

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role, type Poll, type Product, type ProFeature } from '@ologic/shared';
+import { allBlocks, mainLang, type Lang, newId, slugify, GOOGLE_FIELDS, type Activity, zMenu, zSettings, type Category, type DataSource, type Layout, type Role, type Poll, type Product, type ProFeature, ANY_MODULE } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { toCsv } from '../csv';
@@ -21,7 +21,7 @@ import { keepPostRevision, listRevisions } from '../revisions';
 type Resource = Exclude<keyof Docs, 'pages'>;
 interface Options<C extends Resource> {
   write: Role;
-  read?: Role;
+  read?: Role | readonly Role[];
   /** Fonction Pro exigée pour écrire. */
   feature?: ProFeature;
   sort?: Record<string, 1 | -1>;
@@ -63,7 +63,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   function resource<C extends Resource>(name: C, o: Options<C>) {
     const col = store.collection<{ _id: string }>(name);
     const view = (d: unknown) => (o.view ? o.view(d as Docs[C]) : (d as Docs[C]));
-    const read = { config: { access: o.read ?? ('lecture' as Role) } };
+    const read = { config: { access: o.read ?? ('lecture' as const) } };
     const write = { config: { access: o.write, feature: o.feature }, bodyLimit: 4 * 1024 * 1024 };
     const url = `/api/${name}`;
 
@@ -119,9 +119,9 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     await store.themes.updateOne({ _id: theme._id }, { $setOnInsert: { ...theme, createdAt: now, updatedAt: now } }, { upsert: true });
     return store.themes.findOne({ _id: theme._id });
   });
-  resource('menus', { write: 'ecriture', view: (m) => zMenu.parse(m) });
+  resource('menus', { write: 'web', view: (m) => zMenu.parse(m) });
   resource('categories', {
-    write: 'ecriture',
+    write: 'web',
     fill: (body) => ({ slug: slugify(String(body.name ?? '')) || `categorie-${newId().slice(1, 7)}` }),
     before: async (next: Category) => {
       if (!next.parentId) return next;
@@ -138,11 +138,11 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     },
   });
   resource('forms', {
-    write: 'ecriture',
+    write: 'web',
     beforeDelete: async (id) => void (await store.submissions.deleteMany({ formId: id })),
   });
   resource('polls', {
-    write: 'ecriture',
+    write: 'web',
     before: async (next: Poll, prev) => {
       if (prev) await assertVotedQuestionsKept(store, prev, next);
       return next;
@@ -150,7 +150,8 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     beforeDelete: async (id) => void (await store.pollVotes.deleteMany({ pollId: id })),
   });
   resource('activities', {
-    write: 'ecriture',
+    write: 'activites',
+    read: ['lecture', 'activites'],
     sort: { date: -1 },
     // Ce que Google Agenda détermine ne change que par la synchronisation.
     before: async (next: Activity, prev) => {
@@ -172,7 +173,8 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     beforeDelete: async (id) => void (await store.registrations.deleteMany({ activityId: id })),
   });
   resource('products', {
-    write: 'ecriture',
+    write: 'boutique',
+    read: ['lecture', 'boutique'],
     feature: 'shop',
     fill: (body) => ({ slug: slugify(String(body.name ?? '')) || `produit-${newId().slice(1, 7)}` }),
     before: async (input: Product, prev) => {
@@ -192,9 +194,9 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
       for (const s of await store.shopStock.find().toArray()) if (s._id.startsWith(`${id}_`)) await store.shopStock.deleteOne({ _id: s._id });
     },
   });
-  resource('templates', { write: 'ecriture' });
+  resource('templates', { write: 'web' });
   resource('blockTemplates', {
-    write: 'ecriture',
+    write: 'web',
     // Les blocs qui suivent le modèle disparaîtraient avec lui; ceux qui sont figés gardent leur copie.
     beforeDelete: async (id) => {
       const uses = (layout: Layout) => allBlocks(layout).some((b) => b.type === 'modele' && b.props.templateId === id && !b.props.frozen);
@@ -214,10 +216,10 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     write: 'admin',
     beforeDelete: async (id) => void (await store.entries.deleteMany({ typeId: id })),
   });
-  resource('entries', { write: 'ecriture', sort: { createdAt: -1 } });
+  resource('entries', { write: 'web', sort: { createdAt: -1 } });
   resource('dataSources', { write: 'admin', view: maskSource, before: (next: DataSource, prev) => keepSecrets(next, prev) });
   resource('posts', {
-    write: 'ecriture',
+    write: 'web',
     sort: { createdAt: -1 },
     beforeDelete: async (id, userName) => {
       const post = await store.posts.findOne({ _id: id });
@@ -246,7 +248,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   app.get('/api/templates/builtin', { config: { access: 'lecture' } }, () => builtinTemplates);
 
   /* ---------- Réglages ---------- */
-  app.get('/api/settings', { config: { access: 'lecture' } }, () => getSettings(store));
+  app.get('/api/settings', { config: { access: ANY_MODULE } }, () => getSettings(store));
   app.put<{ Body: Record<string, unknown> }>('/api/settings', { config: { access: 'admin' } }, async (req) => {
     const prev = await getSettings(store);
     sentStamp(req.body, prev);
@@ -260,7 +262,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
   });
 
   /* ---------- Réponses de formulaires ---------- */
-  app.get<{ Params: { id: string }; Querystring: { page?: string } }>('/api/forms/:id/submissions', { config: { access: 'ecriture' } }, async (req) => {
+  app.get<{ Params: { id: string }; Querystring: { page?: string } }>('/api/forms/:id/submissions', { config: { access: 'web' } }, async (req) => {
     const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
     const [items, total] = await Promise.all([
       store.submissions.find({ formId: req.params.id }).sort({ createdAt: -1 }).skip((page - 1) * 50).limit(50).toArray(),
@@ -268,7 +270,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     ]);
     return { items, total, pageSize: 50 };
   });
-  app.get<{ Params: { id: string } }>('/api/forms/:id/submissions.csv', { config: { access: 'ecriture' } }, async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/api/forms/:id/submissions.csv', { config: { access: 'web' } }, async (req, reply) => {
     const form = await store.forms.findOne({ _id: req.params.id });
     if (!form) throw notFound('Formulaire');
     const t = createT(headerLang(req));
@@ -276,7 +278,7 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     for await (const s of store.submissions.find({ formId: form._id }).sort({ createdAt: -1 })) rows.push([s.createdAt, s.page, ...form.fields.map((f) => s.values[f.name])]);
     return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="reponses.csv"').send(toCsv(rows, t));
   });
-  app.delete<{ Params: { id: string } }>('/api/submissions/:id', { config: { access: 'ecriture' } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/submissions/:id', { config: { access: 'web' } }, async (req) => {
     if (!(await store.submissions.deleteOne({ _id: req.params.id })).deletedCount) throw notFound('Réponse');
     return { ok: true };
   });

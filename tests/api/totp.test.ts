@@ -6,7 +6,7 @@ import { PASSWORD, startApp, type TestApp } from './helpers';
 let t: TestApp;
 let secret = '';
 let recovery: string[] = [];
-const email = 'ecriture@test.ca';
+const email = 'web@test.ca';
 beforeAll(async () => {
   t = await startApp();
 });
@@ -17,7 +17,7 @@ const attempt = (code?: string, password = PASSWORD) => t.anon('POST', '/api/aut
 
 describe('double authentification', () => {
   it('ne s’active qu’avec le mot de passe et un premier code juste', async () => {
-    const user = await t.addUser('ecriture');
+    const user = await t.addUser('web');
     expect((await user('POST', '/api/auth/totp/setup', { password: 'faux' })).status).toBe(400);
     const setup = await user('POST', '/api/auth/totp/setup', { password: PASSWORD });
     secret = setup.body.secret;
@@ -53,7 +53,7 @@ describe('double authentification', () => {
   });
 
   it('redonne accès par la commande de réinitialisation', async () => {
-    const kept = await resetPassword(t.store, ' ECRITURE@test.ca ');
+    const kept = await resetPassword(t.store, ' WEB@test.ca ');
     expect(kept.twoFactor).toBe(true);
     expect((await attempt(undefined, kept.password)).body.details).toEqual({ totp: true });
     const cleared = await resetPassword(t.store, email, { disable2fa: true });

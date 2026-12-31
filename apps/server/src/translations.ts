@@ -25,7 +25,7 @@ export async function hasTranslations(store: Store): Promise<boolean> {
 
 export function registerTranslations(app: FastifyInstance, store: Store) {
   /** Crée la traduction d'un original, en copie non publiée; rend celle qui existe déjà. */
-  app.post<{ Params: { collection: string; id: string } }>('/api/translate/:collection/:id', { config: { access: 'ecriture' } }, async (req) => {
+  app.post<{ Params: { collection: string; id: string } }>('/api/translate/:collection/:id', { config: { access: 'web' } }, async (req) => {
     const { collection, id } = req.params;
     if (!isLinked(collection)) throw notFound();
     const lang = secondLang(await getSettings(store));

@@ -11,7 +11,7 @@ import { tr } from '../i18n';
 
 export function Forms() {
   const forms = useApi<Form[]>('forms');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const navigate = useNavigate();
   const create = useAction(() => api.post<Form>('/api/forms', { name: tr('Nouveau formulaire') }), 'forms', 'editor');
   const remove = useAction((id: string) => api.del(`/api/forms/${id}`), 'forms', 'editor');
@@ -49,7 +49,7 @@ function FormTranslation({ form, lang, onChange }: { form: Form; lang: Lang; onC
 
 function Builder({ form }: { form: Form }) {
   const { d, setD, dirty, rev, saved, reload } = useDraft(form);
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const save = useAction((f: Form) => api.put<Form>(`/api/forms/${f._id}`, f), 'forms', 'editor');
   const mail = useApi<{ configured: boolean }>('mail');
   const second = useSecondLang();

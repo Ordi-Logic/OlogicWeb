@@ -55,7 +55,7 @@ export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer
       return [...new Map(found.filter((r) => r.email).map((r) => [r.email, { email: r.email, lang: r.lang }])).values()];
     }
     const out = new Set((await optOuts.find().toArray()).map((o) => o._id));
-    const members = await store.users.find({ role: 'membre' }).sort({ email: 1 }).toArray();
+    const members = await store.users.find({ roles: 'membre' }).sort({ email: 1 }).toArray();
     return members.filter((u) => (u.status ?? 'active') === 'active' && !out.has(u.email)).map((u) => ({ email: u.email, lang: u.language ?? main }));
   }
 

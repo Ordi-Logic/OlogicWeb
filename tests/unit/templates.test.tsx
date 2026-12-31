@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { collectHeadings, expandLayout, imageSlots, LayoutView, templateProps, type RenderContext } from '@ologic/blocks';
-import { allBlocks, layoutCss, zBlockTemplate, zLayout, type BlockTemplate } from '@ologic/shared';
+import { collectHeadings, expandLayout, formatDateValue, imageSlots, LayoutView, templateProps, type RenderContext } from '@ologic/blocks';
+import { allBlocks, DATE_FORMATS, layoutCss, zBlockTemplate, zLayout, type BlockTemplate } from '@ologic/shared';
 
 const at = (row: number) => ({ desktop: { col: 1, span: 12, row, rowSpan: 1 } });
 const template = zBlockTemplate.parse({
@@ -24,6 +24,20 @@ const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', l
 const page = (...ids: { id: string; props: Record<string, unknown> }[]) => zLayout.parse({ sections: [{ id: 'page', blocks: ids.map((b, i) => ({ ...b, type: 'modele', layout: at(i + 1) })) }] });
 const expand = (props: Record<string, unknown>, templates: BlockTemplate[] = [template]) => expandLayout(page({ id: 'x', props }), templates, 'fr');
 const html = (props: Record<string, unknown>, templates?: BlockTemplate[]) => renderToStaticMarkup(<LayoutView layout={expand(props, templates)} ctx={ctx} />);
+
+describe('format des dates', () => {
+  it('suit le choix du modèle, sans changer de jour', () => {
+    const shown = DATE_FORMATS.map((f) => formatDateValue('2026-12-31', f, 'fr'));
+    expect(shown).toEqual(['jeudi 31 décembre 2026', '31 décembre 2026', '31 déc. 2026', 'jeudi 31 décembre', '31 décembre', '31/12/2026', '2026-12-31']);
+    expect(formatDateValue('à venir', 'numeric', 'fr')).toBe('à venir');
+  });
+  it('garde l’affichage au long pour un champ qui n’en a pas choisi', () => {
+    expect(template.fields[0]!.format).toBe('full');
+    expect(formatDateValue('2026-12-31', undefined, 'fr')).toBe('jeudi 31 décembre 2026');
+    const numeric = { ...template, fields: template.fields.map((f) => ({ ...f, format: 'numeric' as const })) };
+    expect(html(templateProps(numeric, { date: '2027-01-05' }), [numeric])).toContain('Atelier du 05/01/2027');
+  });
+});
 
 describe('blocs modèles', () => {
   it('remplit les champs, sans décaler la date, et laisse les variables du site', () => {

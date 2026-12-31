@@ -1,5 +1,5 @@
 import { collectHeadings, dateVars, expandLayout, fillPost, type ActivitySummary, type PageRef, type ProductSummary, type RenderContext } from '@ologic/blocks';
-import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localPoll, localSettings, localProduct, priceRange, stockKey, signupOpen, secondLang, zMenu, zSettings, ZONE_KINDS, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Side, type Theme, type ZoneKind } from '@ologic/shared';
+import { allBlocks, dayIn, headCount, isStaff, langOf, localCategory, localActivity, localForm, localPoll, localSettings, localProduct, priceRange, stockKey, signupOpen, secondLang, zMenu, zSettings, ZONE_KINDS, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Side, type Theme, type ZoneKind } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -76,7 +76,7 @@ export async function productsFor(store: Store, second: Lang | null): Promise<Pr
 }
 
 /** Tout ce dont les blocs ont besoin, sauf les données liées et les titres propres à une page. */
-export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; role?: Role } | null = null, lang?: Lang): Promise<RenderContext> {
+export async function siteContext(store: Store, settings: Settings, mode: RenderContext['mode'], viewer: { name: string; roles?: Role[] } | null = null, lang?: Lang): Promise<RenderContext> {
   const bilingual = secondLang(settings);
   const second = lang && lang === bilingual ? lang : null;
   const local = second ? localSettings(settings, second) : settings;
@@ -117,7 +117,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     currency: shop?.currency ?? 'CAD',
     posts: posts.map(({ _id, title, slug, excerpt, cover, categories, publishedAt }) => fillPost({ _id, title, slug, excerpt, cover, categories: categories ?? [], publishedAt }, vars)),
     categories: categories.map((c) => localCategory(c, second)).map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
-    viewer: mode === 'public' && viewer ? { name: viewer.name, staff: Boolean(viewer.role && viewer.role !== 'membre') } : null,
+    viewer: mode === 'public' && viewer ? { name: viewer.name, staff: isStaff(viewer.roles ?? []) } : null,
     canRegister: false,
     headings: [],
     vars,

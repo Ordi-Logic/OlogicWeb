@@ -22,7 +22,7 @@ describe('thèmes fournis', () => {
   });
 
   it("réserve l'ajout aux administrateurs", async () => {
-    const editor = await t.addUser('ecriture');
+    const editor = await t.addUser('web');
     expect((await editor('POST', '/api/theme-library/theme-techno', {})).status).toBe(403);
   });
 

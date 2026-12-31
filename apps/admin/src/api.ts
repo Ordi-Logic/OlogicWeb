@@ -69,7 +69,7 @@ export function useAction<A, R>(fn: (arg: A) => Promise<R>, ...refresh: string[]
 }
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api.get<{ user: PublicUser | null }>('/api/auth/me').then((r) => r.user), staleTime: 60_000 });
-export function useCan(role: Role): boolean {
+export function useCan(role: Role | readonly Role[]): boolean {
   const { data } = useMe();
-  return data ? hasRole(data.role, role) : false;
+  return data ? hasRole(data.roles, role) : false;
 }

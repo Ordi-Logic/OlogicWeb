@@ -68,7 +68,7 @@ describe('configuration SMTP', () => {
   });
 
   it('est réservée aux administrateurs et validée', async () => {
-    const writer = await t.addUser('ecriture');
+    const writer = await t.addUser('web');
     expect((await writer('GET', '/api/mail/config')).status).toBe(403);
     expect((await writer('PUT', '/api/mail/config', config)).status).toBe(403);
     expect((await t.admin('PUT', '/api/mail/config', { ...config, from: 'pas-une-adresse' })).status).toBe(400);

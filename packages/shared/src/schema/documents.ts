@@ -4,12 +4,45 @@ import { allBlocks, zLayout } from './layout';
 import { PART_KEYS } from '../parts';
 import { LANGS, msg, type Msg } from '../i18n';
 
-/** `membre` n'a accès qu'au contenu réservé du site : placé en premier, `hasRole` lui refuse l'administration. */
-export const ROLES = ['membre', 'porte', 'lecture', 'ecriture', 'admin'] as const;
+/** Rôles cumulables. `membre` n'a accès qu'au contenu réservé du site et ne se cumule avec aucun autre. */
+export const ROLES = ['membre', 'admin', 'web', 'lecture', 'boutique', 'remise', 'activites', 'presences'] as const;
 export const zRole = z.enum(ROLES);
 export type Role = z.infer<typeof zRole>;
-export const ROLE_LABELS: Record<Role, Msg> = { membre: msg('Membre du site'), porte: msg('Remise à la porte'), lecture: msg('Lecture'), ecriture: msg('Écriture'), admin: msg('Administrateur') };
-export const hasRole = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed);
+export const ROLE_LABELS: Record<Role, Msg> = {
+  membre: msg('Membre du site'), admin: msg('Administrateur'), web: msg('Gestionnaire du site web'), lecture: msg('Lecture'),
+  boutique: msg('Gestionnaire de la boutique'), remise: msg('Remise à la porte'), activites: msg('Gestionnaire d’activités'), presences: msg('Présences'),
+};
+/** Les rôles qui ouvrent l'administration complète, et non seulement les écrans de la porte. */
+export const ANY_MODULE = ['lecture', 'boutique', 'activites'] as const;
+/** Les gestionnaires : chacun écrit dans son module. */
+export const MANAGERS = ['web', 'boutique', 'activites'] as const;
+/** La hiérarchie : un rôle donne aussi tout ce que donnent ses enfants. */
+export const ROLE_CHILDREN: Partial<Record<Role, readonly Role[]>> = { admin: ['web', 'boutique', 'activites'], web: ['lecture'], boutique: ['remise'], activites: ['presences'] };
+
+/** Les rôles cochés et tous ceux qu'ils incluent. */
+export function effectiveRoles(roles: readonly Role[]): Set<Role> {
+  const all = new Set<Role>();
+  const add = (role: Role) => {
+    all.add(role);
+    ROLE_CHILDREN[role]?.forEach(add);
+  };
+  roles.forEach(add);
+  return all;
+}
+/** Vrai si l'un des rôles demandés est détenu, directement ou par héritage. */
+export function hasRole(roles: readonly Role[], needed: Role | readonly Role[]): boolean {
+  const own = effectiveRoles(roles);
+  return (typeof needed === 'string' ? [needed] : needed).some((r) => own.has(r));
+}
+/** Un compte d'administration, quel qu'en soit le rôle. */
+export const isStaff = (roles: readonly Role[]) => roles.some((r) => r !== 'membre');
+
+/** Forme enregistrée : sans les rôles déjà inclus dans un autre, et sans `membre` à côté d'un rôle d'administration. */
+export function normalizeRoles(roles: readonly Role[]): Role[] {
+  const included = effectiveRoles(roles.flatMap((r) => ROLE_CHILDREN[r] ?? []));
+  return ROLES.filter((r) => roles.includes(r) && !included.has(r) && (r !== 'membre' || !isStaff(roles)));
+}
+export const zRoles = z.array(zRole).min(1, 'Choisissez au moins un rôle').max(ROLES.length).transform(normalizeRoles);
 
 const zName = z.string().trim().min(1, 'Nom requis').max(200);
 
@@ -80,6 +113,9 @@ export type Template = z.infer<typeof zTemplate>;
 
 /* ---------- Blocs modèles ---------- */
 export const TEMPLATE_FIELD_TYPES = ['text', 'textarea', 'date', 'time', 'select', 'image'] as const;
+/** Affichage d'un champ date : `full`, le premier, est celui d'avant le choix. */
+export const DATE_FORMATS = ['full', 'long', 'medium', 'weekday', 'day-month', 'numeric', 'iso'] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
 export const zTemplateField = z.object({
   /** Utilisé dans les textes sous la forme `{{key}}`; prime sur la variable du site de même nom. */
   key: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/, 'Nom de champ invalide : minuscules, chiffres et _'),
@@ -89,6 +125,8 @@ export const zTemplateField = z.object({
   options: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
   /** Champ image : l'image du modèle qu'il remplace, sous la forme `bloc/chemin` (`abc/images.0.src`). */
   target: z.string().max(200).default(''),
+  /** Champ date : sa forme à l'écran. */
+  format: z.enum(DATE_FORMATS).default('full'),
 });
 export type TemplateField = z.infer<typeof zTemplateField>;
 
@@ -619,7 +657,7 @@ export interface PublicUser {
   name: string;
   email: string;
   phone?: string;
-  role: Role;
+  roles: Role[];
   createdAt: string;
   lastLoginAt: string | null;
   /** Double authentification active. Le secret ne quitte jamais le serveur. */

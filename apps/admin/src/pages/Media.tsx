@@ -1,7 +1,7 @@
 import { Copy, FileText, Folder, FolderPlus, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { FullBackupStatus, MediaFolder, MediaItem, MediaUse } from '@ologic/shared';
+import { MANAGERS, type FullBackupStatus, type MediaFolder, type MediaItem, type MediaUse } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../api';
 import { ACCEPTED_SIZE, DropZone, freshUrl, isImage, UploadButton } from '../components/MediaPicker';
 import { describeUse, MediaUses } from '../components/MediaUses';
@@ -42,7 +42,9 @@ function NameModal({ title, label, initial, action, onSave, onClose }: { title: 
 export function Media() {
   const media = useApi<MediaItem[]>('media');
   const client = useQueryClient();
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
+  // Les autres gestionnaires ajoutent des images à leur module, sans toucher à celles du site.
+  const canUpload = useCan(MANAGERS);
   const admin = useCan('admin');
   const [cleaning, setCleaning] = useState(false);
   const [viewed, setViewed] = useState<MediaItem | null>(null);
@@ -181,7 +183,7 @@ export function Media() {
   };
   return (
     <>
-      <PageHead title={tr('Médias')} intro={tr('Images (JPEG, PNG, GIF, WebP, AVIF) et documents (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, ZIP), 15 Mo au maximum.')}>{admin && <Button busy={cleaning} onClick={() => void clean()}>{tr('Nettoyer les photos')}</Button>}{canEdit && <Button icon={<FolderPlus size={16} />} onClick={() => setFolderForm('new')}>{tr('Nouveau dossier')}</Button>}{canEdit && <UploadButton kind="all" folder={view || undefined} onDone={added} />}</PageHead>
+      <PageHead title={tr('Médias')} intro={tr('Images (JPEG, PNG, GIF, WebP, AVIF) et documents (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, ZIP), 15 Mo au maximum.')}>{admin && <Button busy={cleaning} onClick={() => void clean()}>{tr('Nettoyer les photos')}</Button>}{canEdit && <Button icon={<FolderPlus size={16} />} onClick={() => setFolderForm('new')}>{tr('Nouveau dossier')}</Button>}{canUpload && <UploadButton kind="all" folder={view || undefined} onDone={added} />}</PageHead>
       {!!folders.data?.length && (
         <div className="folder-bar">
           {chip(null, tr('Tous'), media.data?.length ?? 0)}

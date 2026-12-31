@@ -153,7 +153,7 @@ export function MenuEditor() {
   const menu = useApi<Menu>(`menus/${id}`);
   const pages = useApi<PageSummary[]>('pages');
   const categories = useApi<Category[]>('categories');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   if (!menu.data || !pages.data || !categories.data) return <Loader query={menu.data ? (pages.data ? categories : pages) : menu}>{() => null}</Loader>;
   return (
     <DocLang value={menu.data.lang}>
@@ -164,7 +164,7 @@ export function MenuEditor() {
 
 export function Menus() {
   const menus = useApi<Menu[]>('menus');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const navigate = useNavigate();
   const create = useAction(() => api.post<Menu>('/api/menus', { name: tr('Nouveau menu') }), 'menus', 'editor');
   const remove = useRemoveMenu();

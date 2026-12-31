@@ -3,7 +3,6 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { createT, dayIn, headCount, localActivity, MAX_REPEATS, moveActivity, newId, prefixed, secondLang, zActivity, zEmail, type Activity, type AttendanceActivity, type AttendancePerson, type AttendanceSheet, type FieldValues, type Lang, type Registration, type RegistrationStatus, type T } from '@ologic/shared';
-import { door } from './auth/plugin';
 import { toCsv } from './csv';
 import type { Env } from './env';
 import { createLock, HttpError, notFound } from './errors';
@@ -253,14 +252,14 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
 export type Activities = ReturnType<typeof createActivities>;
 
 export function registerActivities(app: FastifyInstance, store: Store, activities: Activities) {
-  const staff = { config: { access: 'ecriture' as const } };
+  const staff = { config: { access: 'activites' as const } };
   const listOf = async (activityId: string) => (await store.registrations.find({ activityId }).sort({ createdAt: 1 }).toArray()).map(view);
 
   // Deux demandes simultanées ne doivent pas créer la même série deux fois.
   const series = createLock();
 
   /** Copies d'une activité à d'autres dates, sans ses inscriptions. Une activité de même titre, date et heure n'est pas doublée. */
-  app.post<{ Params: { id: string } }>('/api/activities/:id/repeat', { config: { access: 'ecriture', feature: 'activities-pro' } }, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/activities/:id/repeat', { config: { access: 'activites', feature: 'activities-pro' } }, async (req) => {
     const { dates } = zRepeat.parse(req.body);
     return series(async () => {
       const source = await store.activities.findOne({ _id: req.params.id });
@@ -280,7 +279,7 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
     });
   });
 
-  app.get('/api/registrations/counts', { config: { access: 'lecture' } }, async () => {
+  app.get('/api/registrations/counts', { config: { access: ['lecture', 'activites'] } }, async () => {
     const counts: Record<string, Record<RegistrationStatus, number>> = {};
     for await (const r of store.registrations.find({}, { projection: { activityId: 1, status: 1, persons: 1 } }))
       (counts[r.activityId] ??= { confirmed: 0, waiting: 0 })[r.status] += r.persons ?? 1;
@@ -296,7 +295,7 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
     return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="inscriptions.csv"').send(toCsv([[t('Date'), t('Nom'), t('Courriel'), t('Téléphone'), t('Personnes'), t('Note'), ...fields.map((f) => f.label), t('Statut')], ...rows], t));
   });
   /* ---------- Présences ---------- */
-  const attendance = { ...door, config: { ...door.config, feature: 'activities-pro' as const } };
+  const attendance = { config: { access: 'presences' as const, feature: 'activities-pro' as const } };
   const today = async () => dayIn((await getSettings(store)).timeZone);
   const activityOf = async (id: string) => {
     const activity = await store.activities.findOne({ _id: id });

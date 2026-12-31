@@ -17,7 +17,7 @@ type Stock = Record<string, number>;
 export function Products() {
   const list = useApi<Product[]>('products');
   const stock = useApi<Stock>('shop/stock');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('boutique');
   const locked = useLocked('shop');
   const money = useMoney();
   const navigate = useNavigate();
@@ -70,7 +70,7 @@ function Translation({ product, lang, onChange }: { product: Product; lang: Lang
 
 function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
   const { d, setD, dirty, rev, saved, reload } = useDraft(product);
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('boutique');
   const second = useSecondLang();
   const save = useAction((p: Product) => api.put<Product>(`/api/products/${p._id}`, p), 'products');
   const saveStock = useAction(async (list: { variantId: string; quantity: number }[]) => {

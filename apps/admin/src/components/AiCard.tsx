@@ -4,7 +4,7 @@ import { api, useAction, useApi } from '../api';
 import { Button, confirmAction, Field, Loader, Modal, NumberField, SelectField, showError, TextField, Toggle, toast } from '../ui';
 import { tr, trx } from '../i18n';
 
-type Person = { _id: string; name: string; role: Role };
+type Person = { _id: string; name: string; roles: Role[] };
 const BLANK: AiConfigInput = { name: '', provider: 'anthropic', model: AI_DEFAULT_MODEL, baseUrl: '', apiKey: '', share: { userIds: [], roles: [] }, monthlyLimit: 0 };
 const shared = (c: AiConfigView) => (c.share?.userIds.length ?? 0) + (c.share?.roles.length ?? 0) > 0;
 
@@ -56,7 +56,7 @@ function ConfigForm({ config, onClose }: { config: AiConfigView | null; onClose:
       <Button busy={models.isPending} onClick={() => models.mutate(undefined, { onSuccess: (r) => toast(tr('Clé acceptée : {n} modèles offerts, à choisir dans le champ « Modèle ».', { n: r.models.length })), onError: showError })}>{tr('Essayer la clé et charger les modèles')}</Button>
       <fieldset className="field checklist">
         <legend>{tr('Partager avec')}</legend>
-        {AI_SHARE_ROLES.map((r) => <Toggle key={r} label={tr('Tout le niveau « {role} »', { role: trx(ROLE_LABELS[r]) })} checked={d.share.roles.includes(r)} onChange={(on) => share({ roles: flip(d.share.roles, r, on) })} />)}
+        {AI_SHARE_ROLES.map((r) => <Toggle key={r} label={tr('Tout le rôle « {role} »', { role: trx(ROLE_LABELS[r]) })} checked={d.share.roles.includes(r)} onChange={(on) => share({ roles: flip(d.share.roles, r, on) })} />)}
         {people.data?.map((p) => <Toggle key={p._id} label={p.name} checked={d.share.userIds.includes(p._id)} onChange={(on) => share({ userIds: flip(d.share.userIds, p._id, on) })} />)}
       </fieldset>
       {isShared && <NumberField label={tr('Limite de jetons par personne et par mois')} help={tr('0 : sans limite.')} min={0} max={1_000_000_000} value={d.monthlyLimit} onChange={(monthlyLimit) => set({ monthlyLimit })} />}

@@ -1,4 +1,4 @@
-import { hasRole, newId, zAiConfigInput, type AiConfigView } from '@ologic/shared';
+import { hasRole, newId, zAiConfigInput, type AiConfigView, ANY_MODULE } from '@ologic/shared';
 import type { AiConfigDoc, Store, UserDoc } from '../store';
 import { HttpError, notFound } from '../errors';
 import { assertReachable } from '../data/fetchJson';
@@ -8,7 +8,7 @@ const MAX_CONFIGS = 10;
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const usageId = (configId: string, userId: string) => `${configId}:${userId}:${thisMonth()}`;
 
-const invited = (c: AiConfigDoc, user: UserDoc) => hasRole(user.role, 'lecture') && (c.share.userIds.includes(user._id) || c.share.roles.some((r) => r === user.role));
+const invited = (c: AiConfigDoc, user: UserDoc) => hasRole(user.roles, ANY_MODULE) && (c.share.userIds.includes(user._id) || c.share.roles.some((r) => user.roles.includes(r)));
 
 export function createAiConfigs(store: Store, vault: Vault, allowedHosts: string[]) {
   /** La configuration, si la personne en est propriétaire ou invitée; un invité ignore même qu'une autre existe. */
@@ -42,8 +42,8 @@ export function createAiConfigs(store: Store, vault: Vault, allowedHosts: string
     },
     /** Les personnes avec qui partager : noms seulement. */
     async people(user: UserDoc) {
-      const users = await store.users.find({ role: { $in: ['lecture', 'ecriture', 'admin'] } }, { projection: { name: 1, role: 1 } }).sort({ name: 1 }).toArray();
-      return users.filter((u) => u._id !== user._id).map((u) => ({ _id: u._id, name: u.name, role: u.role }));
+      const users = await store.users.find({ roles: { $in: ['lecture', 'web', 'boutique', 'activites', 'admin'] } }, { projection: { name: 1, roles: 1 } }).sort({ name: 1 }).toArray();
+      return users.filter((u) => u._id !== user._id).map((u) => ({ _id: u._id, name: u.name, roles: u.roles }));
     },
     async save(user: UserDoc, input: unknown, id?: string) {
       const next = zAiConfigInput.parse(input);

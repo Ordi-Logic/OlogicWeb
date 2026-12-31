@@ -1,12 +1,13 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { imageSlots, type ImageSlot } from '@ologic/blocks';
-import { slugify, TEMPLATE_FIELD_TYPES, type TemplateField } from '@ologic/shared';
+import { formatDateValue, imageSlots, type ImageSlot } from '@ologic/blocks';
+import { DATE_FORMATS, mainLang, slugify, TEMPLATE_FIELD_TYPES, type DateFormat, type Settings, type TemplateField } from '@ologic/shared';
 import { CodeEditor } from '../components/CodeEditor';
 import { TemplateInput } from '../components/TemplateForm';
 import { Button, moveItem, SelectField, TextArea, TextField, Toggle } from '../ui';
 import { edit, useEditor, type TemplateMeta } from './store';
 import { tr } from '../i18n';
+import { useApi } from '../api';
 
 const TYPES: Record<(typeof TEMPLATE_FIELD_TYPES)[number], string> = { text: tr('Texte'), textarea: tr('Texte long'), date: tr('Date'), time: tr('Heure'), select: tr('Liste de choix'), image: tr('Image') };
 
@@ -28,6 +29,10 @@ function ImageTarget({ slots, value, onChange }: { slots: ImageSlot[]; value: st
 }
 
 function Fields({ fields }: { fields: TemplateField[] }) {
+  // Les exemples de format sont dans la langue du site, comme le bloc.
+  const settings = useApi<Settings>('settings').data;
+  const language = settings ? mainLang(settings) : 'fr';
+  const today = new Date().toLocaleDateString('sv');
   const layout = useEditor((s) => s.content.layout);
   const slots = imageSlots(layout);
   // Un nouveau champ image s'attache à la première image qu'aucun autre champ ne remplace.
@@ -36,7 +41,7 @@ function Fields({ fields }: { fields: TemplateField[] }) {
   const add = () => {
     let n = 1;
     while (fields.some((f) => f.key === `champ${n}`)) n++;
-    set({ fields: [...fields, { key: `champ${n}`, label: tr('Champ {n}', { n }), type: 'text', default: '', options: [], target: '' }] });
+    set({ fields: [...fields, { key: `champ${n}`, label: tr('Champ {n}', { n }), type: 'text', default: '', options: [], target: '', format: 'full' }] });
   };
   return (
     <div className="stack">
@@ -48,6 +53,7 @@ function Fields({ fields }: { fields: TemplateField[] }) {
           <TextField label={tr('Nom')} value={f.key} help={<>{tr('À écrire dans les textes :')} <code>{`{{${f.key}}}`}</code></>} onChange={(key) => update(i, { key })} />
           <SelectField label={tr('Type')} value={f.type} options={TEMPLATE_FIELD_TYPES.map((t) => ({ value: t, label: TYPES[t] }))} onChange={(type) => update(i, { type: type as TemplateField['type'], default: '', target: type === 'image' ? free() : '' })} />
           {f.type === 'image' && <ImageTarget slots={slots} value={f.target} onChange={(target) => update(i, { target })} />}
+          {f.type === 'date' && <SelectField label={tr('Format d’affichage')} value={f.format} options={DATE_FORMATS.map((d) => ({ value: d, label: formatDateValue(today, d, language) }))} onChange={(format) => update(i, { format: format as DateFormat })} />}
           {f.type === 'select' && <TextArea label={tr('Choix, un par ligne')} value={f.options.join('\n')} onChange={(v) => update(i, { options: v.split('\n') })} />}
           <TemplateInput field={f} label={f.type === 'image' ? tr('Image proposée') : tr('Valeur proposée')} value={f.default} onChange={(v) => update(i, { default: v })} />
           <div className="row">

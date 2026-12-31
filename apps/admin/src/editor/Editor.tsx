@@ -74,7 +74,7 @@ export default function Editor() {
   const id = useParams().id!;
   const navigate = useNavigate();
   const client = useQueryClient();
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const clip = useClipboard((s) => s.clip);
   const { page, content, past, future } = useEditor();
   const docLang = page?._id === id ? page.lang : undefined;

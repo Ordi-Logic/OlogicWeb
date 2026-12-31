@@ -6,7 +6,7 @@ import type { AiConfigInput, AiEntry, AiProviderKind, Order, Product, Promo, Sho
  * décrites ici, avec le sens qu'elles ont dans MongoDB : toute opération ajoutée doit exister dans les trois.
  */
 
-export interface UserDoc { _id: string; name: string; email: string; phone?: string; role: Role; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null;
+export interface UserDoc { _id: string; name: string; email: string; phone?: string; roles: Role[]; passwordHash: string; createdAt: string; lastLoginAt: string | null; totp?: TotpState | null;
   /** Langue de l'administration choisie par la personne. */
   language?: Lang;
   /** Absent : actif. */

@@ -1,3 +1,4 @@
+import type { Role } from '../../packages/shared/src';
 import { resolve } from 'node:path';
 import type { InjectOptions } from 'fastify';
 import { buildApp } from '../../apps/server/src/app';
@@ -38,10 +39,11 @@ export async function startApp(extraEnv: Record<string, string> = {}, setup = tr
   }
   return {
     app, store, anon, admin, login, token: () => token,
-    addUser: async (role: string) => {
-      const r = await admin('POST', '/api/users', { name: role, email: `${role}@test.ca`, password: PASSWORD, role });
+    addUser: async (...roles: Role[]) => {
+      const name = roles.join('-');
+      const r = await admin('POST', '/api/users', { name, email: `${name}@test.ca`, password: PASSWORD, roles });
       if (r.status !== 200) throw new Error(JSON.stringify(r.body));
-      return login(`${role}@test.ca`);
+      return login(`${name}@test.ca`);
     },
     stop: async () => {
       await app.close();

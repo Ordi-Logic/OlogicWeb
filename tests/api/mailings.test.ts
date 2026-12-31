@@ -25,7 +25,7 @@ beforeEach(() => {
 /** La file d'un serveur qui vient de démarrer, avancée à la main. */
 const queue = () => createMailings(t.store, { publicUrl: 'https://exemple.test' }, { send } as Mailer, { warn: () => undefined, error: () => undefined } as unknown as FastifyBaseLogger);
 const addMember = (id: string, extra: object = {}) =>
-  t.store.users.insertOne({ _id: id, name: id, email: `${id}@exemple.test`, role: 'membre', passwordHash: 'x', createdAt: '', lastLoginAt: null, ...extra });
+  t.store.users.insertOne({ _id: id, name: id, email: `${id}@exemple.test`, roles: ['membre'], passwordHash: 'x', createdAt: '', lastLoginAt: null, ...extra });
 const message = { subject: 'Réunion', text: 'Jeudi à 19 h.', audience: { type: 'members' } };
 const create = async (values: object = {}) => {
   const r = await t.admin('POST', '/api/mailings', { ...message, ...values });
@@ -128,7 +128,7 @@ describe('envoi aux membres', () => {
   });
 
   it('est réservé aux administrateurs', async () => {
-    const editor = await t.addUser('ecriture');
+    const editor = await t.addUser('web');
     for (const who of [editor, member, t.anon]) expect([401, 403]).toContain((await who('POST', '/api/mailings', message)).status);
   });
 });

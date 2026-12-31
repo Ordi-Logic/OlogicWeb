@@ -23,7 +23,7 @@ export default function TemplateEditor() {
   const id = useParams().id!;
   const navigate = useNavigate();
   const client = useQueryClient();
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const clip = useClipboard((s) => s.clip);
   const { content, template, past, future } = useEditor();
   const [link, setLink] = useState<Pick<BlockTemplate, 'lang' | 'translationOf'>>({});

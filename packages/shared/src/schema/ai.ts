@@ -10,7 +10,7 @@ export const AI_PROVIDER_LABELS: Record<AiProviderKind, Msg> = { anthropic: msg(
 export const AI_DEFAULT_MODEL = 'claude-opus-5-6';
 
 /** Niveaux avec qui une configuration peut être partagée. */
-export const AI_SHARE_ROLES = ['lecture', 'ecriture', 'admin'] as const;
+export const AI_SHARE_ROLES = ['lecture', 'web', 'boutique', 'activites', 'admin'] as const;
 
 export const zAiConfigInput = z.object({
   name: z.string().trim().min(1, 'Nom requis').max(100),
@@ -20,7 +20,7 @@ export const zAiConfigInput = z.object({
   baseUrl: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Adresse invalide' }).max(500)]).default(''),
   /** Vide : la clé enregistrée est conservée. */
   apiKey: z.string().trim().max(500).default(''),
-  share: z.object({ userIds: z.array(zId).max(200).default([]), roles: z.array(z.enum(AI_SHARE_ROLES)).max(3).default([]) }).prefault({}),
+  share: z.object({ userIds: z.array(zId).max(200).default([]), roles: z.array(z.enum(AI_SHARE_ROLES)).max(AI_SHARE_ROLES.length).default([]) }).prefault({}),
   /** Jetons par mois et par personne invitée; 0 : sans limite. */
   monthlyLimit: z.number().int().min(0).max(1_000_000_000).default(0),
 });

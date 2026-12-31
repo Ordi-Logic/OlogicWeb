@@ -87,7 +87,7 @@ function attendancePdf(report: AttendanceReport, from: Company, lang: Lang, t: T
 }
 
 export function registerAttendanceReport(app: FastifyInstance, store: Store) {
-  const staff = { config: { access: 'ecriture' as const, feature: 'activities-pro' as const } };
+  const staff = { config: { access: 'activites' as const, feature: 'activities-pro' as const } };
 
   /** Sans dates : du début de l'année à aujourd'hui. Une activité à venir n'a pas encore d'absents. */
   const report = async (query: unknown) => {

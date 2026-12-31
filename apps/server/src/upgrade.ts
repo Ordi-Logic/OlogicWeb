@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { newId, sideOf, slugify, ZONE_KINDS, zContent, type Page, type Theme } from '@ologic/shared';
+import { newId, sideOf, slugify, ZONE_KINDS, zContent, type Page, type Role, type Theme } from '@ologic/shared';
 import { normalize } from './normalize';
 import { numberedSlug } from './trash';
 import type { Store } from './store';
@@ -20,12 +20,29 @@ export async function ensureSidebars(store: Store): Promise<void> {
   }
 }
 
+/** Le niveau unique des versions précédentes, traduit en rôles qui donnent les mêmes accès. */
+const FORMER_LEVELS: Record<string, Role[]> = { admin: ['admin'], ecriture: ['web', 'boutique', 'activites'], lecture: ['lecture'], porte: ['remise', 'presences'], membre: ['membre'] };
+const rolesOfLevel = (level: string): Role[] => FORMER_LEVELS[level] ?? [level as Role];
+
+async function upgradeRoles(store: Store): Promise<void> {
+  for (const user of await store.users.find({ role: { $exists: true } }).toArray()) {
+    const { role, ...rest } = user as typeof user & { role: string };
+    await store.users.replaceOne({ _id: user._id }, { ...rest, roles: rest.roles ?? rolesOfLevel(role) });
+  }
+  for (const config of await store.aiConfigs.find().toArray()) {
+    const roles = config.share.roles as string[];
+    if (!roles.includes('ecriture')) continue;
+    await store.aiConfigs.replaceOne({ _id: config._id }, { ...config, share: { ...config.share, roles: [...new Set(roles.flatMap(rolesOfLevel))] as typeof config.share.roles } });
+  }
+}
+
 /**
  * Convertit les données écrites par une version antérieure (démarrage et importation).
  * La catégorie saisie en texte sur un article devient une vraie catégorie, et les articles reçoivent une mise en page
  * vide : leur texte reste dans `html` jusqu'à leur prochain enregistrement.
  */
 export async function upgradeData(store: Store): Promise<void> {
+  await upgradeRoles(store);
   // Un site neuf n'a pas encore d'en-tête : y écrire ferait sauter le contenu de départ, qui crée les barres lui-même.
   if (await store.pages.findOne({ kind: 'header' })) await ensureSidebars(store);
   const posts = await store.posts.find({ $or: [{ categories: { $exists: false } }, { category: { $exists: true } }, { layout: { $exists: false } }] }).toArray();

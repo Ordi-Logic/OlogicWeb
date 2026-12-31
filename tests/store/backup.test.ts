@@ -12,7 +12,7 @@ describe.each(['mongo', 'files', 'sqlite'])('sauvegarde complète (%s)', (mode) 
   let store: Store;
   let env: Env;
   let dir = '';
-  const user = { _id: 'u', email: 'a@test.ca', name: 'Ada', role: 'admin' as const, passwordHash: 'h', createdAt: '', lastLoginAt: null };
+  const user = { _id: 'u', email: 'a@test.ca', name: 'Ada', roles: ['admin' as const], passwordHash: 'h', createdAt: '', lastLoginAt: null };
   const image = () =>
     new Promise<void>((resolve, reject) => {
       const up = store.media.openUploadStreamWithId('img', 'a.png', { metadata: { contentType: 'image/png' } });

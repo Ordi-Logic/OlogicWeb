@@ -17,7 +17,7 @@ export function createBackupAlert(store: Store, env: Env, mailer: Mailer, log: L
     const { send } = mailer;
     // Sans envoi configuré, rien n'est marqué : le message partira dès qu'il le sera.
     if (!send || (await sent.findOne({ _id: 'copie' }))) return;
-    const [{ siteName }, lang, users] = await Promise.all([getSettings(store), siteLang(store), store.users.find({ role: 'admin' }).toArray()]);
+    const [{ siteName }, lang, users] = await Promise.all([getSettings(store), siteLang(store), store.users.find({ roles: 'admin' }).toArray()]);
     const t = createT(lang);
     const lines = [
       problem === 'failed' ? t('La copie complète automatique du site a échoué : {reason}', { reason: error ?? '' }) : t('La copie complète automatique du site ne se fait plus.'),

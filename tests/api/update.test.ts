@@ -22,7 +22,7 @@ describe('vérification de mise à jour', () => {
 
   it('est réservée aux administrateurs', async () => {
     expect((await t.anon('GET', '/api/update')).status).toBe(401);
-    expect((await (await t.addUser('ecriture'))('GET', '/api/update')).status).toBe(403);
+    expect((await (await t.addUser('web'))('GET', '/api/update')).status).toBe(403);
   });
   it('signale l’absence de Release', async () => {
     release = async () => null;

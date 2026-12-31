@@ -1,4 +1,4 @@
-import { allBlocks, zImage, type Block, type BlockTemplate, type Layout, type TemplateContent, type TemplateField } from '@ologic/shared';
+import { allBlocks, zImage, type Block, type BlockTemplate, type DateFormat, type Layout, type TemplateContent, type TemplateField } from '@ologic/shared';
 import { getBlock } from './registry';
 import { fillProps, type Vars } from './vars';
 
@@ -50,12 +50,26 @@ function setImage(props: Item, path: string, src: string): Item {
   return { ...props, [key]: list };
 }
 
+const DATE_OPTIONS: Record<Exclude<DateFormat, 'iso'>, Intl.DateTimeFormatOptions> = {
+  full: { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' },
+  long: { year: 'numeric', month: 'long', day: 'numeric' },
+  medium: { year: 'numeric', month: 'short', day: 'numeric' },
+  weekday: { weekday: 'long', month: 'long', day: 'numeric' },
+  'day-month': { month: 'long', day: 'numeric' },
+  numeric: { year: 'numeric', month: '2-digit', day: '2-digit' },
+};
+
+/** Une date `AAAA-MM-JJ` dans la forme choisie; toute autre valeur est rendue telle quelle. */
+export function formatDateValue(value: string, format: DateFormat | undefined, language: string): string {
+  if (format === 'iso' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(`${value}T12:00:00Z`);
+  // Un champ enregistré avant le choix du format n'en a pas.
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(language, { ...DATE_OPTIONS[format ?? 'full'], timeZone: 'UTC' });
+}
+
 /** Valeur telle qu'affichée. Les dates et les heures sont lues en UTC pour ne jamais changer de jour. */
 function formatValue(field: TemplateField, value: string, language: string): string {
-  if (field.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const date = new Date(`${value}T12:00:00Z`);
-    if (!Number.isNaN(date.getTime())) return date.toLocaleDateString(language, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
-  }
+  if (field.type === 'date') return formatDateValue(value, field.format, language);
   if (field.type === 'time' && /^\d{2}:\d{2}$/.test(value)) {
     const time = new Date(`1970-01-01T${value}:00Z`);
     if (!Number.isNaN(time.getTime())) return time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });

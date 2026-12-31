@@ -3,7 +3,6 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { createT, dayIn, LANGS, newId, ORDER_STATUS, stockKey, zId, zPromo, zShopSettings, type HandoutOrder, type PaySettings, type Promo } from '@ologic/shared';
 import { toCsv } from '../csv';
-import { door } from '../auth/plugin';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
 import { headerLang } from '../i18n';
@@ -28,15 +27,14 @@ const zReportView = z.object({ lang: z.enum(LANGS).optional(), inline: z.literal
 const zStatus = z.object({ status: z.enum(Object.keys(ORDER_STATUS) as [keyof typeof ORDER_STATUS]), tracking: z.string().trim().max(200).optional() });
 
 export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, shop: Shop) {
-  const read = { config: { access: 'lecture' as const } };
-  const staff = { config: { access: 'ecriture' as const } };
-  const pro = { config: { access: 'ecriture' as const, feature: 'shop' as const } };
-  const admin = { config: { access: 'admin' as const } };
-  const proAdmin = { config: { access: 'admin' as const, feature: 'shop' as const } };
+  const read = { config: { access: ['lecture', 'boutique'] as const } };
+  const staff = { config: { access: 'boutique' as const } };
+  const handout = { config: { access: 'remise' as const } };
+  const pro = { config: { access: 'boutique' as const, feature: 'shop' as const } };
 
   /* ---------- Réglages ---------- */
   app.get('/api/shop/settings', read, () => shop.settings());
-  app.put('/api/shop/settings', proAdmin, async (req) => {
+  app.put('/api/shop/settings', pro, async (req) => {
     const next = zShopSettings.parse(req.body);
     await store.shopSettings.replaceOne({ _id: 'shop' }, { _id: 'shop', ...next }, { upsert: true });
     return next;
@@ -53,9 +51,9 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     };
   };
   const savePay = (patch: Partial<PayDoc>) => store.shopPay.updateOne({ _id: 'pay' }, { $set: patch }, { upsert: true });
-  app.get('/api/shop/pay', admin, paySettings);
+  app.get('/api/shop/pay', staff, paySettings);
   // Un secret laissé vide garde celui qui est enregistré.
-  app.put('/api/shop/pay/stripe', proAdmin, async (req) => {
+  app.put('/api/shop/pay/stripe', pro, async (req) => {
     const next = zStripe.parse(req.body);
     const prev = (await store.shopPay.findOne({ _id: 'pay' }))?.stripe;
     const secretKey = next.secretKey || prev?.secretKey;
@@ -63,7 +61,7 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     await savePay({ stripe: { secretKey, webhookSecret: next.webhookSecret || prev?.webhookSecret || '' } });
     return paySettings();
   });
-  app.put('/api/shop/pay/paypal', proAdmin, async (req) => {
+  app.put('/api/shop/pay/paypal', pro, async (req) => {
     const next = zPaypal.parse(req.body);
     const prev = (await store.shopPay.findOne({ _id: 'pay' }))?.paypal;
     // Le secret enregistré ne sert pas à un autre identifiant.
@@ -72,7 +70,7 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     await savePay({ paypal: { ...next, secret } });
     return paySettings();
   });
-  app.put('/api/shop/pay/square', proAdmin, async (req) => {
+  app.put('/api/shop/pay/square', pro, async (req) => {
     const next = zSquare.parse(req.body);
     const prev = (await store.shopPay.findOne({ _id: 'pay' }))?.square;
     const keys = { ...next, accessToken: next.accessToken || prev?.accessToken || '', signatureKey: next.signatureKey || prev?.signatureKey || '' };
@@ -86,7 +84,7 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     await savePay({ square: { ...keys, locationId: location.id } });
     return paySettings();
   });
-  app.delete<{ Params: { provider: string } }>('/api/shop/pay/:provider', admin, async (req) => {
+  app.delete<{ Params: { provider: string } }>('/api/shop/pay/:provider', staff, async (req) => {
     const { provider } = req.params;
     if (provider !== 'stripe' && provider !== 'paypal' && provider !== 'square') throw notFound();
     // Absent et non `null` : le document est réécrit sans ce fournisseur.
@@ -150,7 +148,7 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     const { status, tracking } = zStatus.parse(req.body);
     return orderView(await shop.setStatus(await find(req.params.id), status, req.user!.name, tracking));
   });
-  app.delete<{ Params: { id: string } }>('/api/orders/:id', admin, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/orders/:id', staff, async (req) => {
     await shop.remove(await find(req.params.id));
     return { ok: true };
   });
@@ -191,7 +189,7 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
   });
 
   /* ---------- Remise à la porte ---------- */
-  app.get('/api/handout', door, async () => {
+  app.get('/api/handout', handout, async () => {
     await shop.sweep();
     const tracked = await shop.tracker();
     const orders: HandoutOrder[] = [];
@@ -202,11 +200,11 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     return orders;
   });
   // Cible du code QR : même annulée, la commande est montrée, pour ne rien remettre.
-  app.get<{ Params: { id: string } }>('/api/handout/:id', door, async (req) => {
+  app.get<{ Params: { id: string } }>('/api/handout/:id', handout, async (req) => {
     const order = await find(req.params.id);
     return shop.handoutOrder(order, (await shop.tracker())(order));
   });
-  app.post<{ Params: { id: string } }>('/api/handout/:id', door, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/handout/:id', handout, async (req) => {
     const { line, qty, collect } = zHand.parse(req.body);
     return shop.hand(await find(req.params.id), line, qty, req.user!.name, collect);
   });

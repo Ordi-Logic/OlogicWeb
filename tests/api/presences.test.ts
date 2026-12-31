@@ -52,7 +52,7 @@ describe('présences', () => {
   it('est ouvert à la porte, fermé à la lecture et au public', async () => {
     const a = await activity();
     const r = await register(a._id);
-    const door = await t.addUser('porte');
+    const door = await t.addUser('presences');
     const reader = await t.addUser('lecture');
     expect((await door('PUT', `/api/attendance/${a._id}/${r._id}`, { attended: 1 })).status).toBe(200);
     expect((await door('GET', '/api/attendance')).status).toBe(200);

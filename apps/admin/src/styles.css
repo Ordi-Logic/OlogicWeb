@@ -176,6 +176,11 @@ td a { font-weight: 550; }
 .checklist .toggle { display: flex; }
 .checklist .toggle.sub { margin-left: 22px; }
 .checklist .row { margin-top: 6px; }
+.role-tree { border: 0; padding: 0; margin: 0 0 14px; }
+.role-tree legend { font-size: 0.88rem; font-weight: 550; padding: 0; margin-bottom: 4px; }
+.role-tree ul { list-style: none; margin: 0; padding: 0; }
+.role-tree ul ul { margin-left: 9px; padding-left: 16px; border-left: 1px solid var(--line); }
+.role-tree .hint { margin: 0 0 6px 24px; }
 .type-row { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 12px; align-items: start; }
 .type-row > .toggle, .type-row > .btn { margin-top: 24px; }
 .type-row > .field:nth-child(5) { grid-column: 1 / -1; }

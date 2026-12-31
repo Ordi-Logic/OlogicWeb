@@ -142,7 +142,7 @@ describe('import de Google Agenda', () => {
 
   it('retirer l’agenda rend les activités modifiables; réservé aux administrateurs', async () => {
     await connect(meeting('a', 10));
-    const editor = await t.addUser('ecriture');
+    const editor = await t.addUser('web');
     expect((await editor('GET', '/api/google-calendar')).status).toBe(403);
     expect((await editor('PUT', '/api/google-calendar', { url })).status).toBe(403);
     expect((await t.admin('PUT', '/api/google-calendar', { url: 'http://exemple.test/a.ics' })).status).toBe(400);

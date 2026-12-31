@@ -3,7 +3,7 @@ import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Imag
 import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
-import { hasRole, type LicenseStatus, type PublicUser, type Role, type Settings } from '@ologic/shared';
+import { ANY_MODULE, hasRole, type LicenseStatus, type PublicUser, type Role, type Settings } from '@ologic/shared';
 import { api, queryClient, useApi, useMe } from './api';
 import { Button, Empty, Feedback } from './ui';
 import { Login, Relogin, Setup } from './pages/Access';
@@ -56,14 +56,26 @@ const Themes = load(themes, 'Themes'), ThemeEditor = load(themes, 'ThemeEditor')
 const Collections = load(data, 'Collections'), Entries = load(data, 'Entries'), Sources = load(data, 'Sources'), Browser = load(data, 'Browser');
 const Users = load(system, 'Users'), Account = load(system, 'Account'), SettingsPage = load(system, 'SettingsPage'), Transfer = load(system, 'Transfer');
 
-const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
-  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/sondages', tr('Sondages'), Vote], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
-  { title: tr('Activités'), items: [['/activites', tr('Activités'), CalendarCheck], ['/presences', tr('Présences'), UserCheck, 'ecriture'], ['/rapports-presence', tr('Rapports de présence'), ClipboardCheck, 'ecriture']] },
-  { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'ecriture'], ['/porte', tr('Remise'), PackageCheck, 'ecriture'], ['/boutique/rapports', tr('Rapports de vente'), ChartLine, 'ecriture'], ['/boutique/promos', tr('Codes promo'), TicketPercent], ['/boutique/reglages', tr('Réglages de la boutique'), Store]] },
-  { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
-  { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
-  { title: tr('Système'), items: [['/verification', tr('Vérification'), ListChecks], ['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin'], ['/licence', tr('Licence'), BadgeCheck, 'admin']] },
+type NavItem = [string, string, LucideIcon, Role | readonly Role[]];
+const SHOP_READ = ['lecture', 'boutique'] as const;
+const NAV: { title: string; items: NavItem[] }[] = [
+  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText, 'lecture'], ['/articles', tr('Articles'), Newspaper, 'lecture'], ['/categories', tr('Catégories'), Tags, 'lecture'], ['/medias', tr('Médias'), Image, ANY_MODULE], ['/menus', tr('Menus'), ListTree, 'lecture'], ['/formulaires', tr('Formulaires'), ClipboardList, 'lecture'], ['/sondages', tr('Sondages'), Vote, 'lecture'], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2, 'lecture']] },
+  { title: tr('Activités'), items: [['/activites', tr('Activités'), CalendarCheck, ['lecture', 'activites']], ['/presences', tr('Présences'), UserCheck, 'presences'], ['/rapports-presence', tr('Rapports de présence'), ClipboardCheck, 'activites']] },
+  { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package, SHOP_READ], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'boutique'], ['/porte', tr('Remise'), PackageCheck, 'remise'], ['/boutique/rapports', tr('Rapports de vente'), ChartLine, 'boutique'], ['/boutique/promos', tr('Codes promo'), TicketPercent, SHOP_READ], ['/boutique/reglages', tr('Réglages de la boutique'), Store, SHOP_READ]] },
+  { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette, 'lecture'], ['/modeles', tr('Modèles de page'), LayoutTemplate, 'lecture'], ['/blocs-modeles', tr('Blocs modèles'), Component, 'lecture']] },
+  { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes, 'lecture'], ['/api', tr('API externes'), Plug, 'lecture'], ['/base', tr('Base de données'), Database, 'admin']] },
+  { title: tr('Système'), items: [['/verification', tr('Vérification'), ListChecks, 'lecture'], ['/statistiques', tr('Statistiques'), ChartColumn, 'lecture'], ['/redirections', tr('Redirections'), CornerDownRight, 'lecture'], ['/reglages', tr('Réglages'), Cog, 'lecture'], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin'], ['/licence', tr('Licence'), BadgeCheck, 'admin']] },
 ];
+
+/** Les catégories et les écrans que les rôles permettent. */
+const navFor = (roles: Role[]) => NAV.map((g) => ({ ...g, items: g.items.filter(([, , , role]) => hasRole(roles, role)) })).filter((g) => g.items.length);
+/** Sans accès à aucun module : seulement les écrans de la porte. */
+const doorOnly = (roles: Role[]) => !hasRole(roles, ANY_MODULE);
+
+function Home() {
+  const me = useMe();
+  return <Navigate to={navFor(me.data?.roles ?? [])[0]?.items[0]![0] ?? '/compte'} replace />;
+}
 
 function Shell() {
   const me = useMe();
@@ -97,10 +109,10 @@ function Shell() {
           <a className="site-link" href="/" target="_blank" rel="noreferrer" title={tip(`${siteName} – ${tr('Voir le site')}`)}>
             {mini ? <><ExternalLink size={17} /><span className="sr">{siteName} {tr('Voir le site')}</span></> : <><strong>{siteName}</strong><span>{tr('Voir le site')} <ExternalLink size={12} /></span></>}
           </a>
-          {NAV.map((g, i) => (
+          {navFor(me.data?.roles ?? []).map((g, i) => (
             // La première catégorie (Contenu) est ouverte d'office, comme celle de l'écran affiché.
             <NavGroup key={g.title} id={g.items[0]![0]} title={g.title} mini={mini} defaultOpen={i === 0 || g.items.some(([to]) => pathname === to || pathname.startsWith(`${to}/`))}>
-              {g.items.filter(([, , , role]) => !role || (me.data && hasRole(me.data.role, role))).map(([to, label, Icon]) => <NavLink key={to} to={to} title={tip(label)}><Icon size={17} />{text(label)}</NavLink>)}
+              {g.items.map(([to, label, Icon]) => <NavLink key={to} to={to} title={tip(label)}><Icon size={17} />{text(label)}</NavLink>)}
             </NavGroup>
           ))}
           <div className="nav-group nav-foot">
@@ -118,12 +130,13 @@ function Shell() {
 
 /** Bénévole à la porte : la remise, les présences et son compte, rien d'autre. */
 function DoorShell() {
+  const roles = useMe().data?.roles ?? [];
   const logout = async () => { await api.post('/api/auth/logout').finally(() => queryClient.resetQueries()); };
   return (
     <div className="door-shell">
       <nav aria-label={tr('Administration')}>
-        <NavLink className="btn" to="/porte"><PackageCheck size={17} />{tr('Remise')}</NavLink>
-        <NavLink className="btn" to="/presences"><UserCheck size={17} />{tr('Présences')}</NavLink>
+        {hasRole(roles, 'remise') && <NavLink className="btn" to="/porte"><PackageCheck size={17} />{tr('Remise')}</NavLink>}
+        {hasRole(roles, 'presences') && <NavLink className="btn" to="/presences"><UserCheck size={17} />{tr('Présences')}</NavLink>}
         <NavLink className="btn" to="/compte"><KeyRound size={17} />{tr('Mon compte')}</NavLink>
         <Button icon={<LogOut size={17} />} onClick={() => void logout()}>{tr('Se déconnecter')}</Button>
       </nav>
@@ -133,7 +146,7 @@ function DoorShell() {
 }
 function Layout() {
   const me = useMe();
-  return me.data?.role === 'porte' ? <DoorShell /> : <Shell />;
+  return me.data && doorOnly(me.data.roles) ? <DoorShell /> : <Shell />;
 }
 
 function Root() {
@@ -152,11 +165,15 @@ function Guard() {
   if (me.isPending && last) setLast(null);
   if (me.isPending) return <p className="loading">{tr('Chargement…')}</p>;
   if (me.error && !last) return <Empty><Server size={28} />{me.error.message}</Empty>;
-  if (me.data?.role === 'membre')
+  if (me.data?.roles.includes('membre'))
     return <Empty>{tr('Votre compte n\'a pas accès à l\'administration.')}<a className="btn" href="/espace-membre">{tr('Aller à mon espace membre')}</a></Empty>;
   if (!me.data && !last) return <Login />;
-  const door = (me.data ?? last)?.role === 'porte';
-  if (door && !/^\/(porte|presences|compte)(\/|$)/.test(pathname)) return <Navigate to="/porte" replace />;
+  const roles = (me.data ?? last)!.roles;
+  const door = doorOnly(roles);
+  if (door) {
+    const allowed = [hasRole(roles, 'remise') && 'porte', hasRole(roles, 'presences') && 'presences', 'compte'].filter(Boolean) as string[];
+    if (!allowed.includes(pathname.split('/')[1]!)) return <Navigate to={`/${allowed[0]}`} replace />;
+  }
   return (
     <>
       <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense>
@@ -177,7 +194,7 @@ const router = createBrowserRouter([
       { path: '/pages/:id', element: <Editor /> },
       { path: '/blocs-modeles/:id', element: <TemplateEditor /> },
       { element: <Layout />, children: [
-        { index: true, element: <Navigate to="/pages" replace /> },
+        { index: true, element: <Home /> },
         { path: '/pages', element: <Pages /> },
         { path: '/modeles', element: <Templates /> },
         { path: '/blocs-modeles', element: <BlockTemplates /> },

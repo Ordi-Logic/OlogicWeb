@@ -31,7 +31,7 @@ export function Posts() {
   const today = useToday();
   const posts = useApi<Post[]>('posts');
   const categories = useApi<Category[]>('categories').data ?? [];
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const remove = useAction((id: string) => api.del(`/api/posts/${id}`), 'posts');
   const second = useSecondLang();
   return (
@@ -100,7 +100,7 @@ export function PostEditor() {
 
 function PostForm({ id, source }: { id: string; source: Draft }) {
   const isNew = id === 'nouveau';
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const today = useToday();
   const navigate = useNavigate();
   const client = useQueryClient();

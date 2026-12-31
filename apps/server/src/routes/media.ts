@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { IMAGE_WIDTHS, newId, type MediaFolder, type MediaItem } from '@ologic/shared';
+import { IMAGE_WIDTHS, newId, type MediaFolder, type MediaItem, ANY_MODULE, MANAGERS } from '@ologic/shared';
 import { z } from 'zod';
 import type { Store, StoredFile } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
@@ -79,9 +79,9 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
   // Deux remplacements simultanés ne doivent pas prendre le même numéro de version.
   const lock = createLock();
 
-  app.get('/api/media', { config: { access: 'lecture' } }, async () => (await store.media.find().sort({ uploadDate: -1 }).toArray()).map(mediaItem));
+  app.get('/api/media', { config: { access: ANY_MODULE } }, async () => (await store.media.find().sort({ uploadDate: -1 }).toArray()).map(mediaItem));
 
-  app.get('/api/media/usage', { config: { access: 'lecture' } }, () => mediaUsage(store));
+  app.get('/api/media/usage', { config: { access: ANY_MODULE } }, () => mediaUsage(store));
 
   const zFolderName = z.object({ name: z.string().trim().min(1).max(100) });
   const folderExists = async (id: string) => {
@@ -92,9 +92,9 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     if (same) throw new HttpError(409, 'Un dossier porte déjà ce nom');
   };
 
-  app.get('/api/media-folders', { config: { access: 'lecture' } }, async () => (await store.mediaFolders.find().toArray()).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })));
+  app.get('/api/media-folders', { config: { access: ANY_MODULE } }, async () => (await store.mediaFolders.find().toArray()).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })));
 
-  app.post('/api/media-folders', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+  app.post('/api/media-folders', { config: { access: 'web' } }, (req) => lock(async () => {
     const { name } = zFolderName.parse(req.body);
     await nameFree(name);
     const folder: MediaFolder = { _id: newId(), name };
@@ -102,7 +102,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     return folder;
   }));
 
-  app.put<{ Params: { id: string } }>('/api/media-folders/:id', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+  app.put<{ Params: { id: string } }>('/api/media-folders/:id', { config: { access: 'web' } }, (req) => lock(async () => {
     const { name } = zFolderName.parse(req.body);
     await folderExists(req.params.id);
     await nameFree(name, req.params.id);
@@ -112,7 +112,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
   }));
 
   // Les fichiers ne sont pas supprimés avec leur dossier : ils reviennent à la racine.
-  app.delete<{ Params: { id: string } }>('/api/media-folders/:id', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+  app.delete<{ Params: { id: string } }>('/api/media-folders/:id', { config: { access: 'web' } }, (req) => lock(async () => {
     await folderExists(req.params.id);
     for (const file of await store.media.find().toArray()) {
       if (file.metadata?.folder !== req.params.id) continue;
@@ -123,7 +123,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
   }));
 
   // Nom et dossier. L'identifiant ne change pas : les adresses déjà citées dans le contenu restent bonnes.
-  app.put<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'ecriture' } }, (req) => lock(async () => {
+  app.put<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'web' } }, (req) => lock(async () => {
     const { name, folder } = z.object({ name: z.string().trim().min(1).max(200).optional(), folder: z.string().nullable().optional() }).parse(req.body);
     const [file] = await store.media.find({ _id: req.params.id }).toArray();
     if (!file) throw notFound('Fichier');
@@ -140,7 +140,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     return mediaItem(saved);
   }));
 
-  app.post<{ Querystring: { folder?: string } }>('/api/media', { config: { access: 'ecriture' } }, async (req) => {
+  app.post<{ Querystring: { folder?: string } }>('/api/media', { config: { access: MANAGERS } }, async (req) => {
     const { folder } = req.query;
     if (folder) await folderExists(folder);
     const saved: MediaItem[] = [];
@@ -158,7 +158,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
   });
 
   // Nouveau contenu sous la même adresse : les pages qui citent le fichier suivent sans être modifiées.
-  app.put<{ Params: { id: string } }>('/api/media/:id/content', { config: { access: 'ecriture' } }, async (req) => {
+  app.put<{ Params: { id: string } }>('/api/media/:id/content', { config: { access: 'web' } }, async (req) => {
     const part = await req.file({ limits: { fileSize: MAX_MEDIA, files: 1 } });
     if (!part) throw new HttpError(400, 'Aucun fichier reçu');
     let content = await part.toBuffer();
@@ -204,7 +204,7 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
     return { cleaned, failed };
   });
 
-  app.delete<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'ecriture' } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/media/:id', { config: { access: 'web' } }, async (req) => {
     if (!(await store.media.find({ _id: req.params.id }).hasNext())) throw notFound('Fichier');
     await store.media.delete(req.params.id);
     await images.remove(req.params.id);

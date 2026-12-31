@@ -230,7 +230,7 @@ La synchronisation a lieu toutes les 15 minutes, ou avec « Synchroniser mainten
 
 ### Présences
 
-Fonction Pro. « Présences » (`/admin/presences`), pensé pour le téléphone, liste les activités, celles du jour d'abord. Sur la feuille d'une activité, on marque présente chaque inscription, en entier ou personne par personne pour un groupe, on cherche par nom ou courriel, et, à partir du jour de l'activité, on ajoute les personnes venues sans s'inscrire (même si elle est complète). Marquer présente une personne en liste d'attente confirme son inscription. Les bénévoles ont le niveau « Remise à la porte » ; ils voient les noms et les courriels, pas les notes ni les réponses au formulaire.
+Fonction Pro. « Présences » (`/admin/presences`), pensé pour le téléphone, liste les activités, celles du jour d'abord. Sur la feuille d'une activité, on marque présente chaque inscription, en entier ou personne par personne pour un groupe, on cherche par nom ou courriel, et, à partir du jour de l'activité, on ajoute les personnes venues sans s'inscrire (même si elle est complète). Marquer présente une personne en liste d'attente confirme son inscription. Les bénévoles ont le rôle « Présences » ; ils voient les noms et les courriels, pas les notes ni les réponses au formulaire.
 
 **Code QR.** Les courriels de confirmation et de rappel donnent un lien vers un code d'entrée (SMTP et `PUBLIC_URL` requis) ; un membre connecté le voit aussi sur la page de l'activité. Scanné avec l'appareil photo du téléphone d'un bénévole connecté, il ouvre la feuille sur cette personne.
 
@@ -389,15 +389,33 @@ L'utilisation d'OlogicWeb est soumise aux [conditions d'utilisation](LICENSE.md)
 
 ## Niveaux d'accès
 
-| Niveau | Droits |
-|---|---|
-| Membre du site | Voir le contenu réservé du site. Aucun accès à l'administration |
-| Remise à la porte | Seulement les écrans [de remise](#boutique) et [des présences](#présences), et son compte : voir le nom et le courriel des acheteurs et des inscrits, noter les remises et les présences, ajouter une personne venue sans inscription et marquer une commande payée |
-| Lecture | Consulter l'administration, les brouillons et le contenu |
-| Écriture | Créer, modifier et publier pages, articles, catégories, médias, menus, formulaires, sondages et entrées; voir les réponses aux formulaires et les résultats des sondages |
-| Administrateur | Tout, dont utilisateurs, thèmes, CSS du site, réglages, collections, API, base de données et import |
+Un compte peut avoir plusieurs rôles, cochés dans « Utilisateurs ». Les rôles sont hiérarchisés : chacun donne aussi ce que donnent ceux placés sous lui.
 
-Chaque route d'API déclare son niveau dans `config.access`; le serveur refuse de démarrer si une route l'oublie.
+```
+Administrateur
+├─ Gestionnaire du site web
+│  └─ Lecture
+├─ Gestionnaire de la boutique
+│  └─ Remise à la porte
+└─ Gestionnaire d'activités
+   └─ Présences
+Membre du site (ne se cumule pas)
+```
+
+| Rôle | Droits |
+|---|---|
+| Administrateur | Tout, dont utilisateurs, thèmes, CSS du site, réglages, collections, API, base de données et import |
+| Gestionnaire du site web | Créer, modifier et publier pages, articles, catégories, médias, menus, formulaires, sondages et entrées; voir les réponses aux formulaires et les résultats des sondages |
+| Lecture | Consulter l'administration, les brouillons et le contenu |
+| Gestionnaire de la boutique | Toute [la boutique](#boutique) : produits, commandes, rapports, codes promo, réglages et paiements. Ajouter des images à la médiathèque. Aucune modification du site |
+| Remise à la porte | Seulement l'écran [de remise](#boutique) et son compte : voir le nom et le courriel des acheteurs, noter les remises et marquer une commande payée |
+| Gestionnaire d'activités | Activités, inscriptions et rapports de présence. Ajouter des images à la médiathèque. Aucune modification du site |
+| Présences | Seulement l'écran [des présences](#présences) et son compte : voir le nom et le courriel des inscrits, noter les présences et ajouter une personne venue sans inscription |
+| Membre du site | Voir le contenu réservé du site. Aucun accès à l'administration |
+
+Au démarrage, les comptes d'une version antérieure reçoivent les rôles qui gardent leurs accès : « Écriture » devient les trois gestionnaires, « Remise à la porte » devient « Remise à la porte » et « Présences ».
+
+Chaque route d'API déclare les rôles permis dans `config.access`; le serveur refuse de démarrer si une route l'oublie.
 
 ## Espace membre
 
@@ -426,13 +444,13 @@ Fonction Pro. Dans l'administration, sous « Boutique » :
 
 **Rapports.** Ils comptent les commandes payées, au jour du paiement; les commandes annulées et remboursées sont exclues. Le profit est le montant des articles après rabais moins leur coûtant, sans les taxes ni la livraison. Le coûtant est celui du jour de la commande; à défaut, celui de la fiche actuelle, signalé comme estimé. Les articles sans coûtant sont exclus du profit. L'aperçu à l'écran est le PDF lui-même. Un rapport filtré par produit ou catégorie ne compte que ces articles, sans taxes, livraison ni total encaissé; la catégorie est celle de la fiche actuelle.
 
-**Remise à la porte.** Cochez « Suivre la remise » dans la fiche d'un produit ; les commandes déjà passées comptent aussi. L'écran `/admin/porte`, pensé pour le téléphone, cherche par nom, courriel ou numéro de commande et note ce qui est remis, en tout ou en partie. La page de suivi du client affiche un code QR qui ouvre sa commande (connexion requise). Une commande impayée peut être encaissée puis remise. Donnez aux bénévoles le niveau « Remise à la porte ». L'écran demande une connexion Internet.
+**Remise à la porte.** Cochez « Suivre la remise » dans la fiche d'un produit ; les commandes déjà passées comptent aussi. L'écran `/admin/porte`, pensé pour le téléphone, cherche par nom, courriel ou numéro de commande et note ce qui est remis, en tout ou en partie. La page de suivi du client affiche un code QR qui ouvre sa commande (connexion requise). Une commande impayée peut être encaissée puis remise. Donnez aux bénévoles le rôle « Remise à la porte ». L'écran demande une connexion Internet.
 
 Le catalogue est à l'adresse `/boutique` (une page publiée à cette adresse le remplace) et le bloc « Produits » l'affiche dans n'importe quelle page. Sous « Réglages de la boutique », on choisit la présentation du catalogue (cartes ou liste), le nombre de produits par page et si les visiteurs peuvent les changer. Dans un menu, la destination « Boutique » mène au catalogue; dans le bloc « Menu », « Icône du panier » affiche le nombre d'articles. Les courriels demandent l'[envoi de courriels](#envoi-de-courriels); leur lien de suivi demande `PUBLIC_URL`. Un visiteur sans compte a besoin de JavaScript pour commander.
 
 ### Paiements en ligne
 
-La carte est saisie chez Stripe, PayPal ou Square, jamais sur le site. Il faut `PUBLIC_URL` en HTTPS. Les clés se saisissent dans « Réglages de la boutique » (administrateur); elles ne sont plus affichées ensuite et ne sont pas exportées. Comme la configuration SMTP, elles sont dans la base et dans les copies complètes, sans chiffrement.
+La carte est saisie chez Stripe, PayPal ou Square, jamais sur le site. Il faut `PUBLIC_URL` en HTTPS. Les clés se saisissent dans « Réglages de la boutique » (gestionnaire de la boutique); elles ne sont plus affichées ensuite et ne sont pas exportées. Comme la configuration SMTP, elles sont dans la base et dans les copies complètes, sans chiffrement.
 
 - **Stripe** : la clé secrète (`sk_…`, ou une clé restreinte `rk_…`), puis un webhook vers `https://votre-site/boutique/webhook/stripe` pour les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded` et `checkout.session.async_payment_failed`. Copiez son secret de signature (`whsec_…`).
 - **PayPal** : l'identifiant et le secret d'une application REST, puis un webhook vers `https://votre-site/boutique/webhook/paypal` pour `CHECKOUT.ORDER.APPROVED` et `PAYMENT.CAPTURE.COMPLETED`. Copiez son identifiant.
@@ -452,7 +470,7 @@ Le mot de passe SMTP est enregistré **en clair** dans le stockage (et donc dans
 
 ## Assistant IA
 
-Chaque personne de niveau « lecture » ou plus ajoute ses configurations dans « Mon compte » : Anthropic (Claude), OpenAI, Google Gemini ou un serveur compatible OpenAI (Ollama, LM Studio, Mistral, OpenRouter…). La consommation est facturée par le fournisseur au titulaire de la clé. La fonction est gratuite.
+Chaque personne ayant le rôle « Lecture » ou un rôle de gestionnaire ajoute ses configurations dans « Mon compte » : Anthropic (Claude), OpenAI, Google Gemini ou un serveur compatible OpenAI (Ollama, LM Studio, Mistral, OpenRouter…). La consommation est facturée par le fournisseur au titulaire de la clé. La fonction est gratuite.
 
 **Partage.** Une configuration peut être partagée avec des personnes ou des niveaux choisis, avec une limite mensuelle de jetons par personne. Les invités s'en servent sans voir la clé; le propriétaire voit la consommation de chacun.
 

@@ -1,7 +1,7 @@
 import { FilePlus, FileText, ImagePlus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { MediaFolder, MediaItem } from '@ologic/shared';
+import { MANAGERS, type MediaFolder, type MediaItem } from '@ologic/shared';
 import { api, useApi, useCan } from '../api';
 import { Button, Empty, Field, Loader, Modal, showError } from '../ui';
 import { tr } from '../i18n';
@@ -90,7 +90,7 @@ const named = (f: File) => {
 
 /** Zone où déposer des fichiers depuis l'ordinateur, ou coller une image copiée. */
 export function DropZone({ kind = 'image', onDone, folder, children }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void; folder?: string; children: ReactNode }) {
-  const canUpload = useCan('ecriture');
+  const canUpload = useCan(MANAGERS);
   const { send, busy } = useUpload(kind, onDone, folder);
   const [over, setOver] = useState(false);
   // Un fichier lâché à côté de la zone serait sinon ouvert par le navigateur, qui quitterait l'administration.
@@ -129,7 +129,7 @@ export function DropZone({ kind = 'image', onDone, folder, children }: { kind?: 
 
 export function MediaPicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
   const media = useApi<MediaItem[]>('media');
-  const canUpload = useCan('ecriture');
+  const canUpload = useCan(MANAGERS);
   const { folder, select, inFolder } = useFolderFilter();
   const images = media.data?.filter((m) => isImage(m) && inFolder(m)) ?? [];
   const tile = (m: { _id: string; url: string; filename: string; version?: number }) => (
@@ -168,7 +168,7 @@ export function ImageInput({ label, help, value, onChange }: { label: string; he
 
 function FilePicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
   const media = useApi<MediaItem[]>('media');
-  const canUpload = useCan('ecriture');
+  const canUpload = useCan(MANAGERS);
   const { folder, select, inFolder } = useFolderFilter();
   const documents = media.data?.filter((m) => !isImage(m) && inFolder(m)) ?? [];
   return (

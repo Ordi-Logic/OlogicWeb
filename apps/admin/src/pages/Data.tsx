@@ -139,7 +139,7 @@ export function Entries() {
   const { id } = useParams();
   const type = useApi<ContentType>(`contentTypes/${id}`);
   const entries = useApi<Entry[]>('entries');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const [form, setForm] = useState<Entry | 'new' | null>(null);
   const remove = useAction((e: string) => api.del(`/api/entries/${e}`), 'entries', 'editor');
   const list = entries.data?.filter((e) => e.typeId === id) ?? [];

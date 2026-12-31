@@ -53,7 +53,7 @@ function CategoryForm({ category, all, count, canEdit }: { category: Category; a
 export function Categories() {
   const categories = useApi<Category[]>('categories');
   const posts = useApi<Post[]>('posts').data ?? [];
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const [name, setName] = useState('');
   const create = useAction((n: string) => api.post('/api/categories', { name: n }), 'categories', 'editor');
   const add = () => create.mutate(name.trim(), { onSuccess: () => setName(''), onError: showError });

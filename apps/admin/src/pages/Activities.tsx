@@ -17,7 +17,7 @@ const today = () => new Date().toLocaleDateString('sv');
 export function Activities() {
   const list = useApi<Activity[]>('activities');
   const counts = useApi<Counts>('registrations/counts');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('activites');
   const navigate = useNavigate();
   const create = useAction(() => api.post<Activity>('/api/activities', { title: tr('Nouvelle activité'), date: today() }), 'activities');
   const remove = useAction((id: string) => api.del(`/api/activities/${id}`), 'activities', 'registrations');
@@ -96,7 +96,7 @@ function RepeatDialog({ activity, onClose }: { activity: Activity; onClose: () =
 
 function ActivityForm({ activity }: { activity: Activity }) {
   const { d, setD, dirty, rev, saved, reload } = useDraft(activity);
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('activites');
   const second = useSecondLang();
   const mail = useApi<{ configured: boolean; links: boolean }>('mail');
   const save = useAction((a: Activity) => api.put<Activity>(`/api/activities/${a._id}`, a), 'activities', 'registrations');

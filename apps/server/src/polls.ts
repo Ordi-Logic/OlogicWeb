@@ -82,7 +82,7 @@ export function createPolls(store: Store) {
 export type Polls = ReturnType<typeof createPolls>;
 
 export function registerPolls(app: FastifyInstance, store: Store, polls: Polls) {
-  const staff = { config: { access: 'ecriture' as const } };
+  const staff = { config: { access: 'web' as const } };
   const load = async (id: string) => {
     const poll = await store.polls.findOne({ _id: id });
     if (!poll) throw notFound('Sondage');

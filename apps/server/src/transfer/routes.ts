@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { hasRole, TRANSFER_COLLECTIONS, type DataSource } from '@ologic/shared';
+import { hasRole, TRANSFER_COLLECTIONS, type DataSource, MANAGERS } from '@ologic/shared';
 import type { Store } from '../store';
 import { createLock, HttpError } from '../errors';
 import { maskSource } from '../normalize';
@@ -10,9 +10,11 @@ export function registerTransfer(app: FastifyInstance, store: Store) {
   const lock = createLock();
   const admin = { config: { access: 'admin' as const }, bodyLimit: 300 * 1024 * 1024 };
 
-  app.get('/api/export', { config: { access: 'ecriture' } }, async (req, reply) => {
+  app.get('/api/export', { config: { access: MANAGERS } }, async (req, reply) => {
     const q = z.object({ scope: z.enum(['site', ...TRANSFER_COLLECTIONS]), id: z.string().max(64).optional(), media: z.enum(['0', '1']).default('0') }).parse(req.query);
-    if ((q.scope === 'site' || q.scope === 'dataSources' || !q.id) && !hasRole(req.user!.role, 'admin')) throw new HttpError(403, 'Cet export demande le niveau « Administrateur »');
+    if ((q.scope === 'site' || q.scope === 'dataSources' || !q.id) && !hasRole(req.user!.roles, 'admin')) throw new HttpError(403, 'Cet export demande le rôle « Administrateur »');
+    // Chacun n'exporte que ce que son module gère.
+    if (q.scope !== 'site' && !hasRole(req.user!.roles, q.scope === 'products' ? 'boutique' : 'web')) throw new HttpError(403, 'Cet export n’est pas permis à votre rôle');
     const file = await exportData(store, q.scope, q.id, q.media === '1');
     return reply.header('content-disposition', `attachment; filename="ologicweb-${q.scope}-${file.exportedAt.slice(0, 10)}.json"`).send(file);
   });

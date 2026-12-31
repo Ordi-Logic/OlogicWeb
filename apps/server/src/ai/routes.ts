@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { AI_PROVIDERS, createT, newId, zAiChatInput, zAiComplete, zAiConfirm, zTokens, type AiAction, type AiChatView, type AiEvent } from '@ologic/shared';
+import { AI_PROVIDERS, createT, newId, zAiChatInput, zAiComplete, zAiConfirm, zTokens, type AiAction, type AiChatView, type AiEvent, effectiveRoles, type Role, ANY_MODULE } from '@ologic/shared';
 import type { AiChatDoc, AiConfigDoc, Store } from '../store';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
@@ -17,9 +17,9 @@ import { toolsFor, type ToolContext } from './tools';
 const MAX_CHATS = 30;
 const MAX_MESSAGES = 100;
 
-const access = { config: { access: 'lecture' as const } };
+const access = { config: { access: ANY_MODULE } };
 /** Par personne : plusieurs derrière la même adresse ne se gênent pas. */
-const limited = (max: number) => ({ config: { access: 'lecture' as const, rateLimit: { max, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => req.user?._id ?? req.ip } } });
+const limited = (max: number) => ({ config: { access: ANY_MODULE, rateLimit: { max, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => req.user?._id ?? req.ip } } });
 
 const COMPLETE: Record<AiAction, string> = {
   write: 'Write the requested text. Answer with an HTML fragment only, using p, h2, h3, ul, ol, li, strong, em, a and blockquote.',
@@ -30,10 +30,10 @@ const COMPLETE: Record<AiAction, string> = {
   theme: `Design a web theme from the description. Answer with one JSON object only, matching this JSON schema: ${JSON.stringify(z.toJSONSchema(zTokens.omit({ parts: true }), { io: 'input', unrepresentable: 'any' }))}`,
 };
 
-function systemPrompt(siteName: string, language: string, role: string, today: string) {
+function systemPrompt(siteName: string, language: string, roles: Role[], today: string) {
   return [
     `You are the assistant built into the administration of the website "${siteName}" (main language: ${language}), made with the OlogicWeb CMS.`,
-    `The person you help has the access level "${role}" (lecture: read only; ecriture: writes content; admin: everything). Today is ${today}.`,
+    `The person you help has the roles "${[...effectiveRoles(roles)].join(', ')}" (lecture: reads the site; web: writes site content; boutique: runs the shop; activites: runs activities; admin: everything). Today is ${today}.`,
     'Answer in the language of the person. Use the tools to read the site before stating anything about it, and never invent figures.',
     'What you create stays a draft. Publishing, activating a theme and changing live or existing content are shown to the person for approval by the system: call the tool directly, do not ask for permission in text first.',
     'You cannot delete anything.',
@@ -97,7 +97,7 @@ export function registerAi(app: FastifyInstance, store: Store, env: Env, aiFetch
     return body;
   };
 
-  const sessionBase = (req: FastifyRequest, chat: AiChatDoc) => ({ chat, user: req.user!, tools: toolsFor(req.user!.role), call: callAs(req), t: createT(headerLang(req)) });
+  const sessionBase = (req: FastifyRequest, chat: AiChatDoc) => ({ chat, user: req.user!, tools: toolsFor(req.user!.roles), call: callAs(req), t: createT(headerLang(req)) });
 
   const view = async (req: FastifyRequest, chat: AiChatDoc): Promise<AiChatView> => ({
     _id: chat._id, title: chat.title, updatedAt: chat.updatedAt, configId: chat.configId, entries: chat.entries,
@@ -184,7 +184,7 @@ export function registerAi(app: FastifyInstance, store: Store, env: Env, aiFetch
       _id: newId(), userId: req.user!._id, configId, provider: config.provider, model: config.model,
       title: message.replace(/\s+/g, ' ').slice(0, 80),
       // Fixé à la création : le changer en route annulerait le cache du fournisseur.
-      system: systemPrompt(settings.siteName, settings.language, req.user!.role, now.slice(0, 10)),
+      system: systemPrompt(settings.siteName, settings.language, req.user!.roles, now.slice(0, 10)),
       messages: [], entries: [], created: [], pending: null, createdAt: now, updatedAt: now,
     };
     // La place est faite avant d'ajouter : les plus anciennes partent.

@@ -52,7 +52,7 @@ function Panel({ id, tab, children }: { id: Tab; tab: Tab; children: ReactNode }
 function Settings({ settings, providers }: { settings: Shop; providers: ReactNode }) {
   const [d, setD] = useState(settings);
   const [base, setBase] = useState(settings);
-  const canEdit = useCan('admin');
+  const canEdit = useCan('boutique');
   const second = useSecondLang();
   const save = useAction((s: Shop) => api.put<Shop>('/api/shop/settings', s), 'shop');
   const submit = () => {
@@ -286,13 +286,13 @@ function Providers({ pay }: { pay: PaySettings }) {
 
 export function ShopSettingsPage() {
   const settings = useApi<Shop>('shop/settings');
-  const admin = useCan('admin');
-  const pay = useApi<PaySettings>('shop/pay', admin);
+  const manager = useCan('boutique');
+  const pay = useApi<PaySettings>('shop/pay', manager);
   return (
     <>
       <PageHead title={tr('Réglages de la boutique')} />
       <ProNotice feature="shop" />
-      <Loader query={settings}>{() => <Settings settings={settings.data!} providers={admin && <Loader query={pay}>{() => <Providers pay={pay.data!} />}</Loader>} />}</Loader>
+      <Loader query={settings}>{() => <Settings settings={settings.data!} providers={manager && <Loader query={pay}>{() => <Providers pay={pay.data!} />}</Loader>} />}</Loader>
     </>
   );
 }

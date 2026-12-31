@@ -119,7 +119,7 @@ describe('stockage en fichiers', () => {
 
   it('refuse les doublons, comme les index uniques', async () => {
     const store = await openFiles(newDir());
-    const user = (_id: string, email: string) => ({ _id, email, name: 'x', role: 'admin' as const, passwordHash: '', createdAt: '', lastLoginAt: null });
+    const user = (_id: string, email: string) => ({ _id, email, name: 'x', roles: ['admin' as const], passwordHash: '', createdAt: '', lastLoginAt: null });
     await store.users.insertOne(user('1', 'a@test.ca'));
     await expect(store.users.insertOne(user('1', 'b@test.ca'))).rejects.toMatchObject({ code: 11000 });
     const results = await Promise.allSettled([store.users.insertOne(user('2', 'c@test.ca')), store.users.insertOne(user('3', 'c@test.ca'))]);
@@ -206,7 +206,7 @@ describe('migration', () => {
     const sqlite = await openSqlite(newFile());
     const end = await newDb();
     const id = new BSON.ObjectId();
-    await start.users.insertOne({ _id: 'u', email: 'a@test.ca', name: 'Ada', role: 'admin', passwordHash: 'h', createdAt: '', lastLoginAt: null });
+    await start.users.insertOne({ _id: 'u', email: 'a@test.ca', name: 'Ada', roles: ['admin'], passwordHash: 'h', createdAt: '', lastLoginAt: null });
     await start.submissions.insertOne({ _id: 's', formId: 'f', values: { nom: 'Bob' }, page: '/', createdAt: '' });
     await start.sessions.insertOne({ _id: 'z', userId: 'u', expiresAt: new Date(Date.now() + 60_000) });
     await start.collection('libre').insertOne({ _id: id, at: new Date('2026-03-04') });

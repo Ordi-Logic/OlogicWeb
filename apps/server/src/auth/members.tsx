@@ -70,7 +70,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
   /* ---------- Compte ---------- */
   const account = async (req: FastifyRequest, reply: FastifyReply, user: UserDoc, note?: { text: string; error?: boolean }) => {
     const t = await tOf(req);
-    const subscribed = user.role === 'membre' && !(await mailings.optedOut(user.email));
+    const subscribed = user.roles.includes('membre') && !(await mailings.optedOut(user.email));
     return view(req, reply, t('Mon compte'), (
       <>
         {note && <Note error={note.error}>{note.text}</Note>}
@@ -81,7 +81,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
           <Submit>{t('Enregistrer mon profil')}</Submit>
         </form>
         {/* Un compte d'administration change son mot de passe dans l'administration. */}
-        {user.role === 'membre' ? (
+        {user.roles.includes('membre') ? (
           <>
             <h2>{t('Changer le mot de passe')}</h2>
             <form className="ol-member" method="post" action={at(req, '/espace-membre/profil/mot-de-passe')}>
@@ -120,13 +120,13 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
   });
   app.post('/espace-membre/profil/courriels', limit(10), async (req, reply) => {
     const user = await sessionUser(store, req);
-    if (!user || user.role !== 'membre') return reply.redirect(user ? '/espace-membre' : LOGIN_PATH, 303);
+    if (!user || !user.roles.includes('membre')) return reply.redirect(user ? '/espace-membre' : LOGIN_PATH, 303);
     await mailings.setOptOut(user.email, body(req).recevoir !== 'on');
     return account(req, reply, user, { text: (await tOf(req))('Choix enregistré.') });
   });
   app.post('/espace-membre/profil/mot-de-passe', limit(5), async (req, reply) => {
     const user = await sessionUser(store, req);
-    if (!user || user.role !== 'membre') return reply.redirect(user ? '/espace-membre' : LOGIN_PATH, 303);
+    if (!user || !user.roles.includes('membre')) return reply.redirect(user ? '/espace-membre' : LOGIN_PATH, 303);
     const b = body(req);
     const password = zPassword.safeParse(b.password);
     const t = await tOf(req);
@@ -211,7 +211,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     return view(req, reply, t('Consultez vos courriels'), <p>{t("Si l'adresse le permet, un message vient d'y être envoyé. Le lien qu'il contient est valable {n} heures.", { n: TOKEN_HOURS })}</p>);
   };
 
-  const newMember = ({ name, email, phone }: Applicant, passwordHash: string): UserDoc => ({ _id: newId(), name, email, ...(phone && { phone }), role: 'membre', passwordHash, createdAt: new Date().toISOString(), lastLoginAt: null });
+  const newMember = ({ name, email, phone }: Applicant, passwordHash: string): UserDoc => ({ _id: newId(), name, email, ...(phone && { phone }), roles: ['membre'], passwordHash, createdAt: new Date().toISOString(), lastLoginAt: null });
   const assertRoom = async (status: 'unconfirmed' | 'pending') => {
     if ((await store.users.countDocuments({ status })) >= MAX_UNCONFIRMED) throw new HttpError(429, 'Trop de demandes en attente. Réessayez plus tard.');
   };
@@ -284,7 +284,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     const email = str(body(req).email).trim().toLowerCase();
     const user = await store.users.findOne({ email });
     // Les comptes d'administration ne se réinitialisent pas par courriel.
-    if (user && user.role === 'membre' && user.status !== 'unconfirmed') {
+    if (user && user.roles.includes('membre') && user.status !== 'unconfirmed') {
       const { token, stored } = newToken();
       await store.users.updateOne({ _id: user._id }, { $set: { token: stored } });
       send(req, user.email, (t) => [t('Nouveau mot de passe'), `${t('Pour choisir un nouveau mot de passe :')}\n${passwordLink(req, token)}\n\n${t(EXPIRES, { n: TOKEN_HOURS })}\n`]);
@@ -339,7 +339,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     if (!before) return expired(req, reply);
     if (before.status !== 'unconfirmed') return view(req, reply, t('Mot de passe enregistré'), <p><a href={at(req, LOGIN_PATH)}>{t('Se connecter')}</a></p>);
     if (canMail())
-      for (const admin of await store.users.find({ role: 'admin' }).toArray())
+      for (const admin of await store.users.find({ roles: 'admin' }).toArray())
         send(req, admin.email, (site) => {
           const t = admin.language ? createT(admin.language) : site;
           return [t('Compte à approuver'), `${t('{name} ({email}) a confirmé son adresse et attend votre approbation :', { name: before.name, email: before.email })}\n${env.publicUrl}/admin/utilisateurs\n`];

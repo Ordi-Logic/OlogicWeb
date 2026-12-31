@@ -6,7 +6,7 @@ import { tr } from '../i18n';
 
 export function Trash() {
   const items = useApi<TrashItem[]>('trash');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const restore = useAction((id: string) => api.post(`/api/trash/${id}/restore`), 'trash', 'pages', 'posts');
   const erase = useAction((id: string) => api.del(`/api/trash/${id}`), 'trash');
   const empty = useAction(() => api.del('/api/trash'), 'trash');

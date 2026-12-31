@@ -22,7 +22,7 @@ type Linked = keyof typeof PATHS;
 /** Va à l'autre version ou la crée; dans une liste, `removable` permet aussi de la supprimer. */
 export function OtherVersion({ collection, doc, removable }: { collection: Linked; doc: { _id?: string; translationOf?: string }; removable?: boolean }) {
   const second = useSecondLang();
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const navigate = useNavigate();
   const list = useApi<{ _id: string; translationOf?: string }[]>(collection, Boolean(second));
   const create = useAction(() => api.post<{ _id: string }>(`/api/translate/${collection}/${doc._id}`, {}), collection, 'editor');

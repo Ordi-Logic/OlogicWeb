@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { arch, cpus, platform, totalmem } from 'node:os';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { hasRole, msg, PRO_FEATURES, type LicenseStatus, type ProFeature } from '@ologic/shared';
+import { hasRole, msg, PRO_FEATURES, type LicenseStatus, type ProFeature, ANY_MODULE } from '@ologic/shared';
 import pkg from '../../../package.json';
 import type { Env } from './env';
 import { HttpError } from './errors';
@@ -186,7 +186,7 @@ export function registerLicense(app: FastifyInstance, license: License) {
 
   const admin = { config: { access: 'admin' as const, rateLimit: { max: 20, timeWindow: '1 minute' } } };
   const status = () => license.status(true);
-  app.get('/api/license', { config: { access: 'lecture' } }, async (req) => license.status(hasRole(req.user!.role, 'admin')));
+  app.get('/api/license', { config: { access: ANY_MODULE } }, async (req) => license.status(hasRole(req.user!.roles, 'admin')));
   app.put('/api/license', admin, async (req) => {
     await license.setKey(z.object({ key: z.string().trim().min(1, 'Clé requise').max(MAX_KEY) }).parse(req.body).key);
     return status();

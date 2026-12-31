@@ -86,7 +86,7 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await context.close();
 
   // Le bénévole, sur son téléphone : il ne voit que la remise.
-  const created = await admin.request.post(`${ready.url}/api/users`, { data: { name: 'Porte', email: 'porte@test.ca', password: PASSWORD, role: 'porte' } });
+  const created = await admin.request.post(`${ready.url}/api/users`, { data: { name: 'Porte', email: 'porte@test.ca', password: PASSWORD, roles: ['remise'] } });
   expect(created.ok(), await created.text()).toBe(true);
   const phone = await browser.newContext({ locale: 'fr-CA', viewport: { width: 375, height: 700 } });
   const door = await phone.newPage();

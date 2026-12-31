@@ -25,7 +25,7 @@ export async function freeSlug(store: Store, wanted: string, exceptId = '', lang
 
 export function registerPages(app: FastifyInstance, store: Store, data: DataService) {
   const read = { config: { access: 'lecture' as const } };
-  const write = { config: { access: 'ecriture' as const }, bodyLimit: 8 * 1024 * 1024 };
+  const write = { config: { access: 'web' as const }, bodyLimit: 8 * 1024 * 1024 };
   const find = async (id: string) => {
     const page = await store.pages.findOne({ _id: id });
     if (!page) throw notFound('Page');

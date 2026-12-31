@@ -64,7 +64,7 @@ const summary = ({ _id, collection, doc, deletedAt, by }: TrashDoc): TrashItem =
 });
 
 export async function registerTrash(app: FastifyInstance, store: Store) {
-  const write = { config: { access: 'ecriture' as const } };
+  const write = { config: { access: 'web' as const } };
   const find = async (id: string) => {
     const item = await store.trash.findOne({ _id: id });
     if (!item) throw notFound('Élément de la corbeille');

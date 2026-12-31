@@ -4,7 +4,7 @@ import { expect, PASSWORD, test } from './fixtures';
 test('double authentification, puis connexion avec un code', async ({ admin, ready, browser }) => {
   // Un compte à part : activer la double authentification du compte commun bloquerait les autres tests.
   const email = `totp-${Date.now()}@test.ca`;
-  const created = await admin.request.post(`${ready.url}/api/users`, { data: { name: 'Totp', email, password: PASSWORD, role: 'ecriture' } });
+  const created = await admin.request.post(`${ready.url}/api/users`, { data: { name: 'Totp', email, password: PASSWORD, roles: ['web'] } });
   expect(created.ok(), await created.text()).toBe(true);
 
   const context = await browser.newContext();

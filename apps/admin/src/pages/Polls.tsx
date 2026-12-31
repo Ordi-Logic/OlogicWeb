@@ -14,7 +14,7 @@ const RESULTS: Record<(typeof POLL_RESULTS)[number], string> = { voted: tr('Apr√
 export function Polls() {
   const polls = useApi<Poll[]>('polls');
   const counts = useApi<Record<string, number>>('polls/counts');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const navigate = useNavigate();
   const create = useAction(() => api.post<Poll>('/api/polls', { name: tr('Nouveau sondage') }), 'polls', 'editor');
   const remove = useAction((id: string) => api.del(`/api/polls/${id}`), 'polls', 'editor');
@@ -52,7 +52,7 @@ function PollTranslation({ poll, lang, onChange }: { poll: Poll; lang: Lang; onC
 
 function Builder({ poll }: { poll: Poll }) {
   const { d, setD, dirty, rev, saved, reload } = useDraft(poll);
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const save = useAction((p: Poll) => api.put<Poll>(`/api/polls/${p._id}`, p), 'polls', 'editor');
   const second = useSecondLang();
   const submit = (updatedAt = d.updatedAt) => {

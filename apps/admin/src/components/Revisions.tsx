@@ -5,7 +5,7 @@ import { tr } from '../i18n';
 /** Versions publiées d'une page ou d'un article. `url` : leur liste, sous `/api/`. */
 export function Revisions({ url, action, onClose, onRestore }: { url: string; action: string; onClose: () => void; onRestore: (rev: string) => void }) {
   const list = useApi<{ _id: string; publishedAt: string; by: string }[]>(url);
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   return (
     <Modal title={tr('Versions publiées')} onClose={onClose}>
       <Loader query={list}>

@@ -29,7 +29,7 @@ const section = (text: string) => ({ blocks: [{ type: 'paragraph', props: { html
 
 beforeAll(async () => {
   t = await startApp({ AI_ALLOW_PRIVATE_HOSTS: 'localhost:11434' }, true, undefined, undefined, undefined, undefined, ai.fetch);
-  writer = await t.addUser('ecriture');
+  writer = await t.addUser('web');
   reader = await t.addUser('lecture');
   adminConfig = (await t.admin('POST', '/api/ai/configs', config())).body._id;
 });
@@ -54,7 +54,7 @@ describe('configurations', () => {
   });
 
   it('se partage sans montrer la clé, avec une limite par personne invitée', async () => {
-    const id = (await t.admin('POST', '/api/ai/configs', config({ name: 'Partagée', share: { roles: ['ecriture'] }, monthlyLimit: 100 }))).body._id;
+    const id = (await t.admin('POST', '/api/ai/configs', config({ name: 'Partagée', share: { roles: ['web'] }, monthlyLimit: 100 }))).body._id;
     const [seen] = (await writer('GET', '/api/ai/configs')).body as AiConfigView[];
     expect(seen).toMatchObject({ _id: id, own: false, ownerName: 'Ada', limit: 100 });
     expect(Object.keys(seen!)).not.toEqual(expect.arrayContaining(['share', 'usage', 'hasKey']));
@@ -64,7 +64,7 @@ describe('configurations', () => {
     expect((await start(writer, id)).entries.at(-1)).toEqual({ type: 'assistant', text: 'Bonjour!' });
     expect(ai.seen.at(-1)!.headers.get('authorization')).toBe(`Bearer ${KEY}`);
     const owner = ((await t.admin('GET', '/api/ai/configs')).body as AiConfigView[]).find((c) => c._id === id)!;
-    expect(owner.usage).toEqual([expect.objectContaining({ name: 'ecriture', tokens: 120, requests: 1 })]);
+    expect(owner.usage).toEqual([expect.objectContaining({ name: 'web', tokens: 120, requests: 1 })]);
     expect((await writer('POST', '/api/ai/chats', { configId: id, message: 'Encore' })).status).toBe(429);
 
     await t.admin('PUT', `/api/ai/configs/${id}`, config({ apiKey: '' }));
@@ -84,7 +84,7 @@ describe('configurations', () => {
   });
 
   it('disparaît avec le compte, qui sort aussi des partages', async () => {
-    const gone = (await t.admin('POST', '/api/users', { name: 'Temp', email: 'temp@test.ca', password: 'motdepasse-test', role: 'ecriture' })).body._id;
+    const gone = (await t.admin('POST', '/api/users', { name: 'Temp', email: 'temp@test.ca', password: 'motdepasse-test', roles: ['web'] })).body._id;
     const temp = await t.login('temp@test.ca');
     const own = (await temp('POST', '/api/ai/configs', config())).body._id;
     const id = (await t.admin('POST', '/api/ai/configs', config({ name: 'Pour Temp', share: { userIds: [gone] } }))).body._id;

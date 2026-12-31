@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BLOCKS, getBlock } from '@ologic/blocks';
-import { cssProblem, hasRole, slugify, zContent, zTokens, type Activity, type Category, type Form, type Mailing, type MediaItem, type Order, type Page, type Poll, type Post, type Product, type Role, type Settings, type StatsReport, type T, type Theme } from '@ologic/shared';
+import { cssProblem, hasRole, slugify, zContent, zTokens, type Activity, type Category, type Form, type Mailing, type MediaItem, type Order, type Page, type Poll, type Post, type Product, type Role, type Settings, type StatsReport, type T, type Theme, ANY_MODULE } from '@ologic/shared';
 import { buildLayout, describeLayout, zAiSections } from './layout';
 import type { ToolSpec } from './providers';
 
@@ -24,7 +24,7 @@ export interface Outcome { data: unknown; summary: string; link?: string; create
 export interface Tool {
   name: string;
   description: string;
-  role: Role;
+  role: Role | readonly Role[];
   input: z.ZodType;
   plan?: (input: never, ctx: ToolContext) => Promise<Plan> | Plan;
   run: (input: never, ctx: ToolContext, stamp?: string | number) => Promise<Outcome>;
@@ -39,7 +39,7 @@ const zById = z.object({ id: z.string().min(1).max(64) });
 const none = z.object({});
 const id = encodeURIComponent;
 /** Outil de lecture : `label` est affiché dans la discussion. */
-const reader = <S extends z.ZodType>(name: string, description: string, input: S, label: (t: T) => string, run: (input: z.output<S>, ctx: ToolContext) => Promise<unknown>, role: Role = 'lecture') =>
+const reader = <S extends z.ZodType>(name: string, description: string, input: S, label: (t: T) => string, run: (input: z.output<S>, ctx: ToolContext) => Promise<unknown>, role: Tool['role'] = 'lecture') =>
   tool({ name, description, role, input, run: async (i, ctx) => ({ data: await run(i, ctx), summary: label(ctx.t) }) });
 
 const changed = (input: object) => Object.keys(input).filter((k) => k !== 'id').join(', ');
@@ -71,7 +71,7 @@ const pageTools: Tool[] = [
     return { id: p._id, kind: p.kind, title: p.draft.title, slug: p.slug, published: p.published !== null, seo: p.draft.seo, sections: describeLayout(zContent.parse(p.draft).layout) };
   }),
   tool({
-    name: 'create_page', role: 'ecriture', input: zNewPage,
+    name: 'create_page', role: 'web', input: zNewPage,
     description: 'Create a new page as an unpublished draft.',
     plan: (i, ctx) => ({ confirm: false, summary: ctx.t('Créer la page « {title} »', { title: i.title }) }),
     run: async (i, ctx) => {
@@ -82,7 +82,7 @@ const pageTools: Tool[] = [
     },
   }),
   tool({
-    name: 'update_page', role: 'ecriture', input: zPageEdit,
+    name: 'update_page', role: 'web', input: zPageEdit,
     description: 'Modify the draft of a page. `sections` replaces the whole content: read the page first and keep the ids of what you keep. The published page only changes with publish_page.',
     plan: async (i, ctx) => {
       const p = await getPage(ctx, i.id);
@@ -96,7 +96,7 @@ const pageTools: Tool[] = [
     },
   }),
   tool({
-    name: 'publish_page', role: 'ecriture', input: zById,
+    name: 'publish_page', role: 'web', input: zById,
     description: 'Publish the current draft of a page. The person has to approve it.',
     plan: async (i, ctx) => {
       const p = await getPage(ctx, i.id);
@@ -140,7 +140,7 @@ const postTools: Tool[] = [
     return { id: p._id, title: p.title, slug: p.slug, status: p.status, excerpt: p.excerpt, cover: p.cover, categories: p.categories, startDate: p.startDate, endDate: p.endDate, ...(p.html && { html: p.html }), sections: describeLayout(p.layout) };
   }),
   tool({
-    name: 'create_post', role: 'ecriture', input: zNewPost,
+    name: 'create_post', role: 'web', input: zNewPost,
     description: 'Create a new article as an unpublished draft. Write the text in `paragraph` and `title` blocks.',
     plan: (i, ctx) => ({ confirm: false, summary: ctx.t('Créer l’article « {title} »', { title: i.title }) }),
     run: async (i, ctx) => {
@@ -150,7 +150,7 @@ const postTools: Tool[] = [
     },
   }),
   tool({
-    name: 'update_post', role: 'ecriture', input: zPostEdit,
+    name: 'update_post', role: 'web', input: zPostEdit,
     description: 'Modify an article. Changes to a published article go live immediately. `sections` replaces the whole content: read the article first and keep the ids of what you keep.',
     plan: async (i, ctx) => {
       const p = await getPost(ctx, i.id);
@@ -164,7 +164,7 @@ const postTools: Tool[] = [
     },
   }),
   tool({
-    name: 'publish_post', role: 'ecriture', input: zById,
+    name: 'publish_post', role: 'web', input: zById,
     description: 'Publish a draft article. The person has to approve it.',
     plan: async (i, ctx) => {
       const p = await getPost(ctx, i.id);
@@ -179,7 +179,7 @@ const postTools: Tool[] = [
   reader('list_categories', 'List the article categories.', none, (t) => t('Lecture des catégories'), async (_, ctx) =>
     (await ctx.call<Category[]>('GET', '/api/categories')).map((c) => ({ id: c._id, name: c.name, slug: c.slug, parentId: c.parentId }))),
   tool({
-    name: 'create_category', role: 'ecriture',
+    name: 'create_category', role: 'web',
     input: z.object({ name: z.string().min(1).max(80), description: z.string().max(500).optional(), parentId: z.string().optional() }),
     description: 'Create an article category. It is visible right away, so the person has to approve it.',
     plan: (i, ctx) => ({ confirm: true, summary: ctx.t('Créer la catégorie « {name} »', { name: i.name }) }),
@@ -189,7 +189,7 @@ const postTools: Tool[] = [
     },
   }),
   reader('list_media', 'List the images and documents of the media library.', none, (t) => t('Lecture des médias'), async (_, ctx) =>
-    (await ctx.call<MediaItem[]>('GET', '/api/media')).slice(0, 200).map((m) => ({ filename: m.filename, type: m.contentType, url: m.url }))),
+    (await ctx.call<MediaItem[]>('GET', '/api/media')).slice(0, 200).map((m) => ({ filename: m.filename, type: m.contentType, url: m.url })), ANY_MODULE),
   reader('list_block_types', 'List the block types available for page and article content.', none, (t) => t('Lecture des blocs'), async () =>
     BLOCKS.map((b) => ({ type: b.type, label: b.label, description: b.description, defaultSpan: b.defaultSpan }))),
   reader('get_block_type', 'Properties of one block type.', z.object({ type: z.string() }), (t) => t('Lecture des blocs'), async (i) => {
@@ -297,25 +297,25 @@ const reportTools: Tool[] = [
     return { ...r, pages: clean(r.pages), sources: clean(r.sources) };
   }),
   reader('report_sales', 'Shop sales: orders by status, sales by month and by product.', z.object({ from: zDay, to: zDay }), (t) => t('Rapport des ventes'), async (i, ctx) =>
-    salesReport(await ctx.call<Order[]>('GET', '/api/orders'), i.from, i.to), 'ecriture'),
+    salesReport(await ctx.call<Order[]>('GET', '/api/orders'), i.from, i.to), 'boutique'),
   reader('report_stock', 'Products of the shop and their stock.', none, (t) => t('Rapport du stock'), async (_, ctx) => {
     const stock = await ctx.call<Record<string, number>>('GET', '/api/shop/stock');
     return { products: (await ctx.call<Product[]>('GET', '/api/products')).map((p) => ({ id: p._id, name: p.name, status: p.status, price: p.price, variants: p.variants.map((v) => ({ id: v.id, name: v.name, price: v.price })) })), stockByProductOrVariant: stock };
-  }),
+  }, ['lecture', 'boutique']),
   reader('report_forms', 'Number of responses received by each form.', none, (t) => t('Rapport des formulaires'), async (_, ctx) =>
     Promise.all((await ctx.call<Form[]>('GET', '/api/forms')).map(async (f) => {
       const r = await ctx.call<{ total: number; items: { createdAt: string }[] }>('GET', `/api/forms/${f._id}/submissions`);
       return { form: f.name, responses: r.total, lastResponseAt: r.items[0]?.createdAt ?? null };
-    })), 'ecriture'),
+    })), 'web'),
   reader('report_polls', 'Poll results: counts per choice (free text answers are withheld).', none, (t) => t('Rapport des sondages'), async (_, ctx) =>
     Promise.all((await ctx.call<Poll[]>('GET', '/api/polls')).slice(0, 50).map(async (p) => {
       const tally = omit(await ctx.call<Record<string, unknown>>('GET', `/api/polls/${p._id}/results`), 'texts');
       return { poll: p.name, questions: p.fields.map((f) => ({ name: f.name, label: f.label })), results: tally };
-    })), 'ecriture'),
+    })), 'web'),
   reader('report_activities', 'Activities and number of registered persons.', none, (t) => t('Rapport des activités'), async (_, ctx) => {
     const counts = await ctx.call<Record<string, unknown>>('GET', '/api/registrations/counts');
     return (await ctx.call<Activity[]>('GET', '/api/activities')).slice(0, 200).map((a) => ({ title: a.title, date: a.date, registrations: counts[a._id] ?? { confirmed: 0, waiting: 0 } }));
-  }),
+  }, ['lecture', 'activites']),
   reader('report_mailings', 'Group emails: recipients, sent and failed.', none, (t) => t('Rapport des courriels'), async (_, ctx) =>
     (await ctx.call<Mailing[]>('GET', '/api/mailings')).map((m) => ({ subject: m.subject, status: m.status, createdAt: m.createdAt, recipients: m.total, sent: m.sent, failed: m.failed })), 'admin'),
   reader('report_site_check', 'Problems found on the site: broken links, missing descriptions, etc.', none, (t) => t('Vérification du site'), (_, ctx) => ctx.call('GET', '/api/check')),
@@ -326,7 +326,7 @@ const reportTools: Tool[] = [
 const ALL: Tool[] = [...pageTools, ...postTools, ...themeTools, ...reportTools];
 
 /** Les outils que le niveau de la personne permet; l'API refuserait les autres de toute façon. */
-export const toolsFor = (role: Role) => ALL.filter((t) => hasRole(role, t.role));
+export const toolsFor = (roles: Role[]) => ALL.filter((t) => hasRole(roles, t.role));
 
 export const toolSpecs = (tools: Tool[]): ToolSpec[] =>
   tools.map((t) => {

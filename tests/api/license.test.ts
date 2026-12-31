@@ -14,7 +14,7 @@ const fetchLicense = (async (url: string, init: RequestInit) => {
 
 beforeAll(async () => {
   t = await startApp({ LICENSE_SERVER_URL: 'https://licences.test/' }, true, undefined, undefined, { publicKey: testKeys.publicKey, fetch: fetchLicense });
-  editor = await t.addUser('ecriture');
+  editor = await t.addUser('web');
 });
 afterAll(() => t.stop());
 beforeEach(async () => {
@@ -25,7 +25,7 @@ beforeEach(async () => {
 
 const activate = async (overrides: object = {}) => expect((await t.admin('PUT', '/api/license', { key: licenseKey(overrides) })).status).toBe(200);
 const activity = (values: object = {}) => ({ title: 'Sortie', date: '2030-06-10', open: true, access: 'public', ...values });
-const member = (email: string) => ({ name: 'Membre', email, password: 'motdepasse-test', role: 'membre' });
+const member = (email: string) => ({ name: 'Membre', email, password: 'motdepasse-test', roles: ['membre'] });
 
 describe('licence', () => {
   it('donne l’identifiant et la clé aux seuls administrateurs', async () => {

@@ -49,7 +49,7 @@ describe('inscription', () => {
     expect(waiting.status).toBe(403);
     expect(waiting.cookie).toBe('');
     const user = (await t.admin('GET', '/api/users')).body.find((u: { email: string }) => u.email === 'zoe@exemple.test');
-    expect(user).toMatchObject({ role: 'membre', status: 'pending' });
+    expect(user).toMatchObject({ roles: ['membre'], status: 'pending' });
     sent.length = 0;
     expect((await t.admin('POST', `/api/users/${user._id}/approve`)).body.status).toBe('active');
     expect((await t.admin('POST', `/api/users/${user._id}/approve`)).status).toBe(409);
@@ -89,13 +89,13 @@ describe('accès d’un membre', () => {
   it('refuse toute l’administration', async () => {
     const member = await t.addUser('membre');
     for (const url of ['/api/pages', '/api/settings', '/api/users', '/api/posts', '/api/editor/context']) expect((await member('GET', url)).status, url).toBe(403);
-    expect((await member('GET', '/api/auth/me')).body.user.role).toBe('membre');
+    expect((await member('GET', '/api/auth/me')).body.user.roles).toEqual(['membre']);
   });
 
   it('devient actif en passant à l’administration', async () => {
-    const user = { _id: 'attente', name: 'Max', email: 'max@test.ca', role: 'membre' as const, status: 'pending' as const, passwordHash: 'x', createdAt: '', lastLoginAt: null };
+    const user = { _id: 'attente', name: 'Max', email: 'max@test.ca', roles: ['membre' as const], status: 'pending' as const, passwordHash: 'x', createdAt: '', lastLoginAt: null };
     await t.store.users.insertOne(user);
-    expect((await t.admin('PUT', '/api/users/attente', { name: 'Max', email: 'max@test.ca', role: 'lecture' })).body.status).toBe('active');
+    expect((await t.admin('PUT', '/api/users/attente', { name: 'Max', email: 'max@test.ca', roles: ['lecture'] })).body.status).toBe('active');
   });
 
   it('ne suit pas un retour vers un autre site', async () => {
@@ -199,10 +199,10 @@ describe('inscription sans courriel', () => {
 
 describe('téléphone', () => {
   it('s’inscrit et se modifie dans l’administration', async () => {
-    const created = await t.admin('POST', '/api/users', { name: 'Tél', email: 'tel@exemple.test', password: PASSWORD, role: 'membre', phone: ' +1 (450) 555-1234 ' });
+    const created = await t.admin('POST', '/api/users', { name: 'Tél', email: 'tel@exemple.test', password: PASSWORD, roles: ['membre'], phone: ' +1 (450) 555-1234 ' });
     expect(created.body.phone).toBe('+1 (450) 555-1234');
     const url = `/api/users/${created.body._id}`;
-    const base = { name: 'Tél', email: 'tel@exemple.test', role: 'membre' };
+    const base = { name: 'Tél', email: 'tel@exemple.test', roles: ['membre'] };
     // Champ absent : le numéro est conservé; vide : il est retiré.
     expect((await t.admin('PUT', url, base)).body.phone).toBe('+1 (450) 555-1234');
     expect((await t.admin('PUT', url, { ...base, phone: '123' })).status).toBe(400);

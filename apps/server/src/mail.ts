@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import nodemailer from 'nodemailer';
-import { createT, zSmtp, type Lang, type T, type Form, type MailSettings, type SmtpConfig } from '@ologic/shared';
+import { createT, zSmtp, type Lang, type T, type Form, type MailSettings, type SmtpConfig, ANY_MODULE } from '@ologic/shared';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import type { Store } from './store';
@@ -90,7 +90,7 @@ export const memberMail = (siteName: string, to: string, subject: string, text: 
 
 export function registerMail(app: FastifyInstance, mailer: Mailer, publicUrl: string) {
   const admin = { config: { access: 'admin' as const } };
-  app.get('/api/mail', { config: { access: 'lecture' } }, async () => ({ configured: mailer.send !== null, links: publicUrl !== '' }));
+  app.get('/api/mail', { config: { access: ANY_MODULE } }, async () => ({ configured: mailer.send !== null, links: publicUrl !== '' }));
 
   app.get('/api/mail/config', admin, async () => mailer.settings());
   app.put('/api/mail/config', admin, async (req) => {

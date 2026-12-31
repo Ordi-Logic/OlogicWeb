@@ -105,7 +105,7 @@ describe('redirections saisies et adresses introuvables', () => {
   });
 
   it('réserve les changements aux administrateurs', async () => {
-    const editor = await t.addUser('ecriture');
+    const editor = await t.addUser('web');
     expect((await editor('GET', '/api/redirects')).status).toBe(200);
     expect((await editor('POST', '/api/redirects', { from: '/x', to: '/y' })).status).toBe(403);
     expect((await editor('DELETE', '/api/missing')).status).toBe(403);

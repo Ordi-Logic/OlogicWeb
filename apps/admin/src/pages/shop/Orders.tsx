@@ -49,7 +49,7 @@ export function Orders() {
 
 function OrderView({ order: o }: { order: Order }) {
   const money = useMoney();
-  const admin = useCan('admin');
+  const manager = useCan('boutique');
   const navigate = useNavigate();
   const [tracking, setTracking] = useState(o.tracking);
   const change = useAction((status: OrderStatus) => api.post<Order>(`/api/orders/${o._id}/status`, { status, tracking }), 'orders');
@@ -112,7 +112,7 @@ function OrderView({ order: o }: { order: Order }) {
           )}
           <h2>{tr('Historique')}</h2>
           <ul className="list">{o.history.map((h, i) => <li key={i}><span>{statusLabel(h.status)} <small>{fmtDate(h.at)}{h.by && ` · ${h.by}`}</small></span></li>)}</ul>
-          {admin && o.status === 'cancelled' && (
+          {manager && o.status === 'cancelled' && (
             <Button variant="danger" icon={<Trash2 size={15} />} onClick={async () => { if (await confirmAction({ title: tr('Supprimer la commande?'), text: tr('La commande, les renseignements du client et ses fichiers seront supprimés définitivement.'), action: tr('Supprimer'), danger: true })) remove.mutate(undefined, { onSuccess: () => navigate('/boutique/commandes'), onError: showError }); }}>{tr('Supprimer')}</Button>
           )}
         </div>

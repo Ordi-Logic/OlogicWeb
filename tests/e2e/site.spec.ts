@@ -27,7 +27,9 @@ test('le niveau lecture ne peut rien modifier', async ({ admin, ready, browser }
   await admin.getByRole('button', { name: 'Nouvel utilisateur' }).click();
   await admin.getByLabel('Nom').fill('Léo');
   await admin.getByLabel('Courriel').fill('leo@test.ca');
-  await admin.getByLabel("Niveau d'accès").selectOption('lecture');
+  const roles = admin.getByRole('group', { name: 'Rôles' });
+  await roles.getByRole('checkbox', { name: 'Gestionnaire du site web' }).uncheck();
+  await roles.getByRole('checkbox', { name: 'Lecture' }).check();
   await admin.getByLabel('Mot de passe').fill(PASSWORD);
   await admin.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(admin.getByRole('cell', { name: 'leo@test.ca' })).toBeVisible();

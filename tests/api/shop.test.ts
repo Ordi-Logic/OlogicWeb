@@ -286,7 +286,7 @@ describe('paiements en ligne', () => {
     expect(shown).not.toContain('cle-square');
     expect((await t.admin('GET', '/api/db/shopPay')).status).toBe(404);
     expect(JSON.stringify((await t.admin('GET', '/api/export?scope=site')).body)).not.toContain('sk_test_abc');
-    const editor = await t.addUser('ecriture');
+    const editor = await t.addUser('web');
     expect((await editor('GET', '/api/shop/pay')).status).toBe(403);
   });
 
@@ -560,7 +560,7 @@ describe('boutique : présentation et icône du panier', () => {
 describe('remise à la porte', () => {
   let door: Awaited<ReturnType<TestApp['addUser']>>;
   beforeAll(async () => {
-    door = await t.addUser('porte');
+    door = await t.addUser('remise');
   });
   const hand = (id: string, qty: number, collect = false) => door('POST', `/api/handout/${id}`, { line: 0, qty, collect });
 
@@ -571,7 +571,7 @@ describe('remise à la porte', () => {
     expect((await hand(o._id, 1)).status).toBe(409);
     const first = await hand(o._id, 1, true);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
-    expect(first.body).toMatchObject({ status: 'paid', lines: [{ qty: 3, delivered: 1 }], log: [{ qty: 1, by: 'porte' }] });
+    expect(first.body).toMatchObject({ status: 'paid', lines: [{ qty: 3, delivered: 1 }], log: [{ qty: 1, by: 'remise' }] });
     expect(first.body.address).toBeUndefined();
     expect((await hand(o._id, 2)).body.lines[0].delivered).toBe(3);
     expect((await hand(o._id, 1)).status).toBe(409);

@@ -48,7 +48,7 @@ function NewPage({ onClose }: { onClose: () => void }) {
 export function Pages() {
   const pages = useApi<PageSummary[]>('pages');
   const settings = useApi<Settings>('settings');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const second = useSecondLang();
   const [creating, setCreating] = useState(false);
   const remove = useAction((id: string) => api.del(`/api/pages/${id}`), 'pages');
@@ -100,7 +100,7 @@ export function Pages() {
 export function Templates() {
   const builtin = useApi<Template[]>('templates/builtin');
   const custom = useApi<Template[]>('templates');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const remove = useAction((id: string) => api.del(`/api/templates/${id}`), 'templates');
   const card = (t: Template, own: boolean) => (
     <div key={t._id} className="tpl-card"><TemplateThumb t={t} /><strong>{trx(t.name)}</strong><small>{trx(t.description)}</small>

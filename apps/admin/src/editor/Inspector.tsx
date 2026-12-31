@@ -160,7 +160,7 @@ function PageInspector() {
 
 export function Inspector({ errors }: { errors: Record<string, string> }) {
   const { content, selection, page, template } = useEditor();
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('web');
   const found = selection?.kind === 'block' ? findBlock(content, selection.id) : null;
   const section = selection?.kind === 'section' ? content.layout.sections.find((s) => s.id === selection.id) : null;
   return (

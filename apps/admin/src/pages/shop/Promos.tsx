@@ -34,7 +34,7 @@ function PromoDialog({ promo, onClose }: { promo: Draft; onClose: () => void }) 
 
 export function Promos() {
   const list = useApi<Promo[]>('promos');
-  const canEdit = useCan('ecriture');
+  const canEdit = useCan('boutique');
   const locked = useLocked('shop');
   const money = useMoney();
   const [editing, setEditing] = useState<Draft | null>(null);
