@@ -108,6 +108,8 @@ export const admin = {
   "Envoi en cours…": "Uploading…",
   "Relâchez pour ajouter les {n}": "Drop to add the {n}",
   "Glissez des {n} ici, ou utilisez « Téléverser ».": "Drag {n} here, or use “Upload”.",
+  "Glissez des {n} ici, collez une image copiée (Ctrl+V), ou utilisez « Téléverser ».": "Drag {n} here, paste a copied image (Ctrl+V), or use “Upload”.",
+  "image-collee": "pasted-image",
   "Choisir une image": "Choose an image",
   "Aucune image téléversée pour l'instant.": "No image uploaded yet.",
   "Images d'exemple": "Example images",

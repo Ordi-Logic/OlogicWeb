@@ -64,7 +64,17 @@ export function UploadButton({ kind = 'image', onDone }: { kind?: MediaKind; onD
 
 const hasFiles = (e: { dataTransfer: DataTransfer | null }) => e.dataTransfer?.types.includes('Files') ?? false;
 
-/** Zone où déposer des fichiers depuis l'ordinateur. */
+/** Une image copiée arrive toujours sous le nom « image.png » : on la date pour la reconnaître. */
+const named = (f: File) => {
+  const ext = /^image\.([a-z]+)$/i.exec(f.name)?.[1];
+  if (!ext) return f;
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+  return new File([f], `${tr('image-collee')}-${stamp}.${ext}`, { type: f.type });
+};
+
+/** Zone où déposer des fichiers depuis l'ordinateur, ou coller une image copiée. */
 export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKind; onDone?: (items: MediaItem[]) => void; children: ReactNode }) {
   const canUpload = useCan('ecriture');
   const { send, busy } = useUpload(kind, onDone);
@@ -76,6 +86,20 @@ export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKin
     window.addEventListener('drop', block);
     return () => { window.removeEventListener('dragover', block); window.removeEventListener('drop', block); };
   }, []);
+  // Coller (Ctrl+V) n'a pas de cible précise : on écoute la fenêtre. Un collage de texte n'est pas touché.
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!canUpload || kind === 'file') return;
+    const paste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (!files.length) return;
+      e.preventDefault();
+      sendRef.current(files.map(named));
+    };
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  }, [canUpload, kind]);
   if (!canUpload) return children;
   return (
     <div className={`drop-zone${over ? ' drop-over' : ''}`} aria-busy={busy}
@@ -83,7 +107,7 @@ export function DropZone({ kind = 'image', onDone, children }: { kind?: MediaKin
       // Passer d'un enfant à l'autre déclenche aussi dragleave : seul un départ de la zone compte.
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); send([...e.dataTransfer.files]); }}>
-      <p className="drop-hint" role="status">{busy ? tr('Envoi en cours…') : over ? tr('Relâchez pour ajouter les {n}', { n: NOUNS[kind] }) : tr('Glissez des {n} ici, ou utilisez « Téléverser ».', { n: NOUNS[kind] })}</p>
+      <p className="drop-hint" role="status">{busy ? tr('Envoi en cours…') : over ? tr('Relâchez pour ajouter les {n}', { n: NOUNS[kind] }) : kind === 'file' ? tr('Glissez des {n} ici, ou utilisez « Téléverser ».', { n: NOUNS[kind] }) : tr('Glissez des {n} ici, collez une image copiée (Ctrl+V), ou utilisez « Téléverser ».', { n: NOUNS[kind] })}</p>
       {children}
     </div>
   );

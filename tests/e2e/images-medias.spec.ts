@@ -54,3 +54,16 @@ test('les médias montrent où un fichier sert, et le site agrandit les images',
   await expect(admin).toHaveURL(/galerie$/);
   expect(problems).toEqual([]);
 });
+
+test('une image copiée se colle dans les médias sans passer par un fichier', async ({ admin, ready, problems }) => {
+  await admin.goto(`${ready.url}/admin/medias`);
+  await expect(admin.getByText('collez une image copiée')).toBeVisible();
+  // Ce que le navigateur transmet après une capture d'écran : un fichier en mémoire nommé « image.png ».
+  await admin.evaluate((base64) => {
+    const data = new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'image.png', { type: 'image/png' }));
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, cancelable: true }));
+  }, PNG.toString('base64'));
+  await expect(admin.locator('figure', { hasText: /image-collee-[\d-]+\.png/ })).toBeVisible();
+  expect(problems).toEqual([]);
+});
