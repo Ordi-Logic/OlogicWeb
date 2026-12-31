@@ -67,7 +67,7 @@ export function BlockList({ blocks, canEdit, onChange }: { blocks: Block[]; canE
             {open && (
               <div className="block-body">
                 <Guard watch={[b]} fallback={<p className="hint">{tr('Les réglages de ce bloc ne peuvent pas être affichés.')}</p>}>
-                {b.type === 'modele' ? <TemplateBlockFields props={b.props} onChange={(props) => setProps(b.id, () => props)} />
+                {b.type === 'modele' ? <TemplateBlockFields props={b.props} readOnly={!canEdit} onChange={(props) => setProps(b.id, () => props)} />
                   : def && <PropFields def={def} props={b.props} blockId={b.id} readOnly={!canEdit} onChange={(k, v) => setProps(b.id, (props) => ({ ...props, [k]: v }))} />}
                 </Guard>
               </div>

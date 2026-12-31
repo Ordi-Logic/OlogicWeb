@@ -63,6 +63,9 @@ test('un bloc modèle créé, inséré dans une page et un article, puis modifi�
   await block.getByLabel('Date').fill('2027-02-09');
   await block.getByLabel('Heure').fill('18:30');
   await block.getByLabel('Lieu').fill('Bibliothèque');
+  // Un changement propre à cet article : le modèle et les autres publications restent tels quels.
+  await block.getByRole('button', { name: 'Personnaliser ce bloc seulement' }).click();
+  await block.getByRole('textbox', { name: 'Texte', exact: true }).last().fill('Exceptionnellement à {{heure}}, {{lieu}}');
   const [preview] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Aperçu', exact: true }).click()]);
   await expect(preview.getByRole('heading', { name: 'Atelier du mardi 9 février 2027' })).toBeVisible();
   await preview.close();
@@ -72,10 +75,10 @@ test('un bloc modèle créé, inséré dans une page et un article, puis modifi�
   const visitor = await browser.newPage();
   await visitor.goto(`${ready.url}/articles/rentree`);
   await expect(visitor.getByText('Voici la prochaine rencontre.')).toBeVisible();
-  await expect(visitor.getByText('À 18:30, Bibliothèque')).toBeVisible();
+  await expect(visitor.getByText('Exceptionnellement à 18:30, Bibliothèque')).toBeVisible();
   // Les blocs d'un modèle restent alignés avec le texte de l'article.
   const left = async (name: string) => (await visitor.getByText(name).boundingBox())!.x;
-  expect(await left('À 18:30, Bibliothèque')).toBe(await left('Voici la prochaine rencontre.'));
+  expect(await left('Exceptionnellement à 18:30, Bibliothèque')).toBe(await left('Voici la prochaine rencontre.'));
   await visitor.setViewportSize({ width: 390, height: 800 });
   expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 

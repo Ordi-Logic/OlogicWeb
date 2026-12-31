@@ -246,7 +246,7 @@ Un champ image ne s'écrit pas dans les textes : choisissez, dans ses réglages,
 
 Dans une page, choisissez le bloc modèle dans la palette : son formulaire s'ouvre à l'insertion, et les valeurs restent modifiables ensuite. Dans un article, ajoutez-le à la liste des blocs.
 
-La case « Mettre à jour les blocs déjà insérés » décide du sort des blocs : cochée, ils suivent le modèle ; décochée, chacun garde le format du moment de son insertion, et « Reprendre le format actuel » le met à jour à la demande. Changer la case ne touche pas les blocs déjà insérés. Un modèle suivi par des blocs ne peut pas être supprimé. Un bloc modèle ne peut pas en contenir un autre, et les champs ne remplacent pas les liens ni les fonds réglés dans l'onglet Style.
+La case « Mettre à jour les blocs déjà insérés » décide du sort des blocs : cochée, ils suivent le modèle ; décochée, chacun garde le format du moment de son insertion, et « Reprendre le modèle actuel » le met à jour à la demande. Dans une page ou un article, « Personnaliser ce bloc seulement » donne à un bloc sa propre copie : ses textes, images et liens se modifient alors sur place (et un de ses éléments peut être retiré), sans toucher au modèle ni aux autres publications. Changer la case ne touche pas les blocs déjà insérés. Un modèle suivi par des blocs ne peut pas être supprimé. Un bloc modèle ne peut pas en contenir un autre, et les champs ne remplacent pas les liens ni les fonds réglés dans l'onglet Style.
 
 ### Articles
 
