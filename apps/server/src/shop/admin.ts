@@ -1,7 +1,7 @@
 // Boutique dans l'administration : réglages, clés de paiement, stock, codes promo et commandes.
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { createT, newId, ORDER_STATUS, stockKey, zId, zPromo, zShopSettings, type PaySettings, type Promo } from '@ologic/shared';
+import { createT, newId, ORDER_STATUS, ROLE_LABELS, stockKey, zId, zPromo, zShopSettings, type HandoutOrder, type PaySettings, type Promo } from '@ologic/shared';
 import { toCsv } from '../csv';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
@@ -16,6 +16,7 @@ const zStripe = z.object({ secretKey: zSecret, webhookSecret: zSecret });
 const zPaypal = z.object({ clientId: zSecret, secret: zSecret, webhookId: zSecret, sandbox: z.boolean().default(true) });
 const zSquare = z.object({ accessToken: zSecret, signatureKey: zSecret, locationId: zSecret, sandbox: z.boolean().default(true) });
 const zStock = z.object({ productId: zId, variantId: z.union([z.literal(''), zId]).default(''), quantity: z.number().int('Quantité invalide').min(0, 'Quantité invalide').max(1_000_000, 'Quantité invalide') });
+const zHand = z.object({ line: z.number().int().min(0), qty: z.number().int().min(-999).max(999).refine((n) => n !== 0, 'Quantité invalide'), collect: z.boolean().default(false) });
 const zStatus = z.object({ status: z.enum(Object.keys(ORDER_STATUS) as [keyof typeof ORDER_STATUS]), tracking: z.string().trim().max(200).optional() });
 
 export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, shop: Shop) {
@@ -152,6 +153,34 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
     // Toujours en téléchargement : le contenu vient d'un visiteur.
     return reply.type(file.type).header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`).send(await readFile(store.shopFiles, file.fileId));
   });
+  /* ---------- Remise à la porte ---------- */
+  // Le niveau « lecture » est au-dessus de « porte » mais ne voit pas les commandes : il est refusé ici.
+  const door = {
+    config: { access: 'porte' as const },
+    preHandler: async (req: FastifyRequest) => {
+      if (req.user!.role === 'lecture') throw new HttpError(403, 'Cette action demande le niveau « {role} »', undefined, (t) => ({ role: t(ROLE_LABELS.ecriture) }));
+    },
+  };
+  app.get('/api/handout', door, async () => {
+    await shop.sweep();
+    const tracked = await shop.tracker();
+    const orders: HandoutOrder[] = [];
+    for (const o of await store.orders.find().sort({ createdAt: -1 }).toArray()) {
+      const lines = tracked(o);
+      if (lines.length && o.status !== 'cancelled' && o.status !== 'refunded') orders.push(shop.handoutOrder(o, lines));
+    }
+    return orders;
+  });
+  // Cible du code QR : même annulée, la commande est montrée, pour ne rien remettre.
+  app.get<{ Params: { id: string } }>('/api/handout/:id', door, async (req) => {
+    const order = await find(req.params.id);
+    return shop.handoutOrder(order, (await shop.tracker())(order));
+  });
+  app.post<{ Params: { id: string } }>('/api/handout/:id', door, async (req) => {
+    const { line, qty, collect } = zHand.parse(req.body);
+    return shop.hand(await find(req.params.id), line, qty, req.user!.name, collect);
+  });
+
   app.get('/api/orders.csv', staff, async (req, reply) => {
     const t = createT(headerLang(req));
     const money = (cents: number) => (cents / 100).toFixed(2);

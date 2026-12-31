@@ -1,7 +1,7 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { categoryHref, formatDate, getBlock, imageProps, LayoutView, localHref, pageCss, type CategoryRef, type RenderContext } from '@ologic/blocks';
-import { createT, prefixed, type Content, type Lang, type Post, type Settings, type Theme } from '@ologic/shared';
+import { createT, prefixed, SIDEBAR_WIDTH, type Content, type Lang, type Post, type Settings, type Side, type Theme } from '@ologic/shared';
 import { MAX_QUERY, type SearchResults } from '../search';
 import { brokenBlocks } from './broken';
 
@@ -11,6 +11,8 @@ interface DocumentArgs {
   ctx: RenderContext;
   header: Content | null;
   footer: Content | null;
+  left?: Content | null;
+  right?: Content | null;
   content: Content | null;
   children?: ReactNode;
   /** Mises en page affichées par `children`, pour leur CSS. */
@@ -30,20 +32,38 @@ export function renderDocument(args: DocumentArgs): string {
   try {
     return documentHtml(args);
   } catch (e) {
-    const { header, footer, content, extra = [], ctx, log } = args;
+    const { header, footer, left = null, right = null, content, extra = [], ctx, log } = args;
     // Le cas normal ne paie rien : les blocs ne sont essayés un à un qu'après un échec.
-    const broken = brokenBlocks([header, footer, content, ...extra].flatMap((c) => (c ? [c.layout] : [])), ctx);
+    const broken = brokenBlocks([header, left, right, footer, content, ...extra].flatMap((c) => (c ? [c.layout] : [])), ctx);
     if (!broken.length) throw e;
     for (const { block, error } of broken) log?.error({ block: block.id, type: block.type, err: error }, 'Bloc non affiché');
     return documentHtml({ ...args, ctx: { ...ctx, omit: new Set(broken.map((b) => b.block)) } });
   }
 }
 
-function documentHtml({ settings, theme, ctx, header, footer, content, children, extra = [], head, notice, mention }: DocumentArgs): string {
-  const css = pageCss(theme, [header, footer, content, ...extra].filter((c) => c !== null));
+const SIDE_LABELS = { left: ['Barre latérale gauche', 'Largeur de la barre gauche'], right: ['Barre latérale droite', 'Largeur de la barre droite'] } as const;
+
+/** Une barre latérale. Son bouton et sa poignée restent cachés tant que le script du site n'est pas là. */
+function Sidebar({ side, content, ctx }: { side: Side; content: Content; ctx: RenderContext }) {
+  const t = createT(ctx.lang);
+  const { width = SIDEBAR_WIDTH.initial, collapsed = false } = content.sidebar ?? {};
+  const body = `ol-sidebar-${side}`;
+  const [label, resize] = SIDE_LABELS[side];
+  return (
+    <aside className={`ol-sidebar ol-sidebar-${side}${collapsed ? ' ol-collapsed' : ''}`} data-side={side} style={{ '--ol-sidebar-width': `${width}px` } as CSSProperties} aria-label={t(label)}>
+      <button type="button" className="ol-sidebar-toggle" aria-expanded={!collapsed} aria-controls={body} aria-label={t(label)} title={t(label)} />
+      <div className="ol-sidebar-body" id={body}><LayoutView layout={content.layout} ctx={ctx} /></div>
+      <div className="ol-sidebar-resizer" role="separator" aria-orientation="vertical" tabIndex={0} aria-label={t(resize)} aria-valuemin={SIDEBAR_WIDTH.min} aria-valuemax={SIDEBAR_WIDTH.max} aria-valuenow={width} />
+    </aside>
+  );
+}
+
+function documentHtml({ settings, theme, ctx, header, footer, left, right, content, children, extra = [], head, notice, mention }: DocumentArgs): string {
+  const css = pageCss(theme, [header, left, right, footer, content, ...extra].filter((c) => c != null));
   const title = head.title === settings.siteName ? head.title : `${head.title} · ${settings.siteName}`;
   const absolute = (u: string) => (u.startsWith('/') && head.canonical ? new URL(u, head.canonical).href : u);
   const alternates = (ctx.alternates ?? []).filter((a) => a.exact);
+  const main = <main id="contenu">{content && <LayoutView layout={content.layout} ctx={ctx} />}{children}</main>;
   return (
     '<!doctype html>' +
     renderToStaticMarkup(
@@ -69,7 +89,13 @@ function documentHtml({ settings, theme, ctx, header, footer, content, children,
           <a className="ol-skip" href="#contenu">{createT(ctx.lang)('Aller au contenu')}</a>
           {notice && <p style={{ margin: 0, padding: '.5rem 1rem', background: '#ffe08a', color: '#222', textAlign: 'center' }}>{notice}</p>}
           {header && <header className="ol-site-header"><LayoutView layout={header.layout} ctx={ctx} /></header>}
-          <main id="contenu">{content && <LayoutView layout={content.layout} ctx={ctx} />}{children}</main>
+          {left || right ? (
+            <div className="ol-layout">
+              {left && <Sidebar side="left" content={left} ctx={ctx} />}
+              {main}
+              {right && <Sidebar side="right" content={right} ctx={ctx} />}
+            </div>
+          ) : main}
           {footer && <footer className="ol-site-footer"><LayoutView layout={footer.layout} ctx={ctx} /></footer>}
           {mention && <p style={{ margin: 0, padding: '.75rem 1rem', fontSize: '.8rem', textAlign: 'center', opacity: 0.7 }}>{createT(ctx.lang)('Propulsé par OlogicWeb')}</p>}
         </body>

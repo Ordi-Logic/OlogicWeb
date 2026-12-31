@@ -105,7 +105,7 @@ export const menu = defineBlock({
     orientation: z.enum(['horizontal', 'vertical']).default('horizontal'),
     logo: zImage.default(''),
     showSiteName: z.boolean().default(false),
-    submenu: z.enum(['open', 'accordion', 'flyout']).default('open'),
+    submenu: z.enum(['open', 'sections', 'accordion', 'flyout']).default('open'),
     openOn: z.enum(['hover', 'click']).default('hover'),
     align: z.enum(['auto', 'left', 'center', 'right', 'justify']).default('auto'),
     linkStyle: z.enum(['underline', 'pill', 'boxed', 'divided']).default('underline'),
@@ -120,7 +120,7 @@ export const menu = defineBlock({
   fields: [
     { key: 'menuId', label: 'Menu à afficher', kind: 'menu' },
     { key: 'orientation', label: 'Orientation', kind: 'select', options: [{ value: 'horizontal', label: 'Horizontale' }, { value: 'vertical', label: 'Verticale' }] },
-    { key: 'submenu', label: 'Sous-menus', kind: 'select', when: { key: 'orientation', is: 'vertical' }, options: [{ value: 'open', label: 'Toujours dépliés' }, { value: 'accordion', label: 'Accordéon' }, { value: 'flyout', label: 'Volet sur le côté' }] },
+    { key: 'submenu', label: 'Sous-menus', kind: 'select', when: { key: 'orientation', is: 'vertical' }, options: [{ value: 'open', label: 'Toujours dépliés' }, { value: 'sections', label: 'Sections titrées' }, { value: 'accordion', label: 'Accordéon' }, { value: 'flyout', label: 'Volet sur le côté' }] },
     { key: 'openOn', label: 'Ouverture des sous-menus', kind: 'select', options: [{ value: 'hover', label: 'Au survol' }, { value: 'click', label: 'Au clic' }] },
     { key: 'align', label: 'Alignement des liens', kind: 'select', when: { key: 'orientation', is: 'horizontal' }, options: [{ value: 'auto', label: 'Automatique' }, { value: 'left', label: 'À gauche' }, { value: 'center', label: 'Au centre' }, { value: 'right', label: 'À droite' }, { value: 'justify', label: 'Répartis sur la largeur' }] },
     { key: 'linkStyle', label: 'Style des liens', kind: 'select', options: [{ value: 'underline', label: 'Souligné' }, { value: 'pill', label: 'Pastille' }, { value: 'boxed', label: 'Encadré' }, { value: 'divided', label: 'Séparateurs' }] },

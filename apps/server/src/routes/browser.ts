@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { BSON } from 'mongodb';
 import { z } from 'zod';
-import { TRANSFER_COLLECTIONS, zSettings, type DataSource, type TransferCollection } from '@ologic/shared';
+import { TRANSFER_COLLECTIONS, ZONE_KINDS, zSettings, type DataSource, type TransferCollection } from '@ologic/shared';
 import { type Collection, type Doc, type Filter, type Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize, typeLookup } from '../normalize';
@@ -119,7 +119,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
     const col = open(req.params.name, true);
     if (req.params.name === 'settings') throw new HttpError(400, 'Les réglages forment un document unique');
     const doc = await prepare(req.params.name, parse(req.body?.doc, 'Document'), null);
-    if (doc.kind === 'header' || doc.kind === 'footer') throw new HttpError(400, 'Le site a déjà cette zone');
+    if (ZONE_KINDS.some((kind) => doc.kind === kind)) throw new HttpError(400, 'Le site a déjà cette zone');
     await col.insertOne(doc);
     return { ok: true };
   });

@@ -97,6 +97,8 @@ export const THEME_PARTS = [
       choice('menu-weight', 'Graisse des liens du menu', WEIGHT),
       choice('menu-transform', 'Casse des liens du menu', CASE),
       color('menu-hover', 'Liens du menu au survol'),
+      color('sidebar-bg', 'Fond des barres latérales'),
+      color('sidebar-text', 'Texte des barres latérales'),
       color('footer-bg', 'Fond du pied de page'),
       color('footer-text', 'Texte du pied de page'),
     ],

@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { CURRENCIES, LANG_NAMES, newId, SHOP_LAYOUTS, type Lang, type PaySettings, type ShopLayout, type ShopSettings as Shop } from '@ologic/shared';
+import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+import { CURRENCIES, LANG_NAMES, msg, newId, SHOP_LAYOUTS, type Lang, type PaySettings, type ShopLayout, type ShopSettings as Shop } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../../api';
 import { Button, confirmAction, Loader, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
 import { useSecondLang } from '../../components/Translations';
@@ -9,30 +10,45 @@ import { ProNotice } from '../../components/ProNotice';
 import { tr } from '../../i18n';
 import { MoneyField } from './common';
 
-function Translation({ d, lang, onChange }: { d: Shop; lang: Lang; onChange: (translations: Shop['translations']) => void }) {
-  const own = d.translations?.[lang] ?? { shipping: {}, offline: {} };
-  const set = (patch: Partial<typeof own>) => onChange({ ...d.translations, [lang]: { ...own, ...patch } });
-  if (!d.shippingMethods.length && !d.offlineMethods.length) return null;
+type Own = NonNullable<NonNullable<Shop['translations']>[Lang]>;
+
+/** Champs de la seconde langue, répartis dans les onglets. */
+function Translation({ d, lang, onChange, children }: { d: Shop; lang: Lang; onChange: (d: Shop) => void; children: (own: Own, set: (patch: Partial<Own>) => void) => ReactNode }) {
+  const own: Own = d.translations?.[lang] ?? { title: '', message: '', shipping: {}, offline: {} };
   return (
     <section className="card">
       <h2>{tr('Version : {lang}', { lang: LANG_NAMES[lang] })}</h2>
-      {d.shippingMethods.map((m) => <TextField key={m.id} label={m.label} value={own.shipping[m.id] ?? ''} placeholder={m.label} onChange={(v) => set({ shipping: { ...own.shipping, [m.id]: v } })} />)}
-      {d.offlineMethods.map((m) => {
-        const t = own.offline[m.id] ?? { label: '', instructions: '' };
-        const patch = (p: Partial<typeof t>) => set({ offline: { ...own.offline, [m.id]: { ...t, ...p } } });
-        return (
-          <fieldset key={m.id} className="item">
-            <legend>{m.label}</legend>
-            <TextField label={tr('Nom')} value={t.label} placeholder={m.label} onChange={(label) => patch({ label })} />
-            <TextArea label={tr('Instructions')} value={t.instructions} onChange={(instructions) => patch({ instructions })} />
-          </fieldset>
-        );
-      })}
+      {children(own, (patch) => onChange({ ...d, translations: { ...d.translations, [lang]: { ...own, ...patch } } }))}
     </section>
   );
 }
 
-function General({ settings }: { settings: Shop }) {
+/** Présentation du catalogue, choisie sur une miniature. */
+function LayoutPicker({ value, columns, onChange }: { value: ShopLayout; columns: number; onChange: (v: ShopLayout) => void }) {
+  return (
+    <fieldset className="layout-picker">
+      <legend>{tr('Présentation')}</legend>
+      {(Object.keys(SHOP_LAYOUTS) as ShopLayout[]).map((v) => (
+        <label key={v}>
+          <span className="layout-sample" data-layout={v} style={v === 'grid' ? { gridTemplateColumns: `repeat(${columns}, 1fr)` } : undefined} aria-hidden="true">
+            {Array.from({ length: v === 'grid' ? columns * 2 : 3 }, (_, i) => <i key={i} />)}
+          </span>
+          <span className="layout-name"><input type="radio" name="layout" checked={value === v} onChange={() => onChange(v)} /> {tr(SHOP_LAYOUTS[v])}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const TABS = { general: msg('Général'), catalogue: msg('Catalogue'), livraison: msg('Livraison'), taxes: msg('Taxes'), paiements: msg('Paiements') };
+type Tab = keyof typeof TABS;
+
+/** Tous les panneaux restent montés : la saisie n'est pas perdue en changeant d'onglet. */
+function Panel({ id, tab, children }: { id: Tab; tab: Tab; children: ReactNode }) {
+  return <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} hidden={id !== tab}>{children}</div>;
+}
+
+function Settings({ settings, providers }: { settings: Shop; providers: ReactNode }) {
   const [d, setD] = useState(settings);
   const [base, setBase] = useState(settings);
   const canEdit = useCan('admin');
@@ -48,83 +64,150 @@ function General({ settings }: { settings: Shop }) {
     <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {label}', { label })} onClick={() => setD({ ...d, [key]: d[key].filter((x) => x.id !== id) })} />
   );
   const tax = (name: string, rate: number) => ({ id: newId(), name, rate, number: '', onShipping: true });
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('onglet') ?? '';
+  const tab: Tab = Object.hasOwn(TABS, asked) ? (asked as Tab) : 'general';
   return (
-    <fieldset className="plain" disabled={!canEdit}>
-      <section className="card">
-        <h2>{tr('Affichage du catalogue')}</h2>
-        <p className="hint">{tr('S’applique à l’adresse /boutique. Le bloc « Produits » a ses propres réglages.')}</p>
-        <SelectField label={tr('Présentation')} value={d.layout} options={Object.entries(SHOP_LAYOUTS).map(([value, label]) => ({ value, label: tr(label) }))} onChange={(layout) => setD({ ...d, layout: layout as ShopLayout })} />
-        <div className="two">
-          <NumberField label={tr('Produits par page')} min={1} max={100} value={d.perPage} onChange={(perPage) => setD({ ...d, perPage })} />
-          {d.layout === 'grid' && <NumberField label={tr('Colonnes')} min={1} max={6} value={d.columns} onChange={(columns) => setD({ ...d, columns })} />}
-        </div>
-        <Toggle label={tr('Les visiteurs peuvent changer la présentation et le nombre par page')} checked={d.visitorChoice} onChange={(visitorChoice) => setD({ ...d, visitorChoice })} />
-      </section>
-      <section className="card">
-        <h2>{tr('Livraison')}</h2>
-        <p className="hint">{tr('Le client choisit un mode. Un ramassage n’exige aucune adresse. Il en faut au moins un pour vendre un article à livrer ou à ramasser.')}</p>
-        {d.shippingMethods.map((m) => (
-          <fieldset key={m.id} className="item">
-            <legend>{m.label || tr('Mode de livraison')}</legend>
-            <div className="two">
-              <TextField label={tr('Nom')} value={m.label} onChange={(label) => patch('shippingMethods', m.id, { label })} />
-              <MoneyField label={tr('Frais')} value={m.price} onChange={(price) => patch('shippingMethods', m.id, { price })} />
-            </div>
-            <div className="row spread">
-              <Toggle label={tr('Adresse demandée')} checked={m.needsAddress} onChange={(needsAddress) => patch('shippingMethods', m.id, { needsAddress })} />
-              {drop('shippingMethods', m.id, m.label)}
-            </div>
-          </fieldset>
-        ))}
-        <div className="row">
-          <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, shippingMethods: [...d.shippingMethods, { id: newId(), label: tr('Poste'), price: 0, needsAddress: true }] })}>{tr('Livraison')}</Button>
-          <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, shippingMethods: [...d.shippingMethods, { id: newId(), label: tr('Ramassage'), price: 0, needsAddress: false }] })}>{tr('Ramassage')}</Button>
-        </div>
-        <MoneyField label={tr('Livraison gratuite à partir de')} value={d.freeShippingFrom} help={tr('0 : jamais gratuite.')} onChange={(freeShippingFrom) => setD({ ...d, freeShippingFrom })} />
-      </section>
-      <section className="card">
-        <h2>{tr('Taxes')}</h2>
-        <p className="hint">{tr('Ajoutées au prix des articles taxables et détaillées sur la commande. Aucune taxe si vous n’êtes pas inscrit.')}</p>
-        {d.taxes.map((t) => (
-          <fieldset key={t.id} className="item">
-            <legend>{t.name || tr('Taxe')}</legend>
-            <div className="two">
-              <TextField label={tr('Nom')} value={t.name} onChange={(name) => patch('taxes', t.id, { name })} />
-              <TextField label={tr('Taux (%)')} type="number" min={0} max={100} step="0.001" value={String(t.rate)} onChange={(v) => patch('taxes', t.id, { rate: Number(v) })} />
-              <TextField label={tr('Numéro d’inscription')} value={t.number} onChange={(number) => patch('taxes', t.id, { number })} />
-            </div>
-            <div className="row spread">
-              <Toggle label={tr('S’applique à la livraison')} checked={t.onShipping} onChange={(onShipping) => patch('taxes', t.id, { onShipping })} />
-              {drop('taxes', t.id, t.name)}
-            </div>
-          </fieldset>
-        ))}
-        <div className="row">
-          {d.taxes.length < 5 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, taxes: [...d.taxes, tax(tr('Taxe'), 0)] })}>{tr('Ajouter une taxe')}</Button>}
-          {!d.taxes.length && <Button onClick={() => setD({ ...d, taxes: [tax('TPS', 5), tax('TVQ', 9.975)] })}>{tr('TPS et TVQ (Québec)')}</Button>}
-        </div>
-      </section>
-      <section className="card">
-        <h2>{tr('Paiement hors ligne')}</h2>
-        <p className="hint">{tr('Virement Interac, paiement au ramassage… La commande reste en attente jusqu’à ce que vous la marquiez payée.')}</p>
-        {d.offlineMethods.map((m) => (
-          <fieldset key={m.id} className="item">
-            <legend>{m.label || tr('Mode de paiement')}</legend>
-            <TextField label={tr('Nom')} value={m.label} onChange={(label) => patch('offlineMethods', m.id, { label })} />
-            <TextArea label={tr('Instructions')} value={m.instructions} onChange={(instructions) => patch('offlineMethods', m.id, { instructions })} />
-            {drop('offlineMethods', m.id, m.label)}
-          </fieldset>
-        ))}
-        {d.offlineMethods.length < 6 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, offlineMethods: [...d.offlineMethods, { id: newId(), label: tr('Virement Interac'), instructions: '' }] })}>{tr('Ajouter un mode')}</Button>}
-      </section>
-      <section className="card">
-        <h2>{tr('Général')}</h2>
-        <SelectField label={tr('Devise')} value={d.currency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={(currency) => setD({ ...d, currency: currency as Shop['currency'] })} />
-        <TextField label={tr('Courriel avisé des commandes')} type="email" value={d.notifyEmail} onChange={(notifyEmail) => setD({ ...d, notifyEmail })} />
-      </section>
-      {second && <Translation d={d} lang={second} onChange={(translations) => setD({ ...d, translations })} />}
+    <>
+      <div className="tabs page-tabs" role="tablist">
+        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} type="button" role="tab" id={`tab-${t}`} aria-controls={`panel-${t}`} aria-selected={t === tab} onClick={() => setParams({ onglet: t }, { replace: true })}>{tr(TABS[t])}</button>)}
+      </div>
+      <Panel id="general" tab={tab}>
+        <fieldset className="plain" disabled={!canEdit}>
+          <section className="card">
+            <h2>{tr('Général')}</h2>
+            <SelectField label={tr('Devise')} value={d.currency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={(currency) => setD({ ...d, currency: currency as Shop['currency'] })} />
+            <TextField label={tr('Courriel avisé des commandes')} type="email" value={d.notifyEmail} onChange={(notifyEmail) => setD({ ...d, notifyEmail })} />
+          </section>
+        </fieldset>
+      </Panel>
+      <Panel id="catalogue" tab={tab}>
+        <fieldset className="plain" disabled={!canEdit}>
+          <section className="card">
+            <h2>{tr('Page de la boutique')}</h2>
+            <p className="hint">{tr('Une page publiée à l’adresse « boutique » remplace le catalogue : ce titre et ce message ne s’y appliquent pas.')}</p>
+            <TextField label={tr('Titre de la page')} maxLength={120} value={d.title} placeholder={tr('Boutique')} onChange={(title) => setD({ ...d, title })} />
+            <TextArea label={tr('Message')} help={tr('Affiché sous le titre. Vide : aucun message.')} value={d.message} onChange={(message) => setD({ ...d, message })} />
+          </section>
+          {second && (
+            <Translation d={d} lang={second} onChange={setD}>
+              {(own, set) => (
+                <>
+                  <TextField label={tr('Titre de la page')} maxLength={120} value={own.title} placeholder={d.title} onChange={(title) => set({ title })} />
+                  <TextArea label={tr('Message')} value={own.message} onChange={(message) => set({ message })} />
+                </>
+              )}
+            </Translation>
+          )}
+          <section className="card">
+            <h2>{tr('Affichage du catalogue')}</h2>
+            <p className="hint">{tr('S’applique à l’adresse /boutique. Le bloc « Produits » a ses propres réglages.')}</p>
+            <LayoutPicker value={d.layout} columns={d.columns} onChange={(layout) => setD({ ...d, layout })} />
+            {d.layout === 'grid' && (
+              <div className="field">
+                <span className="field-label">{tr('Colonnes')}</span>
+                <div className="segmented columns-picker" role="group" aria-label={tr('Colonnes')}>
+                  {[1, 2, 3, 4, 5, 6].map((n) => <button key={n} type="button" aria-pressed={d.columns === n} onClick={() => setD({ ...d, columns: n })}>{n}</button>)}
+                </div>
+              </div>
+            )}
+            <NumberField label={tr('Produits par page')} min={1} max={100} value={d.perPage} onChange={(perPage) => setD({ ...d, perPage })} />
+            <Toggle label={tr('Les visiteurs peuvent changer la présentation et le nombre par page')} checked={d.visitorChoice} onChange={(visitorChoice) => setD({ ...d, visitorChoice })} />
+          </section>
+        </fieldset>
+      </Panel>
+      <Panel id="livraison" tab={tab}>
+        <fieldset className="plain" disabled={!canEdit}>
+        <section className="card">
+          <h2>{tr('Livraison')}</h2>
+          <p className="hint">{tr('Le client choisit un mode. Un ramassage n’exige aucune adresse. Il en faut au moins un pour vendre un article à livrer ou à ramasser.')}</p>
+          {d.shippingMethods.map((m) => (
+            <fieldset key={m.id} className="item">
+              <legend>{m.label || tr('Mode de livraison')}</legend>
+              <div className="two">
+                <TextField label={tr('Nom')} value={m.label} onChange={(label) => patch('shippingMethods', m.id, { label })} />
+                <MoneyField label={tr('Frais')} value={m.price} onChange={(price) => patch('shippingMethods', m.id, { price })} />
+              </div>
+              <div className="row spread">
+                <Toggle label={tr('Adresse demandée')} checked={m.needsAddress} onChange={(needsAddress) => patch('shippingMethods', m.id, { needsAddress })} />
+                {drop('shippingMethods', m.id, m.label)}
+              </div>
+            </fieldset>
+          ))}
+          <div className="row">
+            <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, shippingMethods: [...d.shippingMethods, { id: newId(), label: tr('Poste'), price: 0, needsAddress: true }] })}>{tr('Livraison')}</Button>
+            <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, shippingMethods: [...d.shippingMethods, { id: newId(), label: tr('Ramassage'), price: 0, needsAddress: false }] })}>{tr('Ramassage')}</Button>
+          </div>
+          <MoneyField label={tr('Livraison gratuite à partir de')} value={d.freeShippingFrom} help={tr('0 : jamais gratuite.')} onChange={(freeShippingFrom) => setD({ ...d, freeShippingFrom })} />
+        </section>
+          {second && d.shippingMethods.length > 0 && (
+            <Translation d={d} lang={second} onChange={setD}>
+              {(own, set) => d.shippingMethods.map((m) => <TextField key={m.id} label={m.label} value={own.shipping[m.id] ?? ''} placeholder={m.label} onChange={(v) => set({ shipping: { ...own.shipping, [m.id]: v } })} />)}
+            </Translation>
+          )}
+        </fieldset>
+      </Panel>
+      <Panel id="taxes" tab={tab}>
+        <fieldset className="plain" disabled={!canEdit}>
+        <section className="card">
+          <h2>{tr('Taxes')}</h2>
+          <p className="hint">{tr('Ajoutées au prix des articles taxables et détaillées sur la commande. Aucune taxe si vous n’êtes pas inscrit.')}</p>
+          {d.taxes.map((t) => (
+            <fieldset key={t.id} className="item">
+              <legend>{t.name || tr('Taxe')}</legend>
+              <div className="two">
+                <TextField label={tr('Nom')} value={t.name} onChange={(name) => patch('taxes', t.id, { name })} />
+                <TextField label={tr('Taux (%)')} type="number" min={0} max={100} step="0.001" value={String(t.rate)} onChange={(v) => patch('taxes', t.id, { rate: Number(v) })} />
+                <TextField label={tr('Numéro d’inscription')} value={t.number} onChange={(number) => patch('taxes', t.id, { number })} />
+              </div>
+              <div className="row spread">
+                <Toggle label={tr('S’applique à la livraison')} checked={t.onShipping} onChange={(onShipping) => patch('taxes', t.id, { onShipping })} />
+                {drop('taxes', t.id, t.name)}
+              </div>
+            </fieldset>
+          ))}
+          <div className="row">
+            {d.taxes.length < 5 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, taxes: [...d.taxes, tax(tr('Taxe'), 0)] })}>{tr('Ajouter une taxe')}</Button>}
+            {!d.taxes.length && <Button onClick={() => setD({ ...d, taxes: [tax('TPS', 5), tax('TVQ', 9.975)] })}>{tr('TPS et TVQ (Québec)')}</Button>}
+          </div>
+        </section>
+        </fieldset>
+      </Panel>
+      <Panel id="paiements" tab={tab}>
+        {providers}
+        <fieldset className="plain" disabled={!canEdit}>
+        <section className="card">
+          <h2>{tr('Paiement hors ligne')}</h2>
+          <p className="hint">{tr('Virement Interac, paiement au ramassage… La commande reste en attente jusqu’à ce que vous la marquiez payée.')}</p>
+          {d.offlineMethods.map((m) => (
+            <fieldset key={m.id} className="item">
+              <legend>{m.label || tr('Mode de paiement')}</legend>
+              <TextField label={tr('Nom')} value={m.label} onChange={(label) => patch('offlineMethods', m.id, { label })} />
+              <TextArea label={tr('Instructions')} value={m.instructions} onChange={(instructions) => patch('offlineMethods', m.id, { instructions })} />
+              {drop('offlineMethods', m.id, m.label)}
+            </fieldset>
+          ))}
+          {d.offlineMethods.length < 6 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, offlineMethods: [...d.offlineMethods, { id: newId(), label: tr('Virement Interac'), instructions: '' }] })}>{tr('Ajouter un mode')}</Button>}
+        </section>
+          {second && d.offlineMethods.length > 0 && (
+            <Translation d={d} lang={second} onChange={setD}>
+              {(own, set) => d.offlineMethods.map((m) => {
+                const t = own.offline[m.id] ?? { label: '', instructions: '' };
+                const change = (p: Partial<typeof t>) => set({ offline: { ...own.offline, [m.id]: { ...t, ...p } } });
+                return (
+                  <fieldset key={m.id} className="item">
+                    <legend>{m.label}</legend>
+                    <TextField label={tr('Nom')} value={t.label} placeholder={m.label} onChange={(label) => change({ label })} />
+                    <TextArea label={tr('Instructions')} value={t.instructions} onChange={(instructions) => change({ instructions })} />
+                  </fieldset>
+                );
+              })}
+            </Translation>
+          )}
+        </fieldset>
+      </Panel>
       {canEdit && <Button variant="primary" busy={save.isPending} onClick={submit}>{tr('Enregistrer')}</Button>}
-    </fieldset>
+    </>
   );
 }
 
@@ -189,8 +272,7 @@ export function ShopSettingsPage() {
     <>
       <PageHead title={tr('Réglages de la boutique')} />
       <ProNotice feature="shop" />
-      {admin && <Loader query={pay}>{() => <Providers pay={pay.data!} />}</Loader>}
-      <Loader query={settings}>{() => <General settings={settings.data!} />}</Loader>
+      <Loader query={settings}>{() => <Settings settings={settings.data!} providers={admin && <Loader query={pay}>{() => <Providers pay={pay.data!} />}</Loader>} />}</Loader>
     </>
   );
 }

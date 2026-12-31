@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { LayoutView, pageCss, type EditorHooks, type RenderContext } from '@ologic/blocks';
-import type { Content, Device, Page, Theme } from '@ologic/shared';
+import { SIDEBAR_WIDTH, sideOf, type Content, type Device, type Page, type Side, type Theme } from '@ologic/shared';
 import { CANVAS_CSS } from './canvasCss';
 import { tr } from '../i18n';
 
@@ -15,6 +15,8 @@ interface Props {
   theme: Pick<Theme, 'tokens' | 'css'> | null;
   header: Content | null;
   footer: Content | null;
+  left: Content | null;
+  right: Content | null;
   device: Device;
   editor?: EditorHooks;
   dragging?: boolean;
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Affiche le site dans une iframe à la vraie largeur de l'écran choisi, réduite au besoin pour tenir dans la fenêtre. */
-export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, device, editor, dragging, onKeyDown, onBackground, children }: Props) {
+export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, left, right, device, editor, dragging, onKeyDown, onBackground, children }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -38,7 +40,17 @@ export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, 
   const scale = Math.min(1, box.w / width || 1);
   const view = <LayoutView layout={content.layout} ctx={ctx} editor={editor} />;
   const frozen = (c: Content) => <LayoutView layout={c.layout} ctx={ctx} />;
-  const css = pageCss(theme, [...(kind === 'page' ? [header, footer].filter((c) => c !== null) : []), content], Boolean(editor));
+  const side = sideOf(kind);
+  // Les barres que la page n'affiche pas.
+  const bars = { left: content.hideSidebars?.includes('left') ? null : left, right: content.hideSidebars?.includes('right') ? null : right };
+  const around = kind === 'page' ? [header, bars.left, bars.right, footer].filter((c) => c !== null) : [];
+  const css = pageCss(theme, [...around, content], Boolean(editor));
+  const aside = (s: Side, c: Content, inside: ReactNode, className = '') => (
+    <aside className={`ol-sidebar ol-sidebar-${s}${className}`} style={{ '--ol-sidebar-width': `${c.sidebar?.width ?? SIDEBAR_WIDTH.initial}px` } as React.CSSProperties}>
+      <div className="ol-sidebar-body">{inside}</div>
+    </aside>
+  );
+  const main = <main>{view}</main>;
 
   return (
     <div className="frame-wrap" ref={wrap}>
@@ -54,7 +66,16 @@ export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, 
           <style>{css}</style>
           <style>{CANVAS_CSS}</style>
           {kind === 'page' && header && <header className="ol-site-header ed-frozen">{frozen(header)}</header>}
-          {kind === 'header' ? <header className="ol-site-header">{view}</header> : kind === 'footer' ? <footer className="ol-site-footer">{view}</footer> : <main>{view}</main>}
+          {kind === 'header' ? <header className="ol-site-header">{view}</header>
+            : kind === 'footer' ? <footer className="ol-site-footer">{view}</footer>
+              : side ? aside(side, content, view)
+                : bars.left || bars.right ? (
+                  <div className="ol-layout">
+                    {bars.left && aside('left', bars.left, frozen(bars.left), ' ed-frozen')}
+                    {main}
+                    {bars.right && aside('right', bars.right, frozen(bars.right), ' ed-frozen')}
+                  </div>
+                ) : main}
           {children}
           {kind === 'page' && footer && <footer className="ol-site-footer ed-frozen">{frozen(footer)}</footer>}
         </div>,

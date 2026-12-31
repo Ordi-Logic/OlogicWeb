@@ -43,6 +43,8 @@ export const zProduct = z.object({
   taxable: z.boolean().default(true),
   /** Faux : rien à livrer (service, billet). */
   shippable: z.boolean().default(true),
+  /** Remis en main propre (billet, ramassage) : la remise est notée à la porte. */
+  handout: z.boolean().default(false),
   /** Champs de personnalisation à saisir à la commande. */
   fields: zFormFields(30),
   fileRequests: z.array(zFileRequest).max(5).default([]).refine((l) => unique(l, (f) => f.id), 'Deux fichiers demandés ont le même identifiant'),
@@ -127,6 +129,10 @@ export type ShopLayout = keyof typeof SHOP_LAYOUTS;
 export const PER_PAGE_CHOICES = [12, 24, 48, 96];
 
 export const zShopSettings = z.object({
+  /** Titre de la page /boutique; vide : « Boutique ». */
+  title: z.string().trim().max(120).default(''),
+  /** Message affiché sous le titre, en texte simple. */
+  message: z.string().trim().max(2000).default(''),
   layout: z.enum(['grid', 'list']).default('grid'),
   perPage: z.number('Nombre invalide').int('Nombre invalide').min(1, 'Nombre invalide').max(100, 'Nombre invalide').default(24),
   columns: z.number().int().min(1).max(6).default(3),
@@ -143,6 +149,8 @@ export const zShopSettings = z.object({
     .partialRecord(
       z.enum(LANGS),
       z.object({
+        title: z.string().max(120).default(''),
+        message: z.string().max(2000).default(''),
         shipping: z.record(z.string(), z.string().max(120)).default({}),
         offline: z.record(z.string(), z.object({ label: z.string().max(120).default(''), instructions: z.string().max(2000).default('') })).default({}),
       }),
@@ -156,6 +164,8 @@ export function localShopSettings(settings: ShopSettings, lang: Lang | null): Sh
   if (!own) return settings;
   return {
     ...settings,
+    title: own.title || settings.title,
+    message: own.message || settings.message,
     shippingMethods: settings.shippingMethods.map((m) => ({ ...m, label: own.shipping[m.id] || m.label })),
     offlineMethods: settings.offlineMethods.map((m) => ({ ...m, label: own.offline[m.id]?.label || m.label, instructions: own.offline[m.id]?.instructions || m.instructions })),
   };
@@ -268,6 +278,10 @@ export interface OrderLine extends PricedLine {
   sku: string;
   answers: { label: string; value: FieldValues[string] }[];
   files: OrderFile[];
+  /** Remise à suivre, d'après le produit au moment de la commande. */
+  handout?: boolean;
+  /** Quantité déjà remise. */
+  delivered?: number;
 }
 export type PayMethod = 'stripe' | 'paypal' | 'square' | 'offline';
 /** Commande vue par l'administration, sans les empreintes de ses liens. */
@@ -289,5 +303,23 @@ export interface Order {
   /** Payée après son annulation : le stock n'a pas pu être réservé de nouveau. */
   stockWarning?: boolean;
   history: { at: string; status: OrderStatus; by: string }[];
+  /** Remises à la porte; `qty` négative : remise annulée. */
+  handouts?: Handout[];
   createdAt: string;
+}
+
+/* ---------- Remise à la porte ---------- */
+export interface Handout { at: string; by: string; line: number; qty: number }
+/** `index` : rang de la ligne dans la commande. */
+export interface HandoutLine { index: number; productId: string; name: string; variantName: string; qty: number; delivered: number; answers: OrderLine['answers'] }
+/** Ce que voit la personne à la porte : ni adresse ni articles sans remise. */
+export interface HandoutOrder {
+  _id: string;
+  number: number;
+  status: OrderStatus;
+  customer: { name: string; email: string };
+  total: number;
+  currency: string;
+  lines: HandoutLine[];
+  log: Handout[];
 }

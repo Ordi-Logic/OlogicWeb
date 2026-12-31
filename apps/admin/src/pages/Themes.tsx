@@ -97,7 +97,7 @@ function ThemeForm({ theme }: { theme: Theme }) {
   const [tab, setTab] = useState<'reglages' | 'composants' | 'css'>('reglages');
   const [preview, setPreview] = useState<'accueil' | 'composants'>('accueil');
   const [device, setDevice] = useState<Device>('desktop');
-  const context = useApi<{ ctx: RenderContext; header: Content | null; footer: Content | null }>('editor/context');
+  const context = useApi<{ ctx: RenderContext; header: Content | null; footer: Content | null; left: Content | null; right: Content | null }>('editor/context');
   const settings = useApi<Settings>('settings');
   const home = useApi<Page>(`pages/${settings.data?.homePageId}`, Boolean(settings.data?.homePageId));
   const admin = useCan('admin');
@@ -145,7 +145,7 @@ function ThemeForm({ theme }: { theme: Theme }) {
             )}
           </fieldset>
         </div>
-        <div className="stage">{context.data && shown && <SiteFrame content={shown.content} ctx={shown.ctx} theme={d} header={context.data.header} footer={context.data.footer} device={device} />}</div>
+        <div className="stage">{context.data && shown && <SiteFrame content={shown.content} ctx={shown.ctx} theme={d} header={context.data.header} footer={context.data.footer} left={context.data.left} right={context.data.right} device={device} />}</div>
       </div>
     </div>
   );

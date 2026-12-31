@@ -485,4 +485,86 @@ describe('boutique : présentation et icône du panier', () => {
     expect(fixed).not.toContain('Par page');
     await settings();
   });
+
+  it('affiche le titre et le message réglés', async () => {
+    await product();
+    const shown = async () => (await t.anon('GET', '/boutique')).body as string;
+    await settings();
+    expect(await shown()).toContain('<h1>Boutique</h1>');
+    await settings({ title: 'Atelier', message: 'Fermé du 1er au 8.\n<b>Merci</b>' });
+    const body = await shown();
+    expect(body).toContain('<h1>Atelier</h1>');
+    expect(body).toContain('Fermé du 1er au 8.\n&lt;b&gt;Merci&lt;/b&gt;');
+
+    expect((await t.admin('PUT', '/api/settings', { bilingual: true, translations: { en: { siteName: 'Test site', description: '', variables: {} } } })).status).toBe(200);
+    await settings({ title: 'Atelier', message: 'Fermé', translations: { en: { title: 'Workshop' } } });
+    const en = (await t.anon('GET', '/en/boutique')).body as string;
+    expect(en).toContain('<h1>Workshop</h1>');
+    // Sans traduction, le message de la langue principale reste affiché.
+    expect(en).toContain('>Fermé</p>');
+    expect((await t.admin('PUT', '/api/settings', { bilingual: false })).status).toBe(200);
+    await settings();
+  });
+});
+
+describe('remise à la porte', () => {
+  let door: Awaited<ReturnType<TestApp['addUser']>>;
+  beforeAll(async () => {
+    door = await t.addUser('porte');
+  });
+  const hand = (id: string, qty: number, collect = false) => door('POST', `/api/handout/${id}`, { line: 0, qty, collect });
+
+  it('encaisse, remet en partie puis au complet, et refuse une remise de trop', async () => {
+    const p = await product({ name: 'Billet', handout: true, shippable: false });
+    const { b, path, order: o } = await order(p, {}, { qty: '3' });
+    expect((await b('GET', path)).body).toContain('data:image/png;base64,');
+    expect((await hand(o._id, 1)).status).toBe(409);
+    const first = await hand(o._id, 1, true);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body).toMatchObject({ status: 'paid', lines: [{ qty: 3, delivered: 1 }], log: [{ qty: 1, by: 'porte' }] });
+    expect(first.body.address).toBeUndefined();
+    expect((await hand(o._id, 2)).body.lines[0].delivered).toBe(3);
+    expect((await hand(o._id, 1)).status).toBe(409);
+    expect((await hand(o._id, -1)).body.lines[0].delivered).toBe(2);
+    expect((await getOrder(o._id)).handouts).toHaveLength(3);
+    expect((await door('GET', '/api/handout')).body.map((x: { _id: string }) => x._id)).toContain(o._id);
+  });
+
+  it('ne laisse passer qu’une des deux portes qui remettent le même billet', async () => {
+    const p = await product({ handout: true });
+    const { order: o } = await order(p);
+    await t.admin('POST', `/api/orders/${o._id}/status`, { status: 'paid' });
+    const both = await Promise.all([hand(o._id, 1), hand(o._id, 1)]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('ne remet rien d’une commande annulée', async () => {
+    const p = await product({ handout: true });
+    const { b, path, order: o } = await order(p);
+    await t.admin('POST', `/api/orders/${o._id}/status`, { status: 'cancelled' });
+    expect((await hand(o._id, 1, true)).status).toBe(409);
+    expect((await door('GET', `/api/handout/${o._id}`)).body.status).toBe('cancelled');
+    expect((await door('GET', '/api/handout')).body.map((x: { _id: string }) => x._id)).not.toContain(o._id);
+    expect((await b('GET', path)).body).not.toContain('data:image/png;base64,');
+  });
+
+  it('suit un produit coché après la vente', async () => {
+    const p = await product();
+    const { b, path, order: o } = await order(p);
+    expect((await b('GET', path)).body).not.toContain('data:image/png;base64,');
+    expect((await door('GET', `/api/handout/${o._id}`)).body.lines).toEqual([]);
+    expect((await hand(o._id, 1, true)).status).toBe(404);
+    const full = (await t.admin('GET', `/api/products/${p._id}`)).body;
+    expect((await t.admin('PUT', `/api/products/${p._id}`, { ...full, handout: true })).status).toBe(200);
+    expect((await door('GET', `/api/handout/${o._id}`)).body.lines).toHaveLength(1);
+    expect((await b('GET', path)).body).toContain('data:image/png;base64,');
+  });
+
+  it('limite le bénévole à la remise, et la refuse au niveau lecture', async () => {
+    for (const url of ['/api/orders', '/api/pages', '/api/products', '/api/settings']) expect((await door('GET', url)).status, url).toBe(403);
+    const reader = await t.addUser('lecture');
+    expect((await reader('GET', '/api/handout')).status).toBe(403);
+    expect((await t.anon('GET', '/api/handout')).status).toBe(401);
+    expect((await door('PUT', '/api/auth/language', { language: 'en' })).status).toBe(200);
+  });
 });

@@ -76,6 +76,7 @@ export const PART_RULES: Record<PartKey, Rule[]> = {
     [CARD_HEADINGS, 'color:var(--ol-card-text,var(--ol-heading-color))'],
     ['.ol-site-header :is(h1,h2,h3,h4)', 'color:var(--ol-header-text,var(--ol-heading-color))'],
     ['.ol-site-footer :is(h1,h2,h3,h4)', 'color:var(--ol-footer-text,var(--ol-heading-color))'],
+    ['.ol-sidebar :is(h1,h2,h3,h4)', 'color:var(--ol-sidebar-text,var(--ol-heading-color))'],
     ['.ol-b :is(h1,h2,h3,h4) a,.ol-hero-image :is(h1,h2,h3,h4)', 'color:inherit'],
   ],
   'heading-transform': one(HEADINGS, 'text-transform:var(--ol-heading-transform)'),
@@ -92,6 +93,8 @@ export const PART_RULES: Record<PartKey, Rule[]> = {
   'menu-weight': one(MENU, 'font-weight:var(--ol-menu-weight)'),
   'menu-transform': one(MENU, 'text-transform:var(--ol-menu-transform)'),
   'menu-hover': one('.ol-menu nav a:hover,.ol-menu nav a[aria-current]', 'color:var(--ol-menu-hover)'),
+  'sidebar-bg': one('.ol-sidebar', 'background:var(--ol-sidebar-bg)'),
+  'sidebar-text': [['.ol-sidebar', 'color:var(--ol-sidebar-text)'], ['.ol-sidebar :is(h1,h2,h3,h4)', 'color:var(--ol-sidebar-text)']],
   'footer-bg': one('.ol-site-footer', 'background:var(--ol-footer-bg)'),
   'footer-text': [['.ol-site-footer', 'color:var(--ol-footer-text)'], ['.ol-site-footer :is(h1,h2,h3,h4)', 'color:var(--ol-footer-text)']],
 };

@@ -1,7 +1,7 @@
 import { Copy, Download, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { slugify, type Page, type Settings, type Template } from '@ologic/shared';
+import { slugify, ZONE_KINDS, type Page, type Settings, type Template, type ZoneKind } from '@ologic/shared';
 import { api, useAction, useApi, useCan, type PageSummary } from '../api';
 import { Button, confirmAction, download, Field, fmtDate, Loader, Modal, PageHead, showError, TextField, toast } from '../ui';
 import { OtherVersion, useSecondLang } from '../components/Translations';
@@ -88,7 +88,7 @@ export function Pages() {
               </tbody>
             </table>
             <h2>{tr('Zones communes')}</h2>
-            <ul className="list">{pages.data!.filter((p) => p.kind !== 'page' && !p.translationOf).sort((a) => (a.kind === 'header' ? -1 : 1)).map((p) => <li key={p._id}><span>{p.title} {status(p)}</span><OtherVersion collection="pages" doc={p} removable /><Link className="btn" to={`/pages/${p._id}`}><Pencil size={15} />{canEdit ? tr('Modifier') : tr('Ouvrir')}</Link></li>)}</ul>
+            <ul className="list">{pages.data!.filter((p) => p.kind !== 'page' && !p.translationOf).sort((a, b) => ZONE_KINDS.indexOf(a.kind as ZoneKind) - ZONE_KINDS.indexOf(b.kind as ZoneKind)).map((p) => <li key={p._id}><span>{p.title} {status(p)}</span><OtherVersion collection="pages" doc={p} removable /><Link className="btn" to={`/pages/${p._id}`}><Pencil size={15} />{canEdit ? tr('Modifier') : tr('Ouvrir')}</Link></li>)}</ul>
           </>
         )}
       </Loader>

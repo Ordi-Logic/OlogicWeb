@@ -14,6 +14,7 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-site-header .ol-section,.ol-site-footer .ol-section{padding:var(--space) 0}
 .ol-site-header{background:var(--ol-header-bg);color:var(--ol-header-text);position:var(--ol-header-position);top:0;z-index:var(--ol-header-z);border-bottom:var(--ol-header-border,0) solid var(--border)}
 .ol-site-footer{background:var(--ol-footer-bg);color:var(--ol-footer-text)}
+.ol-sidebar{background:var(--ol-sidebar-bg);color:var(--ol-sidebar-text)}.ol-sidebar :is(h1,h2,h3,h4){color:var(--ol-sidebar-text,var(--ol-heading-color))}
 .ol-site-header :is(h1,h2,h3,h4){color:var(--ol-header-text,var(--ol-heading-color))}.ol-site-footer :is(h1,h2,h3,h4){color:var(--ol-footer-text,var(--ol-heading-color))}
 .ol-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap,calc(var(--space)*1.5));margin:0 auto;padding:0 max(var(--space),16px)}
 .ol-grid-contained{max-width:calc(var(--container) + 2*max(var(--space),16px))}
@@ -72,6 +73,15 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-menu-horizontal li.ol-panel li>.ol-menu-desc{display:block;margin:.15rem 0 0;font-size:.875rem;line-height:1.4;color:var(--muted)}
 .ol-menu-horizontal li.ol-panel li .ol-sub-toggle{display:none}
 .ol-menu-vertical ul{flex-direction:column}.ol-menu-vertical li ul{padding-inline-start:1rem}.ol-menu-vertical:not(.ol-menu-accordion,.ol-menu-flyout) .ol-sub-toggle{display:none}
+/* Vertical : logo et liens sur toute la largeur; panier et compte côte à côte au bas, le menu du compte s'ouvrant vers le haut. */
+.ol-menu-vertical{justify-content:flex-start;column-gap:.5rem}.ol-menu-vertical>.ol-brand,.ol-menu-vertical>nav{flex:0 0 100%;min-width:0}
+/* En volet, les liens gardent leur largeur : le sous-menu s'ouvre à côté d'eux, pas au bout du bloc. */
+.ol-menu-flyout>nav>ul{width:max-content;max-width:100%}
+/* Sections : chaque élément principal qui a un sous-menu devient un titre suivi de ses liens. */
+.ol-menu-sections>nav>ul{gap:.25rem}.ol-menu-sections>nav>ul>li.has-children{padding-block:.5rem}
+.ol-menu-sections>nav>ul>li.has-children:not(:first-child),.ol-menu-sections>nav>ul>li.has-children+li:not(.has-children){border-top:1px solid var(--border);margin-top:.25rem;padding-top:.75rem}
+.ol-menu-sections>nav>ul>li.has-children>.ol-menu-item>:first-child{font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.7}
+.ol-menu-sections>nav>ul>li.has-children>ul{padding-inline-start:0}
 .js .ol-menu-accordion li:not(.is-open)>ul{display:none}
 .ol-menu nav img{display:none}
 /* Alignement des liens dans la barre. */
@@ -90,8 +100,53 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-account>summary::-webkit-details-marker{display:none}.ol-account svg{width:1.5rem;height:1.5rem}
 .ol-account>div{position:absolute;z-index:30;top:calc(100% + .4rem);right:0;display:flex;flex-direction:column;align-items:flex-start;gap:.6rem;min-width:13rem;padding:.9rem 1rem;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 8px 24px #0000001f;text-align:start}
 .ol-account>div>*{margin:0}.ol-account p{font-weight:700}.ol-account a{color:inherit;text-decoration:none}.ol-account a:hover{text-decoration:underline}.ol-account .ol-link-button{color:inherit;text-decoration:none}
-.ol-menu-vertical .ol-account>div{right:auto;left:0}
+.ol-menu-vertical .ol-account>div{right:auto;left:0;top:auto;bottom:calc(100% + .4rem)}
 .ol-menu:has(>.ol-cart-link)>.ol-brand~nav{margin-inline-start:auto}.ol-cart-link{position:relative;display:grid;place-items:center;width:2.5rem;height:2.5rem;color:inherit}.ol-cart-link svg{width:1.5rem;height:1.5rem}.ol-cart-count{position:absolute;top:0;right:0;min-width:1.2rem;padding:0 .25rem;border-radius:999px;background:var(--primary);color:var(--on-primary);font-size:.75rem;font-weight:700;line-height:1.2rem;text-align:center}
+/* Barres latérales : empilées sous le contenu; en colonnes sur grand écran; en tiroirs sur petit écran quand le script est là. */
+.ol-layout{display:flex;flex-direction:column}.ol-layout>main{min-width:0}
+.ol-sidebar{order:1;position:relative;display:flex;flex-direction:column;min-width:0;border:0 solid var(--border)}
+.ol-sidebar-body{flex:1;min-width:0}
+.ol-sidebar .ol-section{padding:var(--space) 0}
+.ol-sidebar .ol-grid{grid-template-columns:minmax(0,1fr);max-width:none}
+/* Une seule colonne, dans l'ordre de lecture : !important l'emporte aussi sur les placements quand le thème a des couches. */
+.ol-sidebar .ol-grid>.ol-b{grid-column:1/-1!important;grid-row:auto!important}
+.ol-sidebar :is(.ol-cards,.ol-products),.ol-sidebar .ol-list .ol-card:has(>img){grid-template-columns:minmax(0,1fr)}
+.ol-sidebar .ol-field-half{flex-basis:100%}.ol-sidebar .ol-hero{padding:var(--space)}
+/* La pleine largeur d'une bannière s'arrête aux barres. */
+.ol-layout .ol-hero.ol-hero-full{width:100%;max-width:100%;margin-inline:0}
+.ol-sidebar-toggle,.ol-sidebar-resizer{display:none}
+.ol-sidebar-toggle{flex:none;place-items:center;width:2.25rem;height:2.25rem;padding:0;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer}
+.ol-sidebar-toggle::before{content:"";width:.55rem;height:.55rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.ol-sidebar-right .ol-sidebar-toggle::before{transform:rotate(225deg)}
+@media (min-width:1024px){
+.js .ol-layout{flex-direction:row;align-items:stretch}.js .ol-layout>main{flex:1}
+.js .ol-sidebar{flex:none;width:var(--ol-width,var(--ol-sidebar-width));max-width:35vw}
+.ol-sidebar-left{--ol-width:var(--ol-left-width)}.ol-sidebar-right{--ol-width:var(--ol-right-width)}
+.js .ol-sidebar-left{order:-1;border-inline-end-width:1px}.js .ol-sidebar-right{border-inline-start-width:1px}
+.ol-sidebars-ready .ol-sidebar-toggle{display:grid;position:sticky;top:.5rem;z-index:2;margin:.5rem .5rem 0}
+.ol-sidebar-left .ol-sidebar-toggle{align-self:flex-end}.ol-sidebar-right .ol-sidebar-toggle{align-self:flex-start}
+.ol-sidebars-ready .ol-sidebar-resizer{display:block;position:absolute;top:0;bottom:0;width:10px;z-index:3;cursor:col-resize;touch-action:none}
+.ol-sidebar-left .ol-sidebar-resizer{right:-5px}.ol-sidebar-right .ol-sidebar-resizer{left:-5px}
+.ol-sidebar-resizer:hover,.ol-sidebar-resizer:focus-visible{background:linear-gradient(to right,transparent 3px,var(--accent) 3px 7px,transparent 7px)}
+/* Repliée : un rail avec son bouton. L'état choisi par la personne l'emporte sur celui par défaut. */
+.ol-sidebars-ready:not(.ol-left-open) .ol-sidebar-left.ol-collapsed,.ol-sidebars-ready.ol-left-closed .ol-sidebar-left,.ol-sidebars-ready:not(.ol-right-open) .ol-sidebar-right.ol-collapsed,.ol-sidebars-ready.ol-right-closed .ol-sidebar-right{width:3.25rem}
+.ol-sidebars-ready:not(.ol-left-open) .ol-sidebar-left.ol-collapsed>:not(.ol-sidebar-toggle),.ol-sidebars-ready.ol-left-closed .ol-sidebar-left>:not(.ol-sidebar-toggle),.ol-sidebars-ready:not(.ol-right-open) .ol-sidebar-right.ol-collapsed>:not(.ol-sidebar-toggle),.ol-sidebars-ready.ol-right-closed .ol-sidebar-right>:not(.ol-sidebar-toggle){display:none}
+.ol-sidebars-ready:not(.ol-left-open) .ol-sidebar-left.ol-collapsed>.ol-sidebar-toggle,.ol-sidebars-ready.ol-left-closed .ol-sidebar-left>.ol-sidebar-toggle{transform:scaleX(-1)}
+.ol-sidebars-ready:not(.ol-right-open) .ol-sidebar-right.ol-collapsed>.ol-sidebar-toggle,.ol-sidebars-ready.ol-right-closed .ol-sidebar-right>.ol-sidebar-toggle{transform:scaleX(-1)}
+}
+@media (max-width:1023px){
+.ol-sidebars-ready .ol-sidebar{position:static;display:block;background:none}
+.ol-sidebars-ready .ol-sidebar-toggle{display:grid;position:fixed;bottom:1rem;z-index:62;width:3rem;height:3rem;border-radius:999px;box-shadow:0 4px 14px #0000003d}
+.ol-sidebars-ready .ol-sidebar-left .ol-sidebar-toggle{left:1rem;transform:scaleX(-1)}.ol-sidebars-ready .ol-sidebar-right .ol-sidebar-toggle{right:1rem;transform:scaleX(-1)}
+.ol-sidebars-ready .ol-sidebar.is-open .ol-sidebar-toggle{transform:none}
+.ol-sidebars-ready .ol-sidebar-body{position:fixed;top:0;bottom:0;z-index:61;width:min(85vw,var(--ol-sidebar-width));overflow:auto;overscroll-behavior:contain;padding-bottom:4.5rem;background:var(--ol-sidebar-bg,var(--bg));box-shadow:0 0 30px #0000004d;visibility:hidden;transition:transform .2s,visibility .2s}
+.ol-sidebars-ready .ol-sidebar-left .ol-sidebar-body{left:0;transform:translateX(-105%)}.ol-sidebars-ready .ol-sidebar-right .ol-sidebar-body{right:0;transform:translateX(105%)}
+.ol-sidebars-ready .ol-sidebar.is-open .ol-sidebar-body{visibility:visible;transform:none}
+/* Le tiroir couperait un sous-menu qui flotte : il se déplie sur place. */
+.ol-sidebars-ready .ol-sidebar :is(.ol-menu-horizontal,.ol-menu-flyout) li ul{position:static;width:auto;min-width:0;padding:0 0 0 1rem;border:0;box-shadow:none;background:none;color:inherit}
+}
+/* Dans une barre, le menu reste déplié : le tiroir sert déjà de repli. */
+.ol-sidebars-ready .ol-sidebar .ol-menu-collapse .ol-menu-toggle{display:none}.ol-sidebars-ready .ol-sidebar .ol-menu-collapse nav{display:block;flex:0 0 100%}
 .ol-cards{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:calc(var(--space)*1.5)}
 .ol-list{display:grid;gap:calc(var(--space)*1.5)}
 .ol-card{background:var(--ol-card-bg,var(--surface));color:var(--ol-card-text,var(--text));border:var(--ol-card-border-width,0) solid var(--ol-card-border-color,var(--border));border-radius:var(--ol-card-radius,var(--radius));box-shadow:var(--ol-card-shadow,none);overflow:hidden}
@@ -197,6 +252,10 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-product-images{display:flex;flex-wrap:wrap;gap:var(--space)}.ol-product-images img{flex:1 1 9rem;max-width:100%;min-width:0;border-radius:var(--radius)}.ol-product-images img:first-child{flex-basis:100%}
 .ol-cart-line{display:flex;flex-wrap:wrap;gap:var(--space);align-items:flex-start;padding:var(--space) 0;border-block-end:1px solid var(--border)}.ol-cart-line img{width:5rem;aspect-ratio:1;object-fit:cover;border-radius:var(--radius)}.ol-cart-line>div{flex:1 1 12rem}.ol-cart-line p{margin:0}.ol-cart-line form{display:flex;gap:.5em;align-items:center}.ol-cart-line input{width:5rem;font:inherit;padding:.4em}
 .ol-totals{margin-inline-start:auto;max-width:22rem}.ol-totals th{text-align:start}.ol-totals :is(td,th):last-child{text-align:end}.ol-text-pre{white-space:pre-line}
+.ol-shop-message{margin-block:var(--space)}
+.ol-shop-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space);margin-block:var(--space)}.ol-shop-views,.ol-shop-sizes{display:flex;flex-wrap:wrap;align-items:center}.ol-shop-sizes{gap:.4em}
+.ol-shop-bar a{display:inline-flex;align-items:center;justify-content:center;gap:.4em;min-width:2.75rem;min-height:2.75rem;padding:0 .9em;color:var(--text);text-decoration:none;border:1px solid var(--border)}.ol-shop-bar a[aria-current]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.ol-shop-views a:first-child{border-radius:var(--radius) 0 0 var(--radius)}.ol-shop-views a+a{border-inline-start:0;border-radius:0 var(--radius) var(--radius) 0}.ol-shop-sizes a{border-radius:var(--radius)}
 @media(max-width:700px){.ol-products{grid-template-columns:repeat(min(2,var(--cols,3)),minmax(0,1fr))}}
 .ol-events{list-style:none;margin:0;padding:0}.ol-events li{position:relative;padding:1em 0;border-block-end:1px solid var(--border)}.ol-events li:last-child{border:0}
 .ol-events li>*{margin:0 0 .25em}.ol-events li>:last-child{margin-bottom:0}.ol-events-date{font-weight:600;color:var(--muted)}.ol-events-text{white-space:pre-line}.ol-events-add{display:inline-block;font-size:.875em}.ol-events-signup{font-weight:600}.ol-events-subscribe{font-size:.875em;overflow-wrap:anywhere}
@@ -239,6 +298,11 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-menu-collapse>.ol-account{order:1;margin-inline-start:auto}.ol-menu-collapse>nav{order:2}
 .ol-menu-collapse>.ol-cart-link{order:1;margin-inline-start:auto}.ol-menu-collapse>.ol-cart-link~.ol-account{margin-inline-start:0}
 .ol-menu:not(.ol-menu-accordion) .ol-sub-toggle,.js .ol-menu:not(.ol-menu-accordion) .ol-sub-toggle{display:none}
+/* Menu vertical replié : panier et compte restent dans la barre du haut; ouvert, ils passent sous les liens. */
+.ol-menu-vertical.ol-menu-collapse>.ol-brand{flex:1}
+.ol-menu-vertical.ol-menu-collapse>nav.is-open~:is(.ol-cart-link,.ol-account),html:not(.js) .ol-menu-vertical.ol-menu-collapse>:is(.ol-cart-link,.ol-account){order:3;margin-inline-start:0}
+.js .ol-menu-vertical.ol-menu-collapse:not(.ol-sidebar *)>nav:not(.is-open)~.ol-account>div{top:calc(100% + .4rem);bottom:auto;left:auto;right:0}
+.ol-sidebar .ol-menu-vertical.ol-menu-collapse>:is(.ol-cart-link,.ol-account){order:3;margin-inline-start:0}
 .ol-links-divided>nav>ul>li{padding-inline:0}.ol-links-divided>nav>ul>li+li{border-inline-start:0;border-top:1px solid var(--border)}
 }
 /* Présentations et habillage des sous-menus : sur mobile, tout retombe sur la liste dépliée. */

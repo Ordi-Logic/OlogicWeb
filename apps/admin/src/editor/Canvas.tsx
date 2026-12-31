@@ -171,14 +171,14 @@ export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; 
   if (dir && e.altKey) run(() => edit((c) => nudge(c, id, device, dir)));
 }
 
-export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null; canEdit: boolean }) {
+export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null; left: Content | null; right: Content | null; canEdit: boolean }) {
   const { content, page, device, selection, drag, drop, target } = useEditor();
 
   // Les blocs modèles s'affichent dépliés; les modifications portent sur la mise en page brute.
   const shown = useMemo(() => {
     const expand = <C extends Content | null>(c: C): C => c && { ...c, layout: expandLayout(c.layout, ctx.blockTemplates, ctx.language) };
-    return { content: expand(content), header: expand(header), footer: expand(footer) };
-  }, [content, header, footer, ctx.blockTemplates, ctx.language]);
+    return { content: expand(content), header: expand(header), footer: expand(footer), left: expand(left), right: expand(right) };
+  }, [content, header, footer, left, right, ctx.blockTemplates, ctx.language]);
 
   const hooks = useMemo<EditorHooks>(() => {
     const selected = (id: string) => (selection?.id === id ? 'true' : undefined);
@@ -269,7 +269,7 @@ export function Canvas({ ctx, theme, header, footer, canEdit }: { ctx: RenderCon
   }, [selection, content, drag, drop, target, device, canEdit]);
 
   return (
-    <SiteFrame content={shown.content} kind={page?.kind} ctx={ctx} theme={theme} header={shown.header} footer={shown.footer} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>
+    <SiteFrame content={shown.content} kind={page?.kind} ctx={ctx} theme={theme} header={shown.header} footer={shown.footer} left={shown.left} right={shown.right} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>
       {!content.layout.sections.length && (
         <div className="ed-empty" onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => {
           e.preventDefault();

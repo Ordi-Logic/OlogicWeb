@@ -142,6 +142,11 @@ describe('menu : présentations des sous-menus', () => {
   const menus = (...displays: string[]) => ({ menus: [{ _id: 'm', name: 'M', items: displays.map(item), createdAt: '', updatedAt: '' }] }) as unknown as Partial<RenderContext>;
   const show = (props: Record<string, unknown>, displays: string[], extra: Partial<RenderContext> = {}) => html('menu', { menuId: 'm', ...props }, { ...menus(...displays), ...extra });
 
+  it('présente le menu vertical en sections, sans toucher au menu horizontal', () => {
+    expect(show({ orientation: 'vertical', submenu: 'sections' }, ['dropdown'])).toContain('class="ol-menu ol-menu-vertical ol-menu-collapse ol-menu-sections"');
+    expect(show({ submenu: 'sections' }, ['dropdown'])).not.toContain('ol-menu-sections');
+  });
+
   it('donne une classe à chaque présentation et marque le premier onglet', () => {
     for (const [display, classes] of [['list', 'ol-detail'], ['panel', 'ol-panel'], ['mega', 'ol-panel ol-mega'], ['cards', 'ol-panel ol-tiles'], ['tabs', 'ol-tabs']])
       expect(show({}, [display]), display).toContain(`class="has-children ${classes}"`);

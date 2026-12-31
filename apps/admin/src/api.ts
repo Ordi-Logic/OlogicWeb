@@ -1,4 +1,4 @@
-import type { AiEvent, Lang } from '@ologic/shared';
+import type { AiEvent, Lang, Page } from '@ologic/shared';
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasRole, type PublicUser, type Role } from '@ologic/shared';
 import { lang, tr } from './i18n';
@@ -57,10 +57,10 @@ export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => n < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
 });
 
-export interface PageSummary { lang?: Lang; translationOf?: string; restricted: boolean; _id: string; kind: 'page' | 'header' | 'footer'; slug: string; title: string; published: boolean; pending: boolean; publishedAt: string | null; updatedAt: string; updatedBy: string }
+export interface PageSummary { lang?: Lang; translationOf?: string; restricted: boolean; _id: string; kind: Page['kind']; slug: string; title: string; published: boolean; pending: boolean; publishedAt: string | null; updatedAt: string; updatedBy: string }
 
 /** Lecture d'une ressource; la clé de cache est l'adresse sans /api/. */
-export const useApi = <T>(path: string, enabled = true) => useQuery({ queryKey: path.split('/'), queryFn: () => api.get<T>(`/api/${path}`), enabled });
+export const useApi = <T>(path: string, enabled = true, refetchInterval?: number) => useQuery({ queryKey: path.split('/'), queryFn: () => api.get<T>(`/api/${path}`), enabled, refetchInterval });
 
 /** Action suivie d'un rafraîchissement des listes concernées. */
 export function useAction<A, R>(fn: (arg: A) => Promise<R>, ...refresh: string[]) {

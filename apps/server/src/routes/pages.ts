@@ -101,7 +101,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
 
   app.delete<ById>('/api/pages/:id', write, async (req) => {
     const page = await find(req.params.id);
-    if (page.kind !== 'page') throw new HttpError(409, "L'en-tête et le pied de page ne peuvent pas être supprimés");
+    if (page.kind !== 'page') throw new HttpError(409, 'Une zone commune ne peut pas être supprimée');
     if ((await getSettings(store)).homePageId === page._id) throw new HttpError(409, "Cette page est la page d'accueil. Choisissez-en une autre dans les réglages avant de la supprimer.");
     await assertNoTranslation(store, 'pages', page._id);
     // Les versions restent : la corbeille les efface en même temps que la page.
@@ -116,7 +116,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const asked = zLangQuery.parse(req.query).lang;
     const second = asked && asked === secondLang(settings) ? asked : null;
     const [ctx, theme, zones] = await Promise.all([siteContext(store, settings, 'edit', req.user, second ?? undefined), getTheme(store, settings), getZones(store, second)]);
-    return { ctx, theme, header: zones.header?.published ?? null, footer: zones.footer?.published ?? null };
+    return { ctx, theme, header: zones.header?.published ?? null, footer: zones.footer?.published ?? null, left: zones.left?.published ?? null, right: zones.right?.published ?? null };
   });
   app.post('/api/editor/data', { config: { access: 'lecture' }, bodyLimit: 1024 * 1024 }, async (req) => {
     const { blocks, lang } = z.object({ lang: z.enum(LANGS).optional(), blocks: z.array(z.object({ id: zId, type: z.string(), binding: zBinding.nullable(), props: z.record(z.string(), z.unknown()).optional() })).max(500) }).parse(req.body);

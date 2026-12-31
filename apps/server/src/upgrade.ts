@@ -1,8 +1,24 @@
 import { isDeepStrictEqual } from 'node:util';
-import { newId, slugify, type Theme } from '@ologic/shared';
+import { newId, sideOf, slugify, ZONE_KINDS, zContent, type Page, type Theme } from '@ologic/shared';
 import { normalize } from './normalize';
+import { numberedSlug } from './trash';
 import type { Store } from './store';
 import { builtinThemes } from './templates';
+
+/** Ajoute les barres latérales, vides et non publiées, aux sites qui ne les ont pas encore. */
+export async function ensureSidebars(store: Store): Promise<void> {
+  for (const kind of ZONE_KINDS) {
+    const side = sideOf(kind);
+    if (!side || (await store.pages.findOne({ kind, lang: null }))) continue;
+    const name = side === 'left' ? 'gauche' : 'droite';
+    const now = new Date().toISOString();
+    const page: Page = {
+      _id: `zone-barre-${name}`, kind, slug: await numberedSlug(store.pages, `zone-barre-${name}`, '', null),
+      draft: zContent.parse({ title: `Barre ${name}` }), published: null, publishedAt: null, version: 1, updatedBy: '', createdAt: now, updatedAt: now,
+    };
+    await store.pages.updateOne({ _id: page._id }, { $setOnInsert: page }, { upsert: true });
+  }
+}
 
 /**
  * Convertit les données écrites par une version antérieure (démarrage et importation).
@@ -10,6 +26,8 @@ import { builtinThemes } from './templates';
  * vide : leur texte reste dans `html` jusqu'à leur prochain enregistrement.
  */
 export async function upgradeData(store: Store): Promise<void> {
+  // Un site neuf n'a pas encore d'en-tête : y écrire ferait sauter le contenu de départ, qui crée les barres lui-même.
+  if (await store.pages.findOne({ kind: 'header' })) await ensureSidebars(store);
   const posts = await store.posts.find({ $or: [{ categories: { $exists: false } }, { category: { $exists: true } }, { layout: { $exists: false } }] }).toArray();
   if (!posts.length) return;
   const known = await store.categories.find().toArray();

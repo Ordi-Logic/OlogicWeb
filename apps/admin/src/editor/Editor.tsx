@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ClipboardPaste, Eye, History, LayoutTemplate, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
-import { zSlug, type Content, type Page } from '@ologic/shared';
+import { sideOf, zSlug, type Content, type Page } from '@ologic/shared';
 import { api, ApiError, useApi, useCan } from '../api';
 import { Button, confirmAction, download, Empty, Modal, showError, TextField, toast } from '../ui';
 import { Canvas, handleKey } from './Canvas';
@@ -149,7 +149,7 @@ export default function Editor() {
               <div onClick={(e) => e.currentTarget.parentElement!.removeAttribute('open')}>
                 <button type="button" onClick={() => setModal('template')}><LayoutTemplate size={15} /> {tr('Enregistrer comme modèle')}</button>
                 <button type="button" onClick={async () => { if (await save()) download(`/api/export?scope=pages&id=${id}&media=1`); }}>{tr('Exporter en JSON')}</button>
-                {page.kind === 'page' && page.published && <button type="button" onClick={() => act('unpublish', tr('Page retirée du site'))}>{tr('Retirer du site')}</button>}
+                {(page.kind === 'page' || sideOf(page.kind)) && page.published && <button type="button" onClick={() => act('unpublish', tr('Page retirée du site'))}>{tr('Retirer du site')}</button>}
               </div>
             </details>
           )}
@@ -165,7 +165,7 @@ export default function Editor() {
       )}
       <div className={canEdit ? 'editor-main' : 'editor-main editor-readonly'} style={{ '--palette-width': paletteWidth && `${paletteWidth}px`, '--inspector-width': inspectorWidth && `${inspectorWidth}px` } as React.CSSProperties}>
         {canEdit && <><Palette /><Resizer panel="palette" width={paletteWidth} onChange={setPaletteWidth} /></>}
-        <div className="stage"><Canvas ctx={ctx} theme={base.data.theme} header={base.data.header} footer={base.data.footer} canEdit={canEdit} /></div>
+        <div className="stage"><Canvas ctx={ctx} theme={base.data.theme} header={base.data.header} footer={base.data.footer} left={base.data.left} right={base.data.right} canEdit={canEdit} /></div>
         <Resizer panel="inspector" width={inspectorWidth} onChange={setInspectorWidth} />
         <Inspector errors={errors} />
       </div>

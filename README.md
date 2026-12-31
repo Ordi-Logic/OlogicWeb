@@ -278,6 +278,10 @@ Le bloc Menu peut afficher une icône de compte (« Icône de compte ») : conne
 
 Le bloc Connexion affiche un formulaire (ou un lien) pour s'identifier, puis le nom, « Mon compte » et « Se déconnecter ».
 
+### Barres latérales
+
+« Pages » liste, avec l'en-tête et le pied de page, une barre latérale gauche et une droite. Une barre publiée paraît sur toutes les pages, sauf celles qui la masquent ; les visiteurs peuvent la replier et changer sa largeur. Un menu vertical y peut présenter ses sous-menus en « Sections titrées ». Leurs couleurs se règlent dans l'onglet « Composants » d'un thème.
+
 ### Recherche
 
 La page `/recherche` cherche dans les pages et les articles publiés ; le bloc Recherche, à placer par exemple dans l'en-tête, y mène. Elle fonctionne sans JavaScript. Tous les mots saisis doivent être présents, sans égard aux accents ni à la casse, et un mot trouvé dans le titre fait remonter le résultat. Un visiteur anonyme ne trouve que ce qu'il peut voir : ni page, ni section, ni bloc réservé, ni brouillon.
@@ -378,6 +382,7 @@ L'utilisation d'OlogicWeb est soumise aux [conditions d'utilisation](LICENSE.md)
 | Niveau | Droits |
 |---|---|
 | Membre du site | Voir le contenu réservé du site. Aucun accès à l'administration |
+| Remise à la porte | Seulement l'écran [de remise](#boutique) et son compte : voir le nom et le courriel des acheteurs, noter les remises et marquer une commande payée |
 | Lecture | Consulter l'administration, les brouillons et le contenu |
 | Écriture | Créer, modifier et publier pages, articles, catégories, médias, menus, formulaires, sondages et entrées; voir les réponses aux formulaires et les résultats des sondages |
 | Administrateur | Tout, dont utilisateurs, thèmes, CSS du site, réglages, collections, API, base de données et import |
@@ -402,6 +407,9 @@ Fonction Pro. Dans l'administration, sous « Boutique » :
 2. **Produits** : images, prix, variantes, stock, questions de personnalisation et fichiers demandés au client. Seuls les produits « En vente » sont visibles.
 3. **Codes promo** : pourcentage ou montant, période, achat minimum et nombre d'utilisations.
 4. **Commandes** : statuts, numéro de suivi, fichiers joints et export CSV.
+5. **Remise** : pour les billets et les ramassages sur place.
+
+**Remise à la porte.** Cochez « Suivre la remise » dans la fiche d'un produit ; les commandes déjà passées comptent aussi. L'écran `/admin/porte`, pensé pour le téléphone, cherche par nom, courriel ou numéro de commande et note ce qui est remis, en tout ou en partie. La page de suivi du client affiche un code QR qui ouvre sa commande (connexion requise). Une commande impayée peut être encaissée puis remise. Donnez aux bénévoles le niveau « Remise à la porte ». L'écran demande une connexion Internet.
 
 Le catalogue est à l'adresse `/boutique` (une page publiée à cette adresse le remplace) et le bloc « Produits » l'affiche dans n'importe quelle page. Sous « Réglages de la boutique », on choisit la présentation du catalogue (cartes ou liste), le nombre de produits par page et si les visiteurs peuvent les changer. Dans un menu, la destination « Boutique » mène au catalogue; dans le bloc « Menu », « Icône du panier » affiche le nombre d'articles. Les courriels demandent l'[envoi de courriels](#envoi-de-courriels); leur lien de suivi demande `PUBLIC_URL`. Un visiteur sans compte a besoin de JavaScript pour commander.
 

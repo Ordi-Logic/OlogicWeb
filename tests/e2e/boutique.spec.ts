@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, PASSWORD, test } from './fixtures';
 
 // Serveur à part : la commande a sa propre limite de débit.
 test.use({ isolate: 'boutique' });
@@ -7,9 +7,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 test('boutique : produit personnalisé, commande payée hors ligne', async ({ admin, ready, browser, problems }) => {
   await admin.goto(`${ready.url}/admin/boutique/reglages`);
+  await admin.getByRole('tab', { name: 'Livraison' }).click();
   await admin.getByRole('button', { name: 'Ramassage' }).click();
+  await admin.getByRole('tab', { name: 'Paiements' }).click();
   await admin.getByRole('button', { name: 'Ajouter un mode' }).click();
   await admin.getByLabel('Instructions').fill('Virement à boutique@test.ca');
+  await admin.getByRole('tab', { name: 'Taxes' }).click();
   await admin.getByRole('button', { name: 'TPS et TVQ (Québec)' }).click();
   await admin.getByRole('button', { name: 'Enregistrer' }).last().click();
   await expect(admin.getByText('Réglages enregistrés')).toBeVisible();
@@ -26,6 +29,7 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await admin.getByRole('group', { name: 'Texte court' }).getByLabel('Libellé').fill('Texte à graver');
   await admin.getByRole('button', { name: 'Demander un fichier' }).click();
   await admin.getByRole('group', { name: 'Votre fichier' }).getByLabel('Libellé').fill('Logo');
+  await admin.getByRole('checkbox', { name: /Suivre la remise/ }).or(admin.getByRole('switch', { name: /Suivre la remise/ })).click();
   await admin.getByLabel('Statut').selectOption('published');
   await admin.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(admin.getByText('Produit enregistré')).toBeVisible();
@@ -58,6 +62,24 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
 
   await visitor.goto(orderUrl);
   await expect(visitor.getByText('Payée', { exact: true })).toBeVisible();
+  await expect(visitor.getByRole('img', { name: 'Code QR de la commande' })).toBeVisible();
   await context.close();
+
+  // Le bénévole, sur son téléphone : il ne voit que la remise.
+  const created = await admin.request.post(`${ready.url}/api/users`, { data: { name: 'Porte', email: 'porte@test.ca', password: PASSWORD, role: 'porte' } });
+  expect(created.ok(), await created.text()).toBe(true);
+  const phone = await browser.newContext({ locale: 'fr-CA', viewport: { width: 375, height: 700 } });
+  const door = await phone.newPage();
+  door.on('pageerror', (e) => problems.push(e.message));
+  expect((await door.request.post(`${ready.url}/api/auth/login`, { data: { email: 'porte@test.ca', password: PASSWORD } })).ok()).toBe(true);
+  await door.goto(`${ready.url}/admin/`);
+  await expect(door).toHaveURL(/\/admin\/porte$/);
+  await door.getByLabel('Rechercher').fill('zoe');
+  await door.getByRole('button', { name: 'Remettre 1' }).click();
+  await expect(door.getByText('Remis 1 sur 1')).toBeVisible();
+  await expect(door.getByText('1 sur 1 remis')).toBeVisible();
+  expect(await door.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await door.screenshot({ path: process.env.DOOR_SHOT || 'test-results/porte.png', fullPage: true });
+  await phone.close();
   expect(problems).toEqual([]);
 });

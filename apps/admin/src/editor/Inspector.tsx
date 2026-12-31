@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Guard } from '@ologic/blocks';
 import { getBlock } from '../catalog';
-import { effectivePlacements, slugify, zSlug, type Block, type Section, type Style } from '@ologic/shared';
+import { effectivePlacements, SIDEBAR_WIDTH, sideOf, SIDES, slugify, zSlug, type Block, type Content, type Section, type Side, type Style } from '@ologic/shared';
 import { useCan } from '../api';
 import { CodeEditor } from '../components/CodeEditor';
 import { ImageInput } from '../components/MediaPicker';
@@ -93,6 +93,30 @@ function SectionInspector({ section }: { section: Section }) {
   );
 }
 
+/** Largeur et état de départ d'une barre latérale; chaque personne peut ensuite les changer pour elle. */
+function SidebarSettings({ value = { width: SIDEBAR_WIDTH.initial, collapsed: false } }: { value?: Content['sidebar'] }) {
+  const set = (patch: Partial<NonNullable<Content['sidebar']>>) => edit((c) => void (c.sidebar = { ...value, ...patch }), 'sidebar');
+  return (
+    <>
+      <Field label={tr('Largeur : {width} px', { width: value.width })}>{(id) => <input id={id} type="range" min={SIDEBAR_WIDTH.min} max={SIDEBAR_WIDTH.max} step={10} value={value.width} onChange={(e) => set({ width: Number(e.target.value) })} />}</Field>
+      <Toggle label={tr('Repliée par défaut')} checked={value.collapsed} onChange={(collapsed) => set({ collapsed })} />
+      <p className="hint">{tr('Cette barre apparaît sur toutes les pages une fois publiée, sauf celles qui la masquent. Les visiteurs peuvent la replier et changer sa largeur.')}</p>
+    </>
+  );
+}
+
+/** Rien n'est enregistré tant qu'aucune barre n'est masquée. */
+function HiddenSidebars({ value = [] }: { value?: Side[] }) {
+  const label = { left: tr('Masquer la barre latérale gauche'), right: tr('Masquer la barre latérale droite') };
+  return SIDES.map((side) => (
+    <Toggle key={side} label={label[side]} checked={value.includes(side)} onChange={(hidden) => edit((c) => {
+      const next = SIDES.filter((s) => (s === side ? hidden : value.includes(s)));
+      if (next.length) c.hideSidebars = next;
+      else delete c.hideSidebars;
+    }, 'sidebars')} />
+  ));
+}
+
 /** Réglages affichés quand rien n'est sélectionné. */
 function DocumentInspector() {
   const template = useEditor((s) => s.template);
@@ -121,13 +145,14 @@ function PageInspector() {
               {(id) => <div className="row"><span className="prefix">/</span><input id={id} value={slug} onChange={(e) => useEditor.setState({ slug: e.target.value })} onBlur={() => !zSlug.safeParse(slug).success && useEditor.setState({ slug: slug.split('/').map(slugify).filter(Boolean).join('/') || page.slug })} /></div>}
             </Field>
             <VisibilityField value={content.visibility} help={tr('Une page réservée demande de se connecter.')} onChange={(v) => edit((c) => void (c.visibility = v), 'visibility')} />
+            <HiddenSidebars value={content.hideSidebars} />
             <h3>{tr('Moteurs de recherche et partage')}</h3>
             <TextField label={tr('Titre affiché')} placeholder={content.title} value={content.seo.title} onChange={(title) => seo({ title })} />
             <TextArea label={tr('Description')} value={content.seo.description} onChange={(description) => seo({ description })} />
             <ImageInput label={tr('Image de partage')} value={content.seo.image} onChange={(image) => seo({ image })} />
             <Toggle label={tr('Cacher aux moteurs de recherche')} checked={content.seo.noindex} onChange={(noindex) => seo({ noindex })} />
           </>
-        ) : <p className="hint">{tr('Cette zone apparaît sur toutes les pages du site.')}</p>}
+        ) : page && sideOf(page.kind) ? <SidebarSettings value={content.sidebar} /> : <p className="hint">{tr('Cette zone apparaît sur toutes les pages du site.')}</p>}
       </div>
     </>
   );

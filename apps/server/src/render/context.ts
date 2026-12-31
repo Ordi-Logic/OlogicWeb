@@ -1,5 +1,5 @@
 import { collectHeadings, dateVars, expandLayout, fillPost, type ActivitySummary, type PageRef, type ProductSummary, type RenderContext } from '@ologic/blocks';
-import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localPoll, localSettings, localProduct, priceRange, stockKey, signupOpen, secondLang, zMenu, zSettings, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Theme } from '@ologic/shared';
+import { allBlocks, dayIn, headCount, langOf, localCategory, localActivity, localForm, localPoll, localSettings, localProduct, priceRange, stockKey, signupOpen, secondLang, zMenu, zSettings, ZONE_KINDS, type BlockTemplate, type Content, type Lang, type Layout, type Menu, type MenuLeaf, type Page, type Role, type Settings, type Side, type Theme, type ZoneKind } from '@ologic/shared';
 import type { DataService } from '../data/bindings';
 import type { Store } from '../store';
 import { onlinePosts } from './visibility';
@@ -139,14 +139,14 @@ export async function withLayouts(ctx: RenderContext, data: DataService, main: L
   return { ...ctx, data: rows, headings: collectHeadings(main, rows, { ...ctx.vars, page: ctx.title }) };
 }
 
-/** En-tête et pied de page; leur traduction publiée les remplace dans la seconde langue. */
-export async function getZones(store: Store, second: Lang | null = null): Promise<{ header: Page | null; footer: Page | null }> {
-  const zone = async (kind: 'header' | 'footer') => {
+/** Zones communes; leur traduction publiée les remplace dans la seconde langue. */
+export async function getZones(store: Store, second: Lang | null = null): Promise<Record<'header' | 'footer' | Side, Page | null>> {
+  const zone = async (kind: ZoneKind) => {
     const own = second ? await store.pages.findOne({ kind, lang: second }) : null;
     return own?.published ? own : store.pages.findOne({ kind, lang: null });
   };
-  const [header, footer] = await Promise.all([zone('header'), zone('footer')]);
-  return { header, footer };
+  const [header, left, right, footer] = await Promise.all(ZONE_KINDS.map(zone));
+  return { header, left, right, footer };
 }
 
 /** Déplie les blocs modèles d'un contenu, avant de retirer ce qui est réservé et de calculer le reste. */

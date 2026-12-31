@@ -37,7 +37,7 @@ export type RegistrationDoc = Registration & { token?: string; reminderToken?: s
 export type MailingDoc = Omit<Mailing, 'total'> & { recipients: { email: string; lang: Lang }[] };
 
 /** Commande avec les empreintes de ses liens de suivi et ce qu'elle retient du stock et des codes promo. */
-export type OrderDoc = Order & { tokens: string[]; lang: Lang; expiresAt?: number; reserved: { stock: { key: string; qty: number }[]; promo?: string } | null };
+export type OrderDoc = Order & { tokens: string[]; lang: Lang; expiresAt?: number; reserved: { stock: { key: string; qty: number }[]; promo?: string } | null; /** Change à chaque remise : deux portes à la fois ne s'écrasent pas. */ handoutRev?: number };
 export interface CartFile { requestId: string; fileId: string; name: string; type: string; size: number }
 export interface CartLine { id: string; productId: string; variantId: string; qty: number; answers: Record<string, string | string[] | boolean>; files: CartFile[] }
 /** Panier d'un visiteur : `_id` est l'empreinte de son témoin, `expiresAt` en millisecondes. */

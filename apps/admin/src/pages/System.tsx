@@ -18,6 +18,7 @@ import { ProNotice } from '../components/ProNotice';
 /* ---------- Utilisateurs ---------- */
 const ROLE_HELP: Record<Role, string> = {
   membre: tr('Voit le contenu réservé du site. Aucun accès à l\'administration.'),
+  porte: tr('Bénévole : note la remise des billets et encaisse à la porte. Ne voit rien d\'autre.'),
   lecture: tr('Consulte l\'administration sans rien modifier.'),
   ecriture: tr('Crée, modifie et publie le contenu. Voit les réponses aux formulaires.'),
   admin: tr('Gère aussi les utilisateurs, les thèmes, les réglages, les données et les imports.'),
@@ -125,7 +126,7 @@ export function Account() {
       </form>
       <div className="card narrow"><LangSelect onChoose={(language) => api.put('/api/auth/language', { language }).catch(showError)} /><ThemeSelect /></div>
       {me.data && <TwoFactor active={me.data.totp} />}
-      <AiCard />
+      {me.data?.role !== 'porte' && <AiCard />}
     </>
   );
 }

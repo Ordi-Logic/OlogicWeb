@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { currentLayout, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
-import { allBlocks, createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Lang, type Layout, type Page, type Poll, type Post, type Settings } from '@ologic/shared';
+import { allBlocks, createT, translate, dayIn, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type BlockTemplate, type Content, type Lang, type Layout, type Page, type Poll, type Post, type Settings, type Side, type ZoneKind } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { registerFeeds } from './feeds';
 import { registerSignup } from './signup';
@@ -49,6 +49,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     ];
   }
 
+  const zonesOf = (s: Record<'header' | 'footer' | Side, Content | null>) => [s.header, s.left, s.right, s.footer].filter((c) => c !== null);
+
   async function shell(req: FastifyRequest, draft?: Page, lang: Lang | undefined = req.raw.olLang) {
     const [stored, viewer] = await Promise.all([getSettings(store), sessionUser(store, req)]);
     const second = secondOf(stored, lang);
@@ -59,6 +61,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       const visible = viewer ? expandContent(content, ctx) : publicContent(expandContent(content, ctx));
       return visible && { ...visible, layout: currentLayout(visible.layout, ctx.today) };
     };
+    /** La version publiée, ou le brouillon de la zone qu'on prévisualise. */
+    const zone = (kind: ZoneKind, page: Page | null): Content | null => shown(draft?.kind === kind ? draft.draft : (page?.published ?? null));
     const q = req.query as Record<string, unknown>;
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     return {
@@ -69,8 +73,10 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       second,
       theme,
       viewer,
-      header: shown(draft?.kind === 'header' ? draft.draft : (zones.header?.published ?? null)),
-      footer: shown(draft?.kind === 'footer' ? draft.draft : (zones.footer?.published ?? null)),
+      header: zone('header', zones.header),
+      footer: zone('footer', zones.footer),
+      left: zone('sidebar-left', zones.left),
+      right: zone('sidebar-right', zones.right),
       ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration && license.has('members'), path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
@@ -100,7 +106,11 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const expanded = expandContent(full, s.ctx);
     const visible = s.viewer ? expanded : publicContent(expanded);
     const content = visible && { ...visible, layout: currentLayout(visible.layout, s.ctx.today) };
-    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    // Avant de calculer le reste : une barre masquée ne doit ni charger ses données ni apporter son CSS.
+    const hidden = content?.hideSidebars ?? [];
+    if (hidden.includes('left')) s.left = null;
+    if (hidden.includes('right')) s.right = null;
+    const others = zonesOf(s).map((c) => c.layout);
     const originalId = page.translationOf ?? page._id;
     const isHome = originalId === s.settings.homePageId;
     const address = base(req) + prefixed(s.ctx.base, isHome ? '/' : `/${page.slug}`);
@@ -134,7 +144,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
 
   async function send404(req: FastifyRequest, reply: FastifyReply) {
     const s = await shell(req);
-    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const others = zonesOf(s).map((c) => c.layout);
     const ctx = await withImages(await linkLayouts(req, s.ctx, data, { sections: [] }, others), others);
     reply.code(404);
     const t = createT(ctx.lang);
@@ -146,7 +156,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   /** Pages de l'espace membre : l'habillage du site autour d'un contenu fourni. */
   const view: SendView = async (req, reply, title, children, head) => {
     const s = await shell(req);
-    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const others = zonesOf(s).map((c) => c.layout);
     const ctx = await withImages(await linkLayouts(req, { ...s.ctx, title, url: '' }, data, { sections: [] }, others), others);
     return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true, ...head }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
   };
@@ -218,7 +228,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const post = fillPost(found, s.ctx.vars);
     const expanded = expandLayout(post.layout, s.ctx.blockTemplates, s.ctx.language);
     const layout = currentLayout(s.viewer ? expanded : publicLayout(expanded), s.ctx.today);
-    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const others = zonesOf(s).map((c) => c.layout);
     const address = base(req) + prefixed(s.ctx.base, `/articles/${post.slug}`);
     const shared = { ...s.ctx, title: post.title, url: address };
     const other = secondLang(s.stored);
@@ -261,7 +271,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const found = await store.categories.findOne({ slug: req.params.slug });
     if (!found) return missing(req, reply);
     const s = await shell(req);
-    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const others = zonesOf(s).map((c) => c.layout);
     const category = localCategory(found, s.second);
     const path = `/categories/${found.slug}`;
     const linked = await linkLayouts(req, { ...s.ctx, title: category.name, alternates: alternates(s.stored, s.second, { main: path, other: path }) }, data, { sections: [] }, others);
@@ -275,7 +285,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const q = (req.query as Record<string, unknown>).q;
     const query = typeof q === 'string' ? q.trim().slice(0, MAX_QUERY) : '';
     const found = await search(store, query, { templates: s.ctx.blockTemplates, language: s.ctx.language, timeZone: s.settings.timeZone, vars: s.ctx.vars, connected: Boolean(s.viewer), homePageId: s.settings.homePageId, page: s.ctx.pageNumber, lang: s.second });
-    const others = [s.header, s.footer].filter((c) => c !== null).map((c) => c.layout);
+    const others = zonesOf(s).map((c) => c.layout);
     const title = createT(s.ctx.lang)('Recherche');
     const linked = await linkLayouts(req, { ...s.ctx, title, alternates: alternates(s.stored, s.second, { main: '/recherche', other: '/recherche' }) }, data, { sections: [] }, others);
     const ctx = await withImages(linked, others, linked.posts);

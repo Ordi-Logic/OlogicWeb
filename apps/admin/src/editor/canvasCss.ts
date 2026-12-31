@@ -5,6 +5,8 @@ html{scroll-behavior:auto}
 .ed-frozen{opacity:.55;pointer-events:none}
 .ed-body[data-zone] main,.ed-body[data-zone]{min-height:0}
 .ed-body[data-zone]{padding-top:40px}
+.ed-body[data-zone]>.ol-sidebar{width:var(--ol-sidebar-width);max-width:none;margin:0 auto;min-height:320px;border-width:1px}
+.ol-sidebar .ed-size-e,.ol-sidebar .ed-size-w{display:none}
 [data-section]{min-height:64px;outline:1px dashed transparent;outline-offset:-1px}
 [data-section]:hover{outline-color:#0090bd66}
 [data-section][data-selected]{outline:2px solid #0090bd;outline-offset:-2px}

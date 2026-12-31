@@ -77,6 +77,7 @@ function OrderView({ order: o }: { order: Order }) {
                 <span>
                   <strong>{l.qty} × {l.name}{l.variantName && ` — ${l.variantName}`}</strong> {l.sku && <small>{l.sku}</small>}
                   {l.answers.map((a, n) => <span key={n} style={{ display: 'block', whiteSpace: 'pre-line' }}>{a.label} : {showValue(a.value)}</span>)}
+                  {(l.handout || l.delivered) && <span style={{ display: 'block' }}>{tr('Remis {n} sur {total}', { n: l.delivered ?? 0, total: l.qty })}</span>}
                   {l.files.map((f) => <span key={f.fileId} style={{ display: 'block' }}>{f.label} : <a href={`/api/orders/${o._id}/files/${f.fileId}`} download>{f.name}</a> <small>{fmtSize(f.size)}</small></span>)}
                 </span>
                 <span>{money(l.unitPrice * l.qty, o.currency)}</span>
@@ -100,6 +101,12 @@ function OrderView({ order: o }: { order: Order }) {
             <>
               <TextField label={tr('Numéro de suivi')} value={tracking} help={tr('Envoyé au client quand la commande est marquée expédiée.')} onChange={setTracking} />
               {tracking !== o.tracking && <Button busy={change.isPending} onClick={() => change.mutate(o.status, { onSuccess: () => toast(tr('Commande mise à jour')), onError: showError })}>{tr('Enregistrer')}</Button>}
+            </>
+          )}
+          {o.handouts && (
+            <>
+              <h2>{tr('Remises')}</h2>
+              <ul className="list">{o.handouts.map((h, i) => <li key={i}><span>{h.qty > 0 ? '+' : ''}{h.qty} × {o.lines[h.line]?.name} <small>{fmtDate(h.at)} · {h.by}</small></span></li>)}</ul>
             </>
           )}
           <h2>{tr('Historique')}</h2>

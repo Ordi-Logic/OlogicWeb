@@ -7,7 +7,7 @@ import { showError } from '../ui';
 import { useEditor } from './store';
 import { lang, tr } from '../i18n';
 
-export interface EditorContext { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null }
+export interface EditorContext { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null; left: Content | null; right: Content | null }
 
 /** Données liées et sommaire, recalculés seulement quand ce qui les détermine change. */
 export function useRenderContext(base: EditorContext | undefined, content: Content) {
@@ -15,7 +15,7 @@ export function useRenderContext(base: EditorContext | undefined, content: Conte
   const expand = (c: Content) => expandLayout(c.layout, base?.ctx.blockTemplates, base?.ctx.language);
   const main = expand(content);
   const bound = useMemo(() => {
-    const blocks = [content, base?.header, base?.footer].flatMap((c) => (c ? allBlocks(expandLayout(c.layout, base?.ctx.blockTemplates, base?.ctx.language)) : [])).filter((b) => b.binding);
+    const blocks = [content, base?.header, base?.left, base?.right, base?.footer].flatMap((c) => (c ? allBlocks(expandLayout(c.layout, base?.ctx.blockTemplates, base?.ctx.language)) : [])).filter((b) => b.binding);
     return JSON.stringify(blocks.map(({ id, type, binding, props }) => ({ id, type, binding, ...(getBlock(type)?.selectRows && { props }) })));
   }, [content, base]);
   useEffect(() => {

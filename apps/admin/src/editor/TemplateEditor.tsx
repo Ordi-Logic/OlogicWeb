@@ -97,7 +97,7 @@ export default function TemplateEditor() {
       </header>
       <div className={canEdit ? 'editor-main' : 'editor-main editor-readonly'} style={{ '--palette-width': paletteWidth && `${paletteWidth}px`, '--inspector-width': inspectorWidth && `${inspectorWidth}px` } as React.CSSProperties}>
         {canEdit && <><Palette /><Resizer panel="palette" width={paletteWidth} onChange={setPaletteWidth} /></>}
-        <div className="stage"><Canvas ctx={ctx} theme={base.data.theme} header={null} footer={null} canEdit={canEdit} /></div>
+        <div className="stage"><Canvas ctx={ctx} theme={base.data.theme} header={null} footer={null} left={null} right={null} canEdit={canEdit} /></div>
         <Resizer panel="inspector" width={inspectorWidth} onChange={setInspectorWidth} />
         <Inspector errors={errors ?? NO_ERRORS} />
       </div>

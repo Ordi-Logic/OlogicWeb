@@ -1,5 +1,6 @@
 // Pages publiques de la boutique : catalogue, produit, panier, commande, et avis des fournisseurs de paiement.
 // Tout fonctionne sans JavaScript pour une personne connectée; un visiteur en a besoin pour commander.
+import { toDataURL } from 'qrcode';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
@@ -21,6 +22,8 @@ export const CART_COOKIE = 'ol_cart';
 const CHECKOUT = 'commande';
 /** Préfixe des champs de personnalisation, pour ne pas écraser les champs fixes. */
 const PREFIX = 'q_';
+/** Pictogrammes des présentations : quatre cases, ou trois lignes. */
+const VIEW_ICONS: Record<ShopLayout, string> = { grid: 'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z', list: 'M3 4h18v4H3zm0 6h18v4H3zm0 6h18v4H3z' };
 
 const zCheckout = z.object({
   name: z.string().trim().min(1, 'Nom requis').max(200),
@@ -64,7 +67,7 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     const { second, t } = await locale(req);
     const all = await productsFor(store, second);
     if (!all.length) return missing(req, reply);
-    const settings = await shop.settings();
+    const settings = localShopSettings(await shop.settings(), second);
     const categories = [...new Set(all.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const chosen = str(req.query.categorie);
     const products = chosen ? all.filter((p) => p.category === chosen) : all;
@@ -93,17 +96,27 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
       <span key={key}>{index > 0 && ' · '}<a href={href} aria-current={current ? 'true' : undefined}>{label}</a></span>
     );
     const ctx = await context(req);
-    return view(req, reply, t('Boutique'), (
+    return view(req, reply, settings.title || t('Boutique'), (
       <>
+        {settings.message && <p className="ol-text-pre ol-shop-message">{settings.message}</p>}
         {categories.length > 1 && (
           <p className="ol-shop-choices">{['', ...categories].map((c, i) => option(c, to({ categorie: c }), c || t('Tout'), c === chosen, i))}</p>
         )}
         {choice && (
-          <p className="ol-meta ol-shop-choices">
-            {t('Affichage')} : {(Object.keys(SHOP_LAYOUTS) as ShopLayout[]).map((v, i) => option(v, to({ vue: v }), t(SHOP_LAYOUTS[v]), v === layout, i))}
-            <br />
-            {t('Par page')} : {sizes.map((n, i) => option(String(n), to({ nombre: n }), n, n === size, i))}
-          </p>
+          <div className="ol-shop-bar">
+            <div className="ol-shop-views" role="group" aria-label={t('Présentation')}>
+              {(Object.keys(SHOP_LAYOUTS) as ShopLayout[]).map((v) => (
+                <a key={v} href={to({ vue: v })} aria-current={v === layout ? 'true' : undefined}>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d={VIEW_ICONS[v]} /></svg>
+                  {t(SHOP_LAYOUTS[v])}
+                </a>
+              ))}
+            </div>
+            <div className="ol-shop-sizes" role="group" aria-label={t('Par page')}>
+              <span className="ol-meta" aria-hidden="true">{t('Par page')}</span>
+              {sizes.map((n) => <a key={n} href={to({ nombre: n })} aria-current={n === size ? 'true' : undefined}>{n}</a>)}
+            </div>
+          </div>
         )}
         {cartLink(req, t)}
         <ProductGrid products={products.slice((number - 1) * size, number * size)} ctx={ctx} columns={settings.columns} layout={layout} />
@@ -397,11 +410,21 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     // Le jeton est dans l'adresse : il ne part pas vers d'autres sites.
     reply.header('referrer-policy', 'no-referrer');
     const pending = order.status === 'pending';
+    // Le code QR ouvre l'écran de remise, qui exige une connexion : il ne donne aucun droit.
+    const qr = order.status !== 'cancelled' && order.status !== 'refunded' && (await shop.tracker())(order).length
+      ? await toDataURL(`${env.publicUrl || `${req.protocol}://${req.host}`}/admin/porte/${order._id}`, { margin: 2, width: 240 })
+      : '';
     return view(req, reply, t('Commande n° {n}', { n: order.number }), (
       <>
         {note && <Note {...note} />}
         <p><strong>{t(ORDER_STATUS[order.status])}</strong> · <time dateTime={order.createdAt}>{formatDate(order.createdAt.slice(0, 10), language)}</time></p>
         {order.tracking && <p>{t('Numéro de suivi : {tracking}', { tracking: order.tracking })}</p>}
+        {qr && (
+          <figure>
+            <img src={qr} width="240" height="240" alt={t('Code QR de la commande')} />
+            <figcaption>{t('Présentez ce code à l’entrée.')}</figcaption>
+          </figure>
+        )}
         {order.lines.map((l, i) => (
           <div className="ol-cart-line" key={i}>
             <div>

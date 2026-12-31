@@ -5,10 +5,10 @@ import { PART_KEYS } from '../parts';
 import { LANGS, msg, type Msg } from '../i18n';
 
 /** `membre` n'a accès qu'au contenu réservé du site : placé en premier, `hasRole` lui refuse l'administration. */
-export const ROLES = ['membre', 'lecture', 'ecriture', 'admin'] as const;
+export const ROLES = ['membre', 'porte', 'lecture', 'ecriture', 'admin'] as const;
 export const zRole = z.enum(ROLES);
 export type Role = z.infer<typeof zRole>;
-export const ROLE_LABELS: Record<Role, Msg> = { membre: msg('Membre du site'), lecture: msg('Lecture'), ecriture: msg('Écriture'), admin: msg('Administrateur') };
+export const ROLE_LABELS: Record<Role, Msg> = { membre: msg('Membre du site'), porte: msg('Remise à la porte'), lecture: msg('Lecture'), ecriture: msg('Écriture'), admin: msg('Administrateur') };
 export const hasRole = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed);
 
 const zName = z.string().trim().min(1, 'Nom requis').max(200);
@@ -19,6 +19,11 @@ export const zTranslation = { lang: z.enum(LANGS).optional(), translationOf: zId
 const byLang = <S extends z.ZodType>(schema: S) => z.partialRecord(z.enum(LANGS), schema).optional();
 
 /* ---------- Pages ---------- */
+/** Barres latérales : des zones communes facultatives, de part et d'autre du contenu. */
+export const SIDES = ['left', 'right'] as const;
+export type Side = (typeof SIDES)[number];
+export const SIDEBAR_WIDTH = { min: 180, max: 480, initial: 260 } as const;
+
 export const zContent = z.object({
   title: z.string().trim().min(1, 'Titre requis').max(200),
   seo: z
@@ -32,6 +37,10 @@ export const zContent = z.object({
   css: z.string().max(200000).default(''),
   visibility: zVisibility,
   layout: zLayout.prefault({}),
+  /** Réglages d'une barre latérale. Facultatifs, pour que les contenus déjà enregistrés restent identiques. */
+  sidebar: z.object({ width: z.number().int().min(SIDEBAR_WIDTH.min).max(SIDEBAR_WIDTH.max).default(SIDEBAR_WIDTH.initial), collapsed: z.boolean().default(false) }).optional(),
+  /** Barres latérales que cette page n'affiche pas. */
+  hideSidebars: z.array(z.enum(SIDES)).max(2).optional(),
 });
 export type Content = z.infer<typeof zContent>;
 
@@ -41,7 +50,11 @@ export const zSlug = z
   .regex(SLUG_RE, 'Adresse invalide : minuscules, chiffres et tirets seulement')
   .refine((s) => !RESERVED_SLUGS.includes(s.split('/')[0]), 'Cette adresse est réservée par le système');
 
-export const PAGE_KINDS = ['page', 'header', 'footer'] as const;
+/** Zones communes, dans l'ordre de la page. */
+export const ZONE_KINDS = ['header', 'sidebar-left', 'sidebar-right', 'footer'] as const;
+export type ZoneKind = (typeof ZONE_KINDS)[number];
+export const PAGE_KINDS = ['page', ...ZONE_KINDS] as const;
+export const sideOf = (kind: (typeof PAGE_KINDS)[number]): Side | null => (kind === 'sidebar-left' ? 'left' : kind === 'sidebar-right' ? 'right' : null);
 export const zPage = z.object({
   _id: zId,
   kind: z.enum(PAGE_KINDS).default('page'),

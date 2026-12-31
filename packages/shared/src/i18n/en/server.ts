@@ -1,4 +1,8 @@
 export const server = {
+  "Barre latérale gauche": "Left sidebar",
+  "Largeur de la barre gauche": "Left sidebar width",
+  "Barre latérale droite": "Right sidebar",
+  "Largeur de la barre droite": "Right sidebar width",
   "Ce lien est valable {n} heures. Si vous n'avez rien demandé, ignorez ce message.": "This link is valid for {n} hours. If you did not ask for anything, ignore this message.",
   "Enregistrer mon profil": "Save my profile",
   "Téléphone (facultatif)": "Phone (optional)",
@@ -190,7 +194,7 @@ export const server = {
   "Titre requis": "Title required",
   "Cette adresse est déjà utilisée par une autre page": "This address is already used by another page",
   "Cette page a été modifiée par {by} depuis son ouverture": "This page was changed by {by} since you opened it",
-  "L'en-tête et le pied de page ne peuvent pas être supprimés": "The header and footer cannot be deleted",
+  "Une zone commune ne peut pas être supprimée": "A shared area cannot be deleted",
   "Cette page est la page d'accueil. Choisissez-en une autre dans les réglages avant de la supprimer.": "This page is the home page. Choose another one in the settings before deleting it.",
   "Ce thème est utilisé par le site. Activez-en un autre avant de le supprimer.": "This theme is used by the site. Activate another one before deleting it.",
   "La catégorie parente n'existe pas": "The parent category does not exist",
@@ -453,4 +457,8 @@ export const server = {
   "Vous avez atteint la limite mensuelle de cette configuration partagée": "You have reached the monthly limit of this shared configuration",
   "Vous avez déjà {max} configurations": "You already have {max} configurations",
   "Configuration d’IA": "AI configuration",
+  "Cet article n’est pas à remettre.": "This item is not tracked for handout.",
+  "Déjà remis : {n} sur {total}.": "Already handed out: {n} of {total}.",
+  "Il n’y a aucune remise à annuler.": "There is no handout to undo.",
+  "Cette commande n’est pas payée.": "This order is not paid.",
 };

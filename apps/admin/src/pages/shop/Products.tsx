@@ -176,6 +176,7 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
           {!d.variants.length && d.trackStock && quantity('')}
           <Toggle label={tr('Taxable')} checked={d.taxable} onChange={(taxable) => setD({ ...d, taxable })} />
           <Toggle label={tr('À livrer ou à ramasser')} checked={d.shippable} onChange={(shippable) => setD({ ...d, shippable })} />
+          <Toggle label={tr('Suivre la remise (billets, ramassage)')} checked={d.handout} onChange={(handout) => setD({ ...d, handout })} />
           <TextField label={tr('Catégorie')} value={d.category} onChange={(category) => setD({ ...d, category })} />
           <TextField label={tr('Adresse')} value={d.slug} help={`/boutique/produit/${d.slug}`} onChange={(slug) => setD({ ...d, slug })} />
         </div>

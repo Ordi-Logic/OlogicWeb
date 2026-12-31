@@ -100,13 +100,13 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
 
   app.get('/api/auth/me', { config: { access: 'public' } }, async (req) => ({ user: req.user && publicUser(req.user) }));
 
-  app.put('/api/auth/language', { config: { access: 'lecture' } }, async (req) => {
+  app.put('/api/auth/language', { config: { access: 'porte' } }, async (req) => {
     const { language } = z.object({ language: z.enum(LANGS) }).parse(req.body);
     await store.users.updateOne({ _id: req.user!._id }, { $set: { language } });
     return { ok: true };
   });
 
-  app.post('/api/auth/password', { config: { access: 'lecture', ...limit } }, async (req) => {
+  app.post('/api/auth/password', { config: { access: 'porte', ...limit } }, async (req) => {
     const { current, password } = z.object({ current: z.string().max(200), password: zPassword }).parse(req.body);
     const user = req.user!;
     if (!(await verifyPassword(current, user.passwordHash))) throw new HttpError(400, 'Le mot de passe actuel est incorrect');
@@ -120,7 +120,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   const assertPassword = async (user: UserDoc, password: string) => {
     if (!(await verifyPassword(password, user.passwordHash))) throw new HttpError(400, 'Le mot de passe actuel est incorrect');
   };
-  const own = { config: { access: 'lecture' as const, ...limit } };
+  const own = { config: { access: 'porte' as const, ...limit } };
 
   /** Propose un secret. Rien n'est enregistré tant qu'un premier code ne l'a pas confirmé. */
   app.post('/api/auth/totp/setup', own, async (req) => {

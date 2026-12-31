@@ -238,4 +238,12 @@ export const shop = {
   "Page {page} de {pages}": "Page {page} of {pages}",
   "Panier : {count} article(s)": "Cart: {count} item(s)",
   "Nombre invalide": "Invalid number",
+  "Page de la boutique": "Shop page",
+  "Une page publiée à l’adresse « boutique » remplace le catalogue : ce titre et ce message ne s’y appliquent pas.": "A page published at the “boutique” address replaces the catalog: this title and message do not apply to it.",
+  "Affiché sous le titre. Vide : aucun message.": "Shown below the title. Empty: no message.",
+  "Catalogue": "Catalog",
+  "Paiements": "Payments",
+  "Code QR de la commande": "Order QR code",
+  "Présentez ce code à l’entrée.": "Show this code at the entrance.",
+  "À l’entrée, présentez le code QR affiché sur la page de suivi.": "At the entrance, show the QR code on the tracking page.",
 };

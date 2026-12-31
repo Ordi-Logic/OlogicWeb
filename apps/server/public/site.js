@@ -1,8 +1,103 @@
-// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, agrandissement des images, comptes à rebours, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
+// Script du site public : menu mobile et sous-menus, lecture des vidéos au clic, tableaux (recherche, filtres, pages), carrousels, agrandissement des images, comptes à rebours, barres latérales, copie du lien de partage et envoi des formulaires sans rechargement (avec vérification anti-robot) et fenêtres de formulaire.
 document.documentElement.classList.add('js');
 // Les quelques textes du script suivent la langue de la page.
 const english = document.documentElement.lang.startsWith('en');
 const say = (fr, en) => (english ? en : fr);
+
+// Barres latérales : repli et largeur choisis par la personne, rétablis avant l'affichage de la page.
+const root = document.documentElement;
+const SIDES = ['left', 'right'];
+const MIN_WIDTH = 180;
+const MAX_WIDTH = 480;
+const narrow = matchMedia('(max-width: 1023px)');
+const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const store = (key, value) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* stockage refusé */ } };
+const clampWidth = (width) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
+const setState = (side, state) => {
+  root.classList.toggle(`ol-${side}-open`, state === 'open');
+  root.classList.toggle(`ol-${side}-closed`, state === 'closed');
+};
+const setWidth = (side, width) => {
+  if (width === null) root.style.removeProperty(`--ol-${side}-width`);
+  else root.style.setProperty(`--ol-${side}-width`, `${width}px`);
+  store(`ol-barre-${side}-largeur`, width);
+};
+root.classList.add('ol-sidebars-ready');
+for (const side of SIDES) {
+  setState(side, stored(`ol-barre-${side}`));
+  const width = Number(stored(`ol-barre-${side}-largeur`));
+  if (width) root.style.setProperty(`--ol-${side}-width`, `${clampWidth(width)}px`);
+}
+const isOpen = (bar) => {
+  if (narrow.matches) return bar.classList.contains('is-open');
+  const { side } = bar.dataset;
+  return root.classList.contains(`ol-${side}-open`) || (!root.classList.contains(`ol-${side}-closed`) && !bar.classList.contains('ol-collapsed'));
+};
+const syncSidebars = () => {
+  for (const bar of document.querySelectorAll('.ol-sidebar')) {
+    bar.querySelector('.ol-sidebar-toggle').setAttribute('aria-expanded', String(isOpen(bar)));
+    const width = Math.round(bar.getBoundingClientRect().width);
+    if (!narrow.matches && isOpen(bar)) bar.querySelector('.ol-sidebar-resizer').setAttribute('aria-valuenow', String(width));
+  }
+};
+const closeDrawers = (keep) => {
+  for (const bar of document.querySelectorAll('.ol-sidebar.is-open')) if (bar !== keep) bar.classList.remove('is-open');
+  syncSidebars();
+};
+document.addEventListener('DOMContentLoaded', syncSidebars);
+narrow.addEventListener('change', () => closeDrawers());
+document.addEventListener('click', (e) => {
+  const button = e.target.closest?.('.ol-sidebar-toggle');
+  if (!button) {
+    // En tiroir, un clic ailleurs le referme.
+    if (narrow.matches && document.querySelector('.ol-sidebar.is-open')) closeDrawers(e.target.closest?.('.ol-sidebar'));
+    return;
+  }
+  const bar = button.closest('.ol-sidebar');
+  if (narrow.matches) {
+    bar.classList.toggle('is-open');
+    return closeDrawers(bar);
+  }
+  const state = isOpen(bar) ? 'closed' : 'open';
+  setState(bar.dataset.side, state);
+  store(`ol-barre-${bar.dataset.side}`, state);
+  syncSidebars();
+});
+document.addEventListener('keydown', (e) => {
+  const open = document.querySelector('.ol-sidebar.is-open');
+  // Un menu de compte ouvert dans le tiroir se ferme d'abord, seul.
+  if (e.key === 'Escape' && open && narrow.matches && !open.querySelector('.ol-account[open]')) {
+    closeDrawers();
+    open.querySelector('.ol-sidebar-toggle').focus();
+    return;
+  }
+  const handle = e.target.closest?.('.ol-sidebar-resizer');
+  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!handle || !step) return;
+  e.preventDefault();
+  const bar = handle.closest('.ol-sidebar');
+  const { side } = bar.dataset;
+  setWidth(side, clampWidth(bar.getBoundingClientRect().width + step * (side === 'left' ? 1 : -1) * (e.shiftKey ? 40 : 10)));
+  syncSidebars();
+});
+document.addEventListener('pointerdown', (e) => {
+  const handle = e.target.closest?.('.ol-sidebar-resizer');
+  if (!handle || e.button !== 0) return;
+  e.preventDefault();
+  const bar = handle.closest('.ol-sidebar');
+  const { side } = bar.dataset;
+  const start = { x: e.clientX, width: bar.getBoundingClientRect().width };
+  handle.setPointerCapture(e.pointerId);
+  const move = (ev) => setWidth(side, clampWidth(start.width + (side === 'left' ? 1 : -1) * (ev.clientX - start.x)));
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('lostpointercapture', () => { handle.removeEventListener('pointermove', move); syncSidebars(); }, { once: true });
+});
+document.addEventListener('dblclick', (e) => {
+  const handle = e.target.closest?.('.ol-sidebar-resizer');
+  if (!handle) return;
+  setWidth(handle.closest('.ol-sidebar').dataset.side, null);
+  syncSidebars();
+});
 
 document.addEventListener('click', (e) => {
   const button = e.target.closest?.('.ol-menu-toggle');

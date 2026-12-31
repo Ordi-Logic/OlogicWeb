@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { hasRole, type LicenseStatus, type PublicUser, type Role, type Settings } from '@ologic/shared';
 import { api, queryClient, useApi, useMe } from './api';
-import { Empty, Feedback } from './ui';
+import { Button, Empty, Feedback } from './ui';
 import { Login, Relogin, Setup } from './pages/Access';
 import { Brand } from './components/Brand';
 import { NavGroup } from './components/NavGroup';
@@ -45,6 +45,7 @@ const Categories = load(() => import('./pages/Categories'), 'Categories');
 const Forms = load(forms, 'Forms'), FormEditor = load(forms, 'FormEditor'), FormResponses = load(forms, 'FormResponses');
 const Products = load(() => import('./pages/shop/Products'), 'Products'), ProductEditor = load(() => import('./pages/shop/Products'), 'ProductEditor');
 const Orders = load(() => import('./pages/shop/Orders'), 'Orders'), OrderDetail = load(() => import('./pages/shop/Orders'), 'OrderDetail');
+const Handout = load(() => import('./pages/shop/Handout'), 'Handout'), HandoutDetail = load(() => import('./pages/shop/Handout'), 'HandoutDetail');
 const Promos = load(() => import('./pages/shop/Promos'), 'Promos');
 const ShopSettingsPage = load(() => import('./pages/shop/Settings'), 'ShopSettingsPage');
 const Polls = load(polls, 'Polls'), PollEditor = load(polls, 'PollEditor'), PollResults = load(polls, 'PollResults');
@@ -54,7 +55,7 @@ const Users = load(system, 'Users'), Account = load(system, 'Account'), Settings
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
   { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/sondages', tr('Sondages'), Vote], ['/activites', tr('Activités'), CalendarCheck], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
-  { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'ecriture'], ['/boutique/promos', tr('Codes promo'), TicketPercent], ['/boutique/reglages', tr('Réglages de la boutique'), Store]] },
+  { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'ecriture'], ['/porte', tr('Remise'), PackageCheck, 'ecriture'], ['/boutique/promos', tr('Codes promo'), TicketPercent], ['/boutique/reglages', tr('Réglages de la boutique'), Store]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
   { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
   { title: tr('Système'), items: [['/verification', tr('Vérification'), ListChecks], ['/statistiques', tr('Statistiques'), ChartColumn], ['/redirections', tr('Redirections'), CornerDownRight], ['/reglages', tr('Réglages'), Cog], ['/utilisateurs', tr('Utilisateurs'), UsersIcon, 'admin'], ['/transfert', tr('Import et export'), ArrowLeftRight, 'admin'], ['/licence', tr('Licence'), BadgeCheck, 'admin']] },
@@ -111,6 +112,25 @@ function Shell() {
   );
 }
 
+/** Bénévole à la porte : la remise et son compte, rien d'autre. */
+function DoorShell() {
+  const logout = async () => { await api.post('/api/auth/logout').finally(() => queryClient.resetQueries()); };
+  return (
+    <div className="door-shell">
+      <nav aria-label={tr('Administration')}>
+        <NavLink className="btn" to="/porte"><PackageCheck size={17} />{tr('Remise')}</NavLink>
+        <NavLink className="btn" to="/compte"><KeyRound size={17} />{tr('Mon compte')}</NavLink>
+        <Button icon={<LogOut size={17} />} onClick={() => void logout()}>{tr('Se déconnecter')}</Button>
+      </nav>
+      <main><Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense></main>
+    </div>
+  );
+}
+function Layout() {
+  const me = useMe();
+  return me.data?.role === 'porte' ? <DoorShell /> : <Shell />;
+}
+
 function Root() {
   return <><Outlet /><UnsavedGuard /><Feedback /></>;
 }
@@ -118,6 +138,7 @@ function Guard() {
   const me = useMe();
   // La langue du compte suit la personne d'un navigateur à l'autre.
   const preferred = me.data?.language;
+  const { pathname } = useLocation();
   useEffect(() => { if (preferred) setLang(preferred); }, [preferred]);
   // La dernière personne connectée : si sa session expire, l'écran reste en place derrière la connexion.
   const [last, setLast] = useState<PublicUser | null>(null);
@@ -129,10 +150,12 @@ function Guard() {
   if (me.data?.role === 'membre')
     return <Empty>{tr('Votre compte n\'a pas accès à l\'administration.')}<a className="btn" href="/espace-membre">{tr('Aller à mon espace membre')}</a></Empty>;
   if (!me.data && !last) return <Login />;
+  const door = (me.data ?? last)?.role === 'porte';
+  if (door && !/^\/(porte|compte)(\/|$)/.test(pathname)) return <Navigate to="/porte" replace />;
   return (
     <>
       <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense>
-      {me.data && <Assistant key={me.data._id} />}
+      {me.data && !door && <Assistant key={me.data._id} />}
       {!me.data && last && <Relogin user={last} />}
     </>
   );
@@ -148,7 +171,7 @@ const router = createBrowserRouter([
     { element: <Guard />, children: [
       { path: '/pages/:id', element: <Editor /> },
       { path: '/blocs-modeles/:id', element: <TemplateEditor /> },
-      { element: <Shell />, children: [
+      { element: <Layout />, children: [
         { index: true, element: <Navigate to="/pages" replace /> },
         { path: '/pages', element: <Pages /> },
         { path: '/modeles', element: <Templates /> },
@@ -176,6 +199,8 @@ const router = createBrowserRouter([
         { path: '/boutique/commandes', element: <Orders /> },
         { path: '/boutique/commandes/:id', element: <OrderDetail /> },
         { path: '/boutique/promos', element: <Promos /> },
+        { path: '/porte', element: <Handout /> },
+        { path: '/porte/:id', element: <HandoutDetail /> },
         { path: '/boutique/reglages', element: <ShopSettingsPage /> },
         { path: '/themes', element: <Themes /> },
         { path: '/themes/:id', element: <ThemeEditor /> },

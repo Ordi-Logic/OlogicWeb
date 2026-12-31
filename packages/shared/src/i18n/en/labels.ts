@@ -1,4 +1,7 @@
 export const labels = {
+  "Sections titrées": "Titled sections",
+  "Fond des barres latérales": "Sidebar background",
+  "Texte des barres latérales": "Sidebar text",
   "Titre ou sous-titre de section": "Section title or subtitle",
   "Un seul titre 1 par page.": "Only one heading 1 per page.",
   "Texte sous le titre": "Text below the title",
@@ -395,4 +398,5 @@ export const labels = {
   "Étape": "Step",
   "Associez les champs dans l’onglet Données, ou vérifiez la source": "Map the fields in the Data tab, or check the source",
   "Ajoutez une étape dans le panneau Contenu": "Add a step in the Content panel",
+  "Remise à la porte": "Door handout",
 };

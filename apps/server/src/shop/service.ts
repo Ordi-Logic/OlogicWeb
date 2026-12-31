@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   createT, dayIn, formatMoney, localProduct, localShopSettings, newId, ORDER_NEXT, prefixed, priceOrder, promoProblem, secondLang, stockKey, zShopSettings,
-  type Address, type FieldValues, type Lang, type Msg, type Order, type OrderLine, type OrderStatus, type PayMethod, type Product, type ProductVariant,
+  type Address, type FieldValues, type HandoutOrder, type Lang, type Msg, type Order, type OrderLine, type OrderStatus, type PayMethod, type Product, type ProductVariant,
   type Promo, type ShopSettings, type T,
 } from '@ologic/shared';
 import type { Env } from '../env';
@@ -37,6 +37,7 @@ export const orderView = (doc: OrderDoc): Order => {
   delete order.reserved;
   delete order.lang;
   delete order.expiresAt;
+  delete order.handoutRev;
   return order as Order;
 };
 
@@ -254,6 +255,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       offline,
       summary(t, order, order.lang),
       url && t('Suivre la commande : {url}', { url }),
+      url && event !== 'cancelled' && event !== 'refunded' && (await tracker())(order).length > 0 && t('À l’entrée, présentez le code QR affiché sur la page de suivi.'),
     ].filter(Boolean).join('\n\n');
     await mailer.send(memberMail(siteName, order.customer.email, subject!, `${text}\n`));
   }
@@ -299,6 +301,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       return {
         productId: p._id, variantId: line.variantId, name: p.name, variantName: variant?.name ?? '', sku: variant?.sku ?? '',
         unitPrice, qty: line.qty, taxable: p.taxable, shippable: p.shippable,
+        ...(p.handout && { handout: true }),
         answers: p.fields.flatMap((f) => (line.answers[f.name] === undefined || line.answers[f.name] === '' ? [] : [{ label: f.label, value: line.answers[f.name]! }])),
         files: line.files.map((f) => ({ fileId: f.fileId, name: f.name, type: f.type, size: f.size, label: p.fileRequests.find((r) => r.id === f.requestId)?.label ?? '' })),
       };
@@ -417,6 +420,55 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     return next;
   }
 
+  /* ---------- Remise à la porte ---------- */
+  /** Rangs des lignes à remettre. Un produit coché après la vente compte aussi. */
+  async function tracker() {
+    const flagged = new Set((await store.products.find({ handout: true }).toArray()).map((p) => p._id));
+    return (order: Order) => order.lines.flatMap((l, i) => (l.handout || l.delivered || flagged.has(l.productId) ? [i] : []));
+  }
+
+  const handoutOrder = (o: OrderDoc, tracked: number[]): HandoutOrder => ({
+    _id: o._id, number: o.number, status: o.status,
+    customer: { name: o.customer.name, email: o.customer.email },
+    total: o.totals.total, currency: o.currency,
+    lines: tracked.map((index) => {
+      const { productId, name, variantName, qty, delivered = 0, answers } = o.lines[index]!;
+      return { index, productId, name, variantName, qty, delivered, answers };
+    }),
+    log: o.handouts ?? [],
+  });
+
+  /** Note une remise (`qty` négative pour l'annuler), après avoir encaissé si `collect`. */
+  async function hand(order: OrderDoc, index: number, qty: number, by: string, collect: boolean): Promise<HandoutOrder> {
+    const tracked = (await tracker())(order);
+    const line = order.lines[index];
+    if (!line || !tracked.includes(index)) throw new HttpError(404, 'Cet article n’est pas à remettre.');
+    if (order.status === 'cancelled' || order.status === 'refunded') throw new HttpError(409, 'Commande annulée ou remboursée : ne rien remettre.');
+    const delivered = (line.delivered ?? 0) + qty;
+    if (delivered > line.qty) throw new HttpError(409, 'Déjà remis : {n} sur {total}.', undefined, { n: line.delivered ?? 0, total: line.qty });
+    if (delivered < 0) throw new HttpError(409, 'Il n’y a aucune remise à annuler.');
+    const reread = async () => (await store.orders.findOne({ _id: order._id }))!;
+    if (order.status === 'pending') {
+      if (!collect || qty < 0) throw new HttpError(409, 'Cette commande n’est pas payée.');
+      await setStatus(order, 'paid', by);
+      return hand(await reread(), index, qty, by, false);
+    }
+    const next = await store.orders.findOneAndUpdate(
+      // Sans remise encore, le champ est absent : `null` le désigne.
+      { _id: order._id, status: order.status, handoutRev: order.handoutRev ?? null },
+      {
+        $set: {
+          lines: order.lines.map((l, i) => (i === index ? { ...l, delivered } : l)),
+          handouts: [...(order.handouts ?? []), { at: new Date().toISOString(), by, line: index, qty }],
+          handoutRev: (order.handoutRev ?? 0) + 1,
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    // Une autre porte a écrit entre-temps : les quantités sont revérifiées.
+    return next ? handoutOrder(next, tracked) : hand(await reread(), index, qty, by, collect);
+  }
+
   /** Suppression définitive, fichiers compris : réservée aux commandes annulées. */
   async function remove(order: OrderDoc) {
     if (order.status !== 'cancelled') throw new HttpError(409, 'Annulez d’abord la commande.');
@@ -511,6 +563,9 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     setStatus,
     markPaid,
     remove,
+    tracker,
+    handoutOrder,
+    hand,
     apply,
     reconcile,
     payUrl,
