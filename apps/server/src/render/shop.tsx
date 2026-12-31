@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import { Field, formatDate, ProductGrid, productImage, type RenderContext } from '@ologic/blocks';
-import { createT, formatMoney, localProduct, localShopSettings, ORDER_STATUS, PER_PAGE_CHOICES, prefixed, secondLang, SHOP_LAYOUTS, stockKey, validateSubmission, zAddress, zEmail, zPhone, type FieldValues, type Product, type ShopLayout, type T } from '@ologic/shared';
+import { createT, formatMoney, localProduct, localShopSettings, MAX_PRICE, ORDER_STATUS, PER_PAGE_CHOICES, prefixed, secondLang, SHOP_LAYOUTS, stockKey, validateSubmission, zAddress, zEmail, zPhone, type FieldValues, type Product, type ShopLayout, type T } from '@ologic/shared';
 import type { SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
 import { checkCaptcha, newChallenge } from '../captcha';
@@ -14,7 +14,7 @@ import { HttpError, notFound } from '../errors';
 import { pageLang, translateIssue } from '../i18n';
 import { paidAt } from '../shop/invoice';
 import { centsOf, paypal, squarePayment, stripePayment, verifySquareSignature, verifyStripeSignature } from '../shop/providers';
-import { CART_DAYS, MAX_FILE, MAX_QTY, PAY_WINDOW, type CartView, type Shop, type Upload } from '../shop/service';
+import { CART_DAYS, MAX_FILE, MAX_QTY, PAY_WINDOW, type CartView, type Shop, type Upload, validDonation } from '../shop/service';
 import type { OrderDoc, Store } from '../store';
 import { getSettings, productsFor } from './context';
 
@@ -151,6 +151,7 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     else if (!remaining) form = <p>{t('Épuisé')}</p>;
     else {
       const first = options.find((o) => o.left > 0)?.id;
+      const donation = p.kind === 'don';
       form = (
         <form className="ol-member" method="post" action={at(req, `/boutique/produit/${p.slug}`)} encType={p.fileRequests.length ? 'multipart/form-data' : undefined}>
           {options.length > 0 && (
@@ -163,6 +164,21 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
               ))}
             </fieldset>
           )}
+          {donation && p.donation.amounts.length > 0 && (
+            <fieldset className="ol-field">
+              <legend>{t('Montant')}</legend>
+              {p.donation.amounts.map((cents, i) => (
+                <label key={i} className="ol-check"><input type="radio" name="amount" value={cents} defaultChecked={i === 0} /> {money(cents)}</label>
+              ))}
+            </fieldset>
+          )}
+          {donation && (
+            <div className="ol-field">
+              <label htmlFor="p-other">{p.donation.amounts.length ? t('Autre montant') : t('Montant')}</label>
+              <input id="p-other" name="other" type="number" inputMode="decimal" step="0.01" min={p.donation.min / 100} max={MAX_PRICE / 100} required={!p.donation.amounts.length} />
+              <small>{t('Minimum : {amount}', { amount: money(p.donation.min) })}</small>
+            </div>
+          )}
           {p.fields.length > 0 && <div className="ol-fields">{p.fields.map((f) => <Field key={f.id} t={t} f={{ ...f, name: PREFIX + f.name }} id={`p-${f.name}`} />)}</div>}
           {p.fileRequests.map((f) => (
             <div className="ol-field" key={f.id}>
@@ -171,15 +187,15 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
               <small>{f.help || t('Image ou PDF, 15 Mo au maximum.')}</small>
             </div>
           ))}
-          <div className="ol-field"><label htmlFor="p-qty">{t('Quantité')}</label><input id="p-qty" name="qty" type="number" min={1} max={Math.min(MAX_QTY, p.variants.length ? MAX_QTY : remaining)} defaultValue={1} required /></div>
-          <button type="submit" className="ol-button ol-button-solid">{t('Ajouter au panier')}</button>
+          {!donation && <div className="ol-field"><label htmlFor="p-qty">{t('Quantité')}</label><input id="p-qty" name="qty" type="number" min={1} max={Math.min(MAX_QTY, p.variants.length ? MAX_QTY : remaining)} defaultValue={1} required /></div>}
+          <button type="submit" className="ol-button ol-button-solid">{donation ? t('Faire un don') : t('Ajouter au panier')}</button>
         </form>
       );
     }
     return view(req, reply, p.name, (
       <>
         {p.images.length > 0 && <div className="ol-product-images">{p.images.map((src, i) => <img key={i} src={productImage(src, i ? 480 : 960)} alt={i ? '' : p.name} />)}</div>}
-        {!p.variants.length && <p><strong>{money(p.price)}</strong></p>}
+        {!p.variants.length && p.kind !== 'don' && <p><strong>{money(p.price)}</strong></p>}
         {p.description && <p className="ol-text-pre">{p.description}</p>}
         {note && <Note {...note} />}
         {form}
@@ -234,9 +250,16 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     const requested = uploads.filter((u, i) => p.fileRequests.some((f) => f.id === u.requestId) && uploads.findIndex((x) => x.requestId === u.requestId) === i);
     const missingFile = p.fileRequests.find((f) => f.required && !requested.some((u) => u.requestId === f.id));
     if (missingFile) return refuse(400, t('Joignez le fichier « {label} ».', { label: missingFile.label }));
+    let amount: number | undefined;
+    if (p.kind === 'don') {
+      // Un montant saisi l'emporte sur le montant proposé.
+      const other = str(values.other).trim().replace(',', '.');
+      amount = other ? (/^\d+(\.\d{1,2})?$/.test(other) ? Math.round(Number(other) * 100) : NaN) : Number(str(values.amount) || NaN);
+      if (!validDonation(p, amount)) return refuse(400, t('Indiquez un montant d’au moins {amount}.', { amount: formatMoney(p.donation.min, (await shop.settings()).currency, loc.language) }));
+    }
     let token: string;
     try {
-      token = await shop.add(cookie(req), { product: found, variantId, qty, answers: answers.values as FieldValues }, requested);
+      token = await shop.add(cookie(req), { product: found, variantId, qty, amount, answers: answers.values as FieldValues }, requested);
     } catch (e) {
       if (e instanceof HttpError) return refuse(e.statusCode, e.localized(lang));
       throw e;
@@ -279,13 +302,15 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
               <p><strong>{product?.name ?? t('Article qui n’est plus en vente')}</strong>{variant && ` — ${variant.name}`}</p>
               {product && product.fields.filter((f) => line.answers[f.name] !== undefined && line.answers[f.name] !== '').map((f) => <p className="ol-meta" key={f.id}>{f.label} : {answerText(t, line.answers[f.name]!)}</p>)}
               {line.files.map((f) => <p className="ol-meta" key={f.fileId}>{t('Fichier : {name}', { name: f.name })}</p>)}
-              {product && <p>{money(unitPrice)} × {line.qty} = <strong>{money(unitPrice * line.qty)}</strong></p>}
+              {product && (product.kind === 'don' ? <p><strong>{money(unitPrice)}</strong></p> : <p>{money(unitPrice)} × {line.qty} = <strong>{money(unitPrice * line.qty)}</strong></p>)}
             </div>
-            <form method="post" action={action}>
-              <input type="hidden" name="line" value={line.id} />
-              <label>{t('Quantité')} <input name="qty" type="number" min={1} max={MAX_QTY} defaultValue={line.qty} required /></label>
-              <button type="submit" className="ol-button ol-button-outline">{t('Modifier')}</button>
-            </form>
+            {line.amount === undefined && (
+              <form method="post" action={action}>
+                <input type="hidden" name="line" value={line.id} />
+                <label>{t('Quantité')} <input name="qty" type="number" min={1} max={MAX_QTY} defaultValue={line.qty} required /></label>
+                <button type="submit" className="ol-button ol-button-outline">{t('Modifier')}</button>
+              </form>
+            )}
             <form method="post" action={action}>
               <input type="hidden" name="line" value={line.id} />
               <input type="hidden" name="qty" value="0" />

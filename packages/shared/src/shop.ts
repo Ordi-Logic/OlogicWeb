@@ -33,6 +33,15 @@ export type FileRequest = z.infer<typeof zFileRequest>;
 export const zProduct = z.object({
   _id: zId,
   name: z.string().trim().min(1, 'Nom requis').max(200),
+  /** Un don n'a pas de prix : la personne choisit son montant. */
+  kind: z.enum(['article', 'don']).default('article'),
+  donation: z
+    .object({
+      /** Montants proposés en un clic; la personne peut toujours en saisir un autre. */
+      amounts: z.array(zCents.min(1, 'Montant invalide')).max(6).default([]),
+      min: zCents.min(1, 'Montant invalide').default(100),
+    })
+    .prefault({}),
   slug: z.string().max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Adresse invalide'),
   description: z.string().max(10000).default(''),
   images: z.array(zImage).max(12).default([]).transform((list) => list.filter(Boolean)),
@@ -232,9 +241,12 @@ export function promoProblem(p: Promo, subtotal: number, today: string): Msg | n
 }
 
 /* ---------- Calcul ---------- */
-export interface PricedLine { unitPrice: number; qty: number; taxable: boolean; shippable: boolean }
+export interface PricedLine { unitPrice: number; qty: number; taxable: boolean; shippable: boolean; /** Montant libre : ni rabais, ni effet sur la livraison gratuite. */ donation?: boolean }
 export interface TaxAmount { name: string; rate: number; number: string; amount: number }
 export interface Totals { subtotal: number; discount: number; shipping: number; taxes: TaxAmount[]; total: number }
+
+/** Ce sur quoi portent les codes promo et la livraison gratuite : tout sauf les dons. */
+export const promoBase = (lines: PricedLine[]) => lines.reduce((total, l) => total + (l.donation ? 0 : l.unitPrice * l.qty), 0);
 
 /**
  * Rabais, livraison puis taxes, chacune arrondie sur son total. Le rabais est réparti entre les articles taxables et les
@@ -246,11 +258,12 @@ export function priceOrder(
 ): Totals {
   const sum = (list: PricedLine[]) => list.reduce((total, l) => total + l.unitPrice * l.qty, 0);
   const subtotal = sum(lines);
-  const discount = !promo ? 0 : Math.min(subtotal, promo.type === 'percent' ? Math.round((subtotal * promo.value) / 100) : promo.value);
-  const free = freeShippingFrom > 0 && subtotal - discount >= freeShippingFrom;
+  const eligible = promoBase(lines);
+  const discount = !promo ? 0 : Math.min(eligible, promo.type === 'percent' ? Math.round((eligible * promo.value) / 100) : promo.value);
+  const free = freeShippingFrom > 0 && eligible - discount >= freeShippingFrom;
   const shipping = lines.some((l) => l.shippable) && !free ? method : 0;
   const taxableSubtotal = sum(lines.filter((l) => l.taxable));
-  const taxable = subtotal ? taxableSubtotal - Math.round((discount * taxableSubtotal) / subtotal) : 0;
+  const taxable = eligible ? taxableSubtotal - Math.round((discount * taxableSubtotal) / eligible) : taxableSubtotal;
   const amounts = taxes.map(({ name, rate, number, onShipping }) => ({ name, rate, number, amount: Math.round(((taxable + (onShipping ? shipping : 0)) * rate) / 100) }));
   return { subtotal, discount, shipping, taxes: amounts, total: subtotal - discount + shipping + amounts.reduce((t, x) => t + x.amount, 0) };
 }
@@ -363,6 +376,8 @@ export interface SalesSummary extends ReportAmounts {
   shipping: number;
   taxes: { name: string; rate: number; amount: number }[];
   total: number;
+  /** Dons, compris dans `sales`. */
+  donations: number;
   /** Ventes comprises dans `sales` sans aucun coûtant : absentes du profit. */
   unknownSales: number;
   /** Coûtant repris du produit actuel, la commande n'en ayant pas. */

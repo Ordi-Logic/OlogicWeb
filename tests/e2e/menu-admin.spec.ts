@@ -9,7 +9,7 @@ test('menu latéral : seul Contenu est ouvert, et le choix est gardé', async ({
   const menu = page.getByRole('navigation', { name: 'Administration' });
   const group = (name: string) => menu.getByRole('button', { name, exact: true });
   await expect(group('Contenu')).toHaveAttribute('aria-expanded', 'true');
-  for (const name of ['Apparence', 'Données', 'Système']) await expect(group(name)).toHaveAttribute('aria-expanded', 'false');
+  for (const name of ['Activités', 'Boutique', 'Apparence', 'Données', 'Système']) await expect(group(name)).toHaveAttribute('aria-expanded', 'false');
   await expect(menu.getByRole('link', { name: 'Réglages' })).toBeHidden();
 
   await group('Système').click();

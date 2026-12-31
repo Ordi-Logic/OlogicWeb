@@ -52,7 +52,7 @@ export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer
     const main = mainLang(await getSettings(store));
     if (audience.type === 'activity') {
       const found = await store.registrations.find({ activityId: audience.activityId }).sort({ createdAt: 1 }).toArray();
-      return [...new Map(found.map((r) => [r.email, { email: r.email, lang: r.lang }])).values()];
+      return [...new Map(found.filter((r) => r.email).map((r) => [r.email, { email: r.email, lang: r.lang }])).values()];
     }
     const out = new Set((await optOuts.find().toArray()).map((o) => o._id));
     const members = await store.users.find({ role: 'membre' }).sort({ email: 1 }).toArray();

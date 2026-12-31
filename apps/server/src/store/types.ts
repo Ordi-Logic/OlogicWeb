@@ -39,7 +39,7 @@ export type MailingDoc = Omit<Mailing, 'total'> & { recipients: { email: string;
 /** Commande avec les empreintes de ses liens de suivi et ce qu'elle retient du stock et des codes promo. */
 export type OrderDoc = Order & { tokens: string[]; lang: Lang; expiresAt?: number; reserved: { stock: { key: string; qty: number }[]; promo?: string } | null; /** Change à chaque remise : deux portes à la fois ne s'écrasent pas. */ handoutRev?: number };
 export interface CartFile { requestId: string; fileId: string; name: string; type: string; size: number }
-export interface CartLine { id: string; productId: string; variantId: string; qty: number; answers: Record<string, string | string[] | boolean>; files: CartFile[] }
+export interface CartLine { id: string; productId: string; variantId: string; qty: number; answers: Record<string, string | string[] | boolean>; files: CartFile[]; /** Montant choisi pour un don, en cents. */ amount?: number }
 /** Panier d'un visiteur : `_id` est l'empreinte de son témoin, `expiresAt` en millisecondes. */
 export interface CartDoc { _id: string; lines: CartLine[]; promo: string; expiresAt: number }
 /** Quantité disponible d'un produit ou d'une variante (`stockKey`). */

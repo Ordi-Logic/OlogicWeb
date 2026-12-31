@@ -18,6 +18,11 @@ describe('calcul d’une commande', () => {
     const totals = priceOrder([line(1000), line(1000, 1, false)], { promo: { type: 'percent', value: 10 }, taxes: [taxes[0]!] });
     expect(totals).toMatchObject({ subtotal: 2000, discount: 200, total: 1800 + 45 });
   });
+  it('ne compte pas les dons pour le rabais ni la livraison gratuite', () => {
+    const gift = { ...line(10000, 1, false, false), donation: true };
+    const totals = priceOrder([gift, line(2000)], { promo: { type: 'amount', value: 5000 }, shipping: 1000, freeShippingFrom: 1500, taxes: [taxes[0]!] });
+    expect(totals).toMatchObject({ subtotal: 12000, discount: 2000, shipping: 1000, total: 10000 + 1000 + 50 });
+  });
   it('ne rabat jamais plus que le sous-total', () => {
     expect(priceOrder([line(500)], { promo: { type: 'amount', value: 2000 } }).total).toBe(0);
   });

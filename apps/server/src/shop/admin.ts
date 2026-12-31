@@ -1,8 +1,9 @@
 // Boutique dans l'administration : réglages, clés de paiement, stock, codes promo et commandes.
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createT, dayIn, LANGS, newId, ORDER_STATUS, ROLE_LABELS, stockKey, zId, zPromo, zShopSettings, type HandoutOrder, type PaySettings, type Promo } from '@ologic/shared';
+import { createT, dayIn, LANGS, newId, ORDER_STATUS, stockKey, zId, zPromo, zShopSettings, type HandoutOrder, type PaySettings, type Promo } from '@ologic/shared';
 import { toCsv } from '../csv';
+import { door } from '../auth/plugin';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
 import { headerLang } from '../i18n';
@@ -190,13 +191,6 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
   });
 
   /* ---------- Remise à la porte ---------- */
-  // Le niveau « lecture » est au-dessus de « porte » mais ne voit pas les commandes : il est refusé ici.
-  const door = {
-    config: { access: 'porte' as const },
-    preHandler: async (req: FastifyRequest) => {
-      if (req.user!.role === 'lecture') throw new HttpError(403, 'Cette action demande le niveau « {role} »', undefined, (t) => ({ role: t(ROLE_LABELS.ecriture) }));
-    },
-  };
   app.get('/api/handout', door, async () => {
     await shop.sweep();
     const tracked = await shop.tracker();

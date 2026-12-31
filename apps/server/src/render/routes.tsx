@@ -162,7 +162,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   };
   registerMembers(app, { store, env, mailer, mailings, authenticate, view, license });
   registerUnsubscribe(app, { store, mailings, view });
-  registerSignup(app, { store, activities, view });
+  registerSignup(app, { store, env, activities, view });
   registerShopPages(app, {
     store,
     env,

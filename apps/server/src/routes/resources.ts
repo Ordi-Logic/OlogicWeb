@@ -175,7 +175,9 @@ export function registerResources(app: FastifyInstance, store: Store, data: Data
     write: 'ecriture',
     feature: 'shop',
     fill: (body) => ({ slug: slugify(String(body.name ?? '')) || `produit-${newId().slice(1, 7)}` }),
-    before: async (next: Product, prev) => {
+    before: async (input: Product, prev) => {
+      // Un don est un montant et rien d'autre : ni taxes, ni stock, ni livraison.
+      const next: Product = input.kind === 'don' ? { ...input, price: 0, cost: 0, variants: [], trackStock: false, taxable: false, shippable: false, handout: false } : input;
       const taken = (slug: string) => store.products.findOne({ slug, _id: { $ne: next._id } });
       if (prev) {
         if (next.slug !== prev.slug && (await taken(next.slug))) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre produit');

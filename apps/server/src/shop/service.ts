@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import {
-  createT, dayIn, formatMoney, localProduct, localShopSettings, newId, ORDER_NEXT, prefixed, priceOrder, promoProblem, secondLang, stockKey, zShopSettings,
+  createT, dayIn, formatMoney, localProduct, localShopSettings, MAX_PRICE, newId, ORDER_NEXT, prefixed, priceOrder, promoBase, promoProblem, secondLang, stockKey, zShopSettings,
   type Address, type FieldValues, type HandoutOrder, type Lang, type Msg, type Order, type OrderLine, type OrderStatus, type PayMethod, type Product, type ProductVariant,
   type Promo, type ShopSettings, type T,
 } from '@ologic/shared';
@@ -29,6 +29,10 @@ export const MAX_FILE = 15 * 1024 * 1024;
 const MAX_CART_FILES = 20;
 /** Fichiers de tous les paniers en cours : au-delà, le formulaire public ne peut plus remplir le disque. */
 const MAX_PENDING_BYTES = 1024 * 1024 * 1024;
+
+/** Montant d'un don : au moins le minimum du produit, au plus le plus grand prix permis. */
+export const validDonation = (product: Product, amount: number | undefined): amount is number =>
+  amount !== undefined && Number.isInteger(amount) && amount >= product.donation.min && amount <= MAX_PRICE;
 
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
@@ -70,8 +74,10 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
   const lock = createLock();
 
   /** Ajoute une ligne au panier, créé au besoin. Rend le jeton du témoin. */
-  function add(token: string | undefined, line: { product: Product; variantId: string; qty: number; answers: FieldValues }, uploads: Upload[]) {
+  function add(token: string | undefined, line: { product: Product; variantId: string; qty: number; answers: FieldValues; amount?: number }, uploads: Upload[]) {
     return lock(async () => {
+      const donation = line.product.kind === 'don';
+      if (donation && !validDonation(line.product, line.amount)) throw new HttpError(400, 'Montant invalide');
       const found = await cartOf(token);
       const next = found ? token! : newToken();
       const cart = found ?? { _id: digest(next), lines: [], promo: '', expiresAt: 0 };
@@ -98,7 +104,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
         });
         files.push({ requestId: u.requestId, fileId, name, type: kinds[i]!.type, size: u.content.length });
       }
-      cart.lines.push({ id: newId(), productId: line.product._id, variantId: line.variantId, qty: line.qty, answers: line.answers, files });
+      cart.lines.push({ id: newId(), productId: line.product._id, variantId: line.variantId, qty: donation ? 1 : line.qty, answers: line.answers, files, ...(donation && { amount: line.amount }) });
       await saveCart(cart);
       return next;
     });
@@ -110,7 +116,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       const cart = await cartOf(token);
       const line = cart?.lines.find((l) => l.id === lineId);
       if (!cart || !line) return;
-      if (qty > 0) line.qty = Math.min(qty, MAX_QTY);
+      if (qty > 0) line.qty = line.amount === undefined ? Math.min(qty, MAX_QTY) : 1;
       else {
         cart.lines = cart.lines.filter((l) => l !== line);
         await removeFiles(line.files);
@@ -135,13 +141,15 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       const found = await store.products.findOne({ _id: line.productId, status: 'published' });
       const product = found && localProduct(found, second);
       const variant = product?.variants.find((v) => v.id === line.variantId) ?? null;
-      const sold = product && (product.variants.length ? variant : !line.variantId);
-      items.push({ line, product: sold ? product : null, variant, unitPrice: sold ? (variant?.price ?? product.price) : 0 });
+      const donation = product?.kind === 'don';
+      // Un produit devenu un don (ou dont le minimum a monté) n'a plus de montant valable dans ce panier.
+      const sold = product && (donation ? !line.variantId && validDonation(product, line.amount) : product.variants.length ? variant : !line.variantId);
+      items.push({ line, product: sold ? product : null, variant, unitPrice: !sold ? 0 : donation ? line.amount! : (variant?.price ?? product.price) });
     }
-    const priced = items.flatMap((i) => (i.product ? [{ unitPrice: i.unitPrice, qty: i.line.qty, taxable: i.product.taxable, shippable: i.product.shippable }] : []));
+    const priced = items.flatMap((i) => (i.product ? [{ unitPrice: i.unitPrice, qty: i.line.qty, taxable: i.product.taxable, shippable: i.product.shippable, donation: i.product.kind === 'don' }] : []));
     const subtotal = priceOrder(priced).subtotal;
     const promo = cart?.promo ? await store.promos.findOne({ code: cart.promo }) : null;
-    const problem = !cart?.promo ? null : promo ? promoProblem(promo, subtotal, dayIn(site.timeZone)) : ('Ce code promo n’est pas valide.' as const);
+    const problem = !cart?.promo ? null : promo ? promoProblem(promo, promoBase(priced), dayIn(site.timeZone)) : ('Ce code promo n’est pas valide.' as const);
     return {
       items,
       settings: localShopSettings(shop, second),
@@ -318,6 +326,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
         productId: p._id, variantId: line.variantId, name: p.name, variantName: variant?.name ?? '', sku: variant?.sku ?? '',
         unitPrice, qty: line.qty, taxable: p.taxable, shippable: p.shippable,
         ...(p.handout && { handout: true }),
+        ...(p.kind === 'don' && { donation: true }),
         answers: p.fields.flatMap((f) => (line.answers[f.name] === undefined || line.answers[f.name] === '' ? [] : [{ label: f.label, value: line.answers[f.name]! }])),
         files: line.files.map((f) => ({ fileId: f.fileId, name: f.name, type: f.type, size: f.size, label: p.fileRequests.find((r) => r.id === f.requestId)?.label ?? '' })),
       };

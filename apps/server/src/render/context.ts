@@ -71,7 +71,7 @@ export async function productsFor(store: Store, second: Lang | null): Promise<Pr
     const p = localProduct(product, second);
     const options = p.variants.length ? p.variants.map((v) => ({ id: v.id, tracked: v.trackStock })) : [{ id: '', tracked: p.trackStock }];
     const { from, varies } = priceRange(p);
-    return { _id: p._id, name: p.name, slug: p.slug, image: p.images[0] ?? '', category: p.category, price: from, varies, soldOut: options.every((o) => o.tracked && !stock.get(stockKey(p._id, o.id))) };
+    return { _id: p._id, name: p.name, slug: p.slug, image: p.images[0] ?? '', category: p.category, price: from, varies, soldOut: options.every((o) => o.tracked && !stock.get(stockKey(p._id, o.id))), ...(p.kind === 'don' && { donation: true }) };
   });
 }
 

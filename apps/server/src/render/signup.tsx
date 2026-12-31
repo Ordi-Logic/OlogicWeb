@@ -1,6 +1,7 @@
 // Page publique d'une activité : détails, inscription et annulation. Sans JavaScript pour un membre connecté;
 // un visiteur en a besoin pour la vérification anti-robot.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { toDataURL } from 'qrcode';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import { Field, formatDate } from '@ologic/blocks';
@@ -9,6 +10,7 @@ import type { Activities } from '../activities';
 import { LOGIN_PATH, type SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
 import { checkCaptcha, newChallenge } from '../captcha';
+import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
 import { pageLang, translateIssue } from '../i18n';
 import type { Store } from '../store';
@@ -50,7 +52,7 @@ function Details({ t, max, capacity, fields, phone }: { t: T; max: number; capac
   );
 }
 
-export function registerSignup(app: FastifyInstance, { store, activities, view }: { store: Store; activities: Activities; view: SendView }) {
+export function registerSignup(app: FastifyInstance, { store, env, activities, view }: { store: Store; env: Env; activities: Activities; view: SendView }) {
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 });
   const at = (req: FastifyRequest, path: string) => prefixed(req.raw.olLang ? `/${req.raw.olLang}` : '', path);
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -70,6 +72,18 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
 
   const statusText = ({ t }: Loaded, status: RegistrationStatus) => (status === 'confirmed' ? t('Vous êtes inscrit à cette activité.') : t('Vous êtes sur la liste d’attente.'));
 
+  /** Code d'entrée d'une place confirmée. Il ouvre l'écran des présences, qui exige une connexion : il ne donne aucun droit. */
+  async function entryCode(req: FastifyRequest, t: T, registration: { _id: string; activityId: string; status: RegistrationStatus }) {
+    if (!activities.pro() || registration.status !== 'confirmed') return null;
+    const target = `${env.publicUrl || `${req.protocol}://${req.host}`}/admin/presences/${registration.activityId}?inscription=${registration._id}`;
+    return (
+      <figure>
+        <img src={await toDataURL(target, { margin: 2, width: 240 })} width="240" height="240" alt={t('Code QR d’entrée')} />
+        <figcaption>{t('Présentez ce code à l’entrée.')}</figcaption>
+      </figure>
+    );
+  }
+
   async function show(req: FastifyRequest, reply: FastifyReply, loaded: Loaded, note?: { text: string; error?: boolean }) {
     const { activity: a, original, t, today, language } = loaded;
     const user = await sessionUser(store, req);
@@ -80,12 +94,14 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
     const submit = full ? t('Rejoindre la liste d’attente') : t('S’inscrire');
     const action = at(req, `/activite/${a._id}`);
     const cancelled = original.google?.removed;
+    const code = mine ? await entryCode(req, t, mine) : null;
     let form: ReactNode;
     if (mine) {
       form = (
         <>
           <p className="ol-form-status" role="status" data-state="ok">{statusText(loaded, mine.status)}</p>
           {(mine.persons ?? 1) > 1 && <p>{t('Nombre de personnes : {n}', { n: mine.persons! })}</p>}
+          {!over && !cancelled && code}
           {!over && <form className="ol-member" method="post" action={`${action}/annuler`}><button type="submit" className="ol-button ol-button-outline">{t('Annuler mon inscription')}</button></form>}
         </>
       );
@@ -179,6 +195,25 @@ export function registerSignup(app: FastifyInstance, { store, activities, view }
     const mine = user && (await activities.of(original._id, user));
     if (mine && (original.endDate || original.date) >= today) await activities.cancel(mine._id);
     return reply.redirect(`/activite/${original._id}`, 303);
+  });
+
+  /* ---------- Code d'entrée, par le lien reçu par courriel ---------- */
+  app.get<{ Querystring: { jeton?: string } }>('/activite/billet', async (req, reply) => {
+    const found = await activities.byToken(str(req.query.jeton));
+    if (!found) return gone(req, reply);
+    const loaded = await load(req, found.activityId);
+    const { activity: a, t, language } = loaded;
+    return view(req, reply, a.title, (
+      <>
+        <p>
+          <time dateTime={a.date}>{formatDate(a.date, language)}</time>
+          {[a.time, a.place].filter(Boolean).map((v) => ` · ${v}`)}
+        </p>
+        <p><strong>{found.name}</strong>{(found.persons ?? 1) > 1 && ` · ${t('Nombre de personnes : {n}', { n: found.persons! })}`}</p>
+        <p>{statusText(loaded, found.status)}</p>
+        {await entryCode(req, t, found)}
+      </>
+    ));
   });
 
   /* ---------- Lien d'annulation reçu par courriel ---------- */

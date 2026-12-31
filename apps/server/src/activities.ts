@@ -2,7 +2,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createT, dayIn, headCount, localActivity, MAX_REPEATS, moveActivity, newId, prefixed, secondLang, zActivity, type Activity, type FieldValues, type Lang, type Registration, type RegistrationStatus, type T } from '@ologic/shared';
+import { createT, dayIn, headCount, localActivity, MAX_REPEATS, moveActivity, newId, prefixed, secondLang, zActivity, zEmail, type Activity, type AttendanceActivity, type AttendancePerson, type AttendanceSheet, type FieldValues, type Lang, type Registration, type RegistrationStatus, type T } from '@ologic/shared';
+import { door } from './auth/plugin';
 import { toCsv } from './csv';
 import type { Env } from './env';
 import { createLock, HttpError, notFound } from './errors';
@@ -12,6 +13,12 @@ import { memberMail, type Mailer } from './mail';
 import { getSettings } from './render/context';
 import type { RegistrationDoc, Store } from './store';
 
+const zAttended = z.object({ attended: z.number().int().min(0, 'Nombre de personnes invalide').max(50, 'Nombre de personnes invalide') });
+const zWalkIn = z.object({
+  name: z.string().trim().min(1, 'Nom requis').max(200),
+  email: z.union([z.literal(''), zEmail]).default(''),
+  persons: z.number().int().min(1, 'Nombre de personnes invalide').max(50, 'Nombre de personnes invalide').default(1),
+});
 const zRepeat = z.object({ dates: z.array(z.iso.date('Date invalide')).min(1).max(MAX_REPEATS) });
 
 /** Liste d'attente comprise : au-delà, le formulaire public ne peut plus remplir le stockage. */
@@ -24,7 +31,15 @@ const MAX_FAILURES = 5;
 const FAILURE_PAUSE = 15 * 60_000;
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-const view = ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt }: RegistrationDoc): Registration => ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt });
+const view = ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt, attended, attendedAt, attendedBy, walkIn }: RegistrationDoc): Registration => ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt, attended, attendedAt, attendedBy, walkIn });
+
+/** Ni notes ni réponses au formulaire : la porte n'en a pas besoin. */
+export const attendancePerson = ({ _id, name, email, status, walkIn, persons = 1, attended = 0 }: RegistrationDoc): AttendancePerson => ({ _id, name, email, status, walkIn, persons, attended });
+const attendanceActivity = ({ _id, title, date, endDate, time, place }: Activity, list: Pick<RegistrationDoc, 'status' | 'persons' | 'attended' | 'walkIn'>[]): AttendanceActivity => ({
+  _id, title, date, endDate, time, place,
+  registered: headCount(list.filter((r) => r.status === 'confirmed' && !r.walkIn)),
+  present: list.reduce((n, r) => n + (r.attended ?? 0), 0),
+});
 
 export function createActivities(store: Store, env: Env, mailer: Mailer, log: FastifyBaseLogger, license: Pick<License, 'has'>) {
   // Une seule file : deux inscriptions simultanées ne doivent pas prendre la même place.
@@ -58,10 +73,14 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
     return { token, hash: digest(token) };
   };
 
+  /** Page du code d'entrée, pour une place confirmée; les présences font partie du Pro. */
+  const ticket = (t: T, url: (path: string) => string, token: string) =>
+    (license.has('activities-pro') ? `${t('Votre code d’entrée : {url}', { url: url(`/activite/billet?jeton=${token}`) })}\n` : '');
+
   const notice = (activity: Activity, to: string, lang: Lang, status: RegistrationStatus, token: string, persons = 1, promoted = false) =>
     send(activity, to, lang, (t, title, url) => [
       promoted ? t('Une place s’est libérée : {title}', { title }) : status === 'confirmed' ? t('Inscription confirmée : {title}', { title }) : t('Liste d’attente : {title}', { title }),
-      `${promoted ? t('Une place s’est libérée : votre inscription à « {title} » est confirmée.', { title }) : status === 'confirmed' ? t('Votre inscription à « {title} » est confirmée.', { title }) : t('« {title} » est complet : vous êtes sur la liste d’attente et serez avisé si une place se libère.', { title })}\n${persons > 1 ? `${t('Nombre de personnes : {n}', { n: persons })}\n` : ''}\n${t('Détails : {url}', { url: url(`/activite/${activity._id}`) })}\n${t('Annuler l’inscription : {url}', { url: url(`/activite/annuler?jeton=${token}`) })}\n`,
+      `${promoted ? t('Une place s’est libérée : votre inscription à « {title} » est confirmée.', { title }) : status === 'confirmed' ? t('Votre inscription à « {title} » est confirmée.', { title }) : t('« {title} » est complet : vous êtes sur la liste d’attente et serez avisé si une place se libère.', { title })}\n${persons > 1 ? `${t('Nombre de personnes : {n}', { n: persons })}\n` : ''}\n${t('Détails : {url}', { url: url(`/activite/${activity._id}`) })}\n${t('Annuler l’inscription : {url}', { url: url(`/activite/annuler?jeton=${token}`) })}\n${status === 'confirmed' ? ticket(t, url, token) : ''}`,
     ]);
 
   /** À appeler dans la file : les places libres vont aux plus anciennes inscriptions en attente qui y entrent. */
@@ -92,7 +111,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
       const opens = addDays(activity.date, -activity.reminderDays);
       if (today < opens) continue;
       const found = await store.registrations.find({ activityId: activity._id, status: 'confirmed', remindedFor: { $ne: activity.date } }).sort({ createdAt: 1 }).toArray();
-      const registration = found.find((r) => dayIn(timeZone, new Date(r.confirmedAt ?? r.createdAt)) < opens);
+      const registration = found.find((r) => r.email && dayIn(timeZone, new Date(r.confirmedAt ?? r.createdAt)) < opens);
       if (registration) return { activity, registration };
     }
     return null;
@@ -126,7 +145,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
         ].filter(Boolean).join('\n');
         return [
           t('Rappel : {title}', { title }),
-          `${t('Petit rappel de votre inscription à « {title} ».', { title })}\n\n${details}\n\n${t('Détails : {url}', { url: url(`/activite/${activity._id}`) })}\n${t('Annuler l’inscription : {url}', { url: url(`/activite/annuler?jeton=${token}`) })}\n`,
+          `${t('Petit rappel de votre inscription à « {title} ».', { title })}\n\n${details}\n\n${t('Détails : {url}', { url: url(`/activite/${activity._id}`) })}\n${t('Annuler l’inscription : {url}', { url: url(`/activite/annuler?jeton=${token}`) })}\n${ticket(t, url, token)}`,
         ];
       });
       failures = 0;
@@ -192,6 +211,33 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
     byToken: async (token: string) =>
       token ? ((await store.registrations.findOne({ token: digest(token) })) ?? store.registrations.findOne({ reminderToken: digest(token) })) : null,
 
+    /** Note combien de personnes sont venues. Une personne en attente qui se présente est admise. */
+    attend(activityId: string, id: string, attended: number, by: string): Promise<AttendancePerson> {
+      return lock(async () => {
+        const found = await store.registrations.findOne({ _id: id, activityId });
+        if (!found) throw notFound('Inscription');
+        if (attended > (found.persons ?? 1)) throw new HttpError(400, 'Nombre de personnes invalide');
+        const next = await store.registrations.findOneAndUpdate(
+          { _id: id },
+          { $set: { attended, attendedAt: new Date().toISOString(), attendedBy: by, ...(attended > 0 && { status: 'confirmed' as const }) } },
+          { returnDocument: 'after' },
+        );
+        return attendancePerson(next!);
+      });
+    },
+
+    /** Personne venue sans s'être inscrite : ajoutée même si l'activité est complète, sans courriel. */
+    walkIn(activity: Activity, who: { name: string; email: string; persons: number }, by: string, lang: Lang): Promise<AttendancePerson> {
+      return lock(async () => {
+        if (who.email && (await store.registrations.findOne({ activityId: activity._id, email: who.email }))) throw new HttpError(409, 'Cette adresse est déjà inscrite : cochez-la dans la liste.');
+        if ((await store.registrations.countDocuments({ activityId: activity._id })) >= MAX_PER_ACTIVITY) throw new HttpError(429, 'La liste d’attente est pleine');
+        const now = new Date().toISOString();
+        const doc: RegistrationDoc = { _id: newId(), activityId: activity._id, ...who, status: 'confirmed', lang, createdAt: now, walkIn: true, attended: who.persons, attendedAt: now, attendedBy: by };
+        await store.registrations.insertOne(doc);
+        return attendancePerson(doc);
+      });
+    },
+
     /** Retire une inscription; la place libérée va à la liste d'attente. */
     cancel(id: string): Promise<boolean> {
       return lock(async () => {
@@ -249,6 +295,47 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
     const rows = (await listOf(req.params.id)).map((r) => [r.createdAt, r.name, r.email, r.phone ?? '', r.persons ?? 1, r.note ?? '', ...fields.map((f) => r.answers?.[f.name]), r.status === 'confirmed' ? t('Confirmée') : t('En attente')]);
     return reply.type('text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="inscriptions.csv"').send(toCsv([[t('Date'), t('Nom'), t('Courriel'), t('Téléphone'), t('Personnes'), t('Note'), ...fields.map((f) => f.label), t('Statut')], ...rows], t));
   });
+  /* ---------- Présences ---------- */
+  const attendance = { ...door, config: { ...door.config, feature: 'activities-pro' as const } };
+  const today = async () => dayIn((await getSettings(store)).timeZone);
+  const activityOf = async (id: string) => {
+    const activity = await store.activities.findOne({ _id: id });
+    if (!activity) throw notFound('Activité');
+    return activity;
+  };
+  /** Celles d'aujourd'hui, puis les prochaines, puis les passées de la plus récente à la plus ancienne. */
+  app.get('/api/attendance', attendance, async () => {
+    const day = await today();
+    const registrations = await store.registrations.find({}, { projection: { activityId: 1, status: 1, persons: 1, attended: 1, walkIn: 1 } }).toArray();
+    const byActivity = Map.groupBy(registrations, (r) => r.activityId);
+    const list = (await store.activities.find().sort({ date: 1 }).toArray()).filter((a) => !a.google?.removed);
+    const over = list.filter((a) => (a.endDate || a.date) < day).reverse();
+    return [...list.filter((a) => (a.endDate || a.date) >= day), ...over].map((a) => attendanceActivity(a, byActivity.get(a._id) ?? []));
+  });
+  app.get<{ Params: { id: string } }>('/api/attendance/:id', attendance, async (req): Promise<AttendanceSheet> => {
+    const activity = await activityOf(req.params.id);
+    const found = await store.registrations.find({ activityId: activity._id }).toArray();
+    return {
+      activity: attendanceActivity(activity, found),
+      started: activity.date <= (await today()),
+      people: found.map(attendancePerson).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+    };
+  });
+  app.post<{ Params: { id: string } }>('/api/attendance/:id', attendance, async (req) => {
+    const who = zWalkIn.parse(req.body);
+    const activity = await activityOf(req.params.id);
+    if (activity.date > (await today())) throw new HttpError(409, 'Les personnes sans inscription s’ajoutent à partir du jour de l’activité.');
+    return activities.walkIn(activity, who, req.user!.name, headerLang(req));
+  });
+  app.put<{ Params: { id: string; registration: string } }>('/api/attendance/:id/:registration', attendance, async (req) =>
+    activities.attend(req.params.id, req.params.registration, zAttended.parse(req.body).attended, req.user!.name));
+  // Une erreur à la porte : seul un ajout sur place s'efface ici.
+  app.delete<{ Params: { id: string; registration: string } }>('/api/attendance/:id/:registration', attendance, async (req) => {
+    const found = await store.registrations.findOne({ _id: req.params.registration, activityId: req.params.id, walkIn: true });
+    if (!found || !(await activities.cancel(found._id))) throw notFound('Inscription');
+    return { ok: true };
+  });
+
   app.delete<{ Params: { id: string } }>('/api/registrations/:id', staff, async (req) => {
     if (!(await activities.cancel(req.params.id))) throw notFound('Inscription');
     return { ok: true };

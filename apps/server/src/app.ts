@@ -8,6 +8,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { ZodError } from 'zod';
 import { createActivities, registerActivities } from './activities';
+import { registerAttendanceReport } from './attendance-report';
 import { createPolls, registerPolls } from './polls';
 import { createShop } from './shop/service';
 import { registerShopAdmin } from './shop/admin';
@@ -100,6 +101,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   const activities = createActivities(store, env, mailer, app.log, license);
   registerResources(app, store, data, activities, license);
   registerActivities(app, store, activities);
+  registerAttendanceReport(app, store);
   const polls = createPolls(store);
   registerPolls(app, store, polls);
   const calendar = createGoogleCalendar(store, env, activities, app.log, license);

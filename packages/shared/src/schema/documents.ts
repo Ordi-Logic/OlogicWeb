@@ -346,7 +346,28 @@ export const groupLimit = (a: { maxPersons?: number; capacity: number }) => Math
 /** Personnes comptées par ces inscriptions; les anciennes en valent une. */
 export const headCount = (list: { persons?: number }[]) => list.reduce((total, r) => total + (r.persons ?? 1), 0);
 /** Inscription vue par l'administration, sans le jeton d'annulation. */
-export interface Registration { _id: string; activityId: string; name: string; email: string; phone?: string; note?: string; persons?: number; answers?: FieldValues; userId?: string; status: RegistrationStatus; createdAt: string }
+export interface Registration { _id: string; activityId: string; name: string; email: string; phone?: string; note?: string; persons?: number; answers?: FieldValues; userId?: string; status: RegistrationStatus; createdAt: string;
+  /** Personnes venues, de 0 à `persons`; absent tant que rien n'est noté. */
+  attended?: number; attendedAt?: string; attendedBy?: string;
+  /** Ajoutée à l'activité, sans inscription préalable; son courriel peut être vide. */
+  walkIn?: boolean }
+
+/* ---------- Présences ---------- */
+export type AttendancePerson = Pick<Registration, '_id' | 'name' | 'email' | 'status' | 'walkIn'> & { persons: number; attended: number };
+/** `registered` : personnes inscrites et confirmées; `present` : toutes les personnes venues, sur place comprises. */
+export interface AttendanceActivity { _id: string; title: string; date: string; endDate: string; time: string; place: string; registered: number; present: number }
+/** `started` : le jour de l'activité est arrivé, on peut y ajouter des personnes. */
+export interface AttendanceSheet { activity: AttendanceActivity; started: boolean; people: AttendancePerson[] }
+/** `present` et `absent` portent sur les inscrits; `walkIns` s'ajoute aux présents. */
+export interface AttendanceCounts { registered: number; present: number; absent: number; walkIns: number }
+export interface AttendanceReport {
+  from: string;
+  to: string;
+  rows: (AttendanceCounts & { _id: string; title: string; date: string })[];
+  totals: AttendanceCounts;
+  /** Liste nominative, quand une seule activité est demandée. */
+  people?: AttendancePerson[];
+}
 
 /* ---------- Courriels aux membres ---------- */
 export type MailingStatus = 'sending' | 'stopped' | 'done';

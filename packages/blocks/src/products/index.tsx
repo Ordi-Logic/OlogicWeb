@@ -18,7 +18,7 @@ export function ProductGrid({ products, ctx, columns = 3, layout = 'grid' }: { p
             <a href={localHref(ctx, `/boutique/produit/${p.slug}`)}>
               {p.image ? <img src={productImage(p.image, 480)} alt="" loading="lazy" /> : <span className="ol-product-noimage" aria-hidden="true" />}
               <span className="ol-product-name">{p.name}</span>
-              <span className="ol-product-price">{p.varies ? t('À partir de {price}', { price }) : price}</span>
+              <span className="ol-product-price">{p.donation ? t('Montant libre') : p.varies ? t('À partir de {price}', { price }) : price}</span>
               {p.soldOut && <span className="ol-meta">{t('Épuisé')}</span>}
             </a>
           </li>

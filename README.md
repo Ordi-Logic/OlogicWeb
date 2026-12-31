@@ -192,7 +192,7 @@ Une fois des votes reçus, on peut ajouter des questions ou des choix, mais pas 
 
 ### Activités et inscriptions
 
-Les activités se créent dans « Activités » : date, lieu, nombre de places (0 : illimité), dernier jour pour s'inscrire, et qui peut s'inscrire (les membres seulement, ou tout le monde avec un nom et un courriel). Pour les afficher, réglez « Origine des événements » d'un bloc Agenda sur « Activités ». Chaque activité a sa page `/activite/identifiant`. Les activités réservées aux membres sont visibles de tous ; seule l'inscription est réservée.
+Dans l'administration, la section « Activités » regroupe les activités, les [présences](#présences) et leurs rapports. Les activités se créent dans « Activités » : date, lieu, nombre de places (0 : illimité), dernier jour pour s'inscrire, et qui peut s'inscrire (les membres seulement, ou tout le monde avec un nom et un courriel). Pour les afficher, réglez « Origine des événements » d'un bloc Agenda sur « Activités ». Chaque activité a sa page `/activite/identifiant`. Les activités réservées aux membres sont visibles de tous ; seule l'inscription est réservée.
 
 « Répéter », dans la fiche d'une activité, crée les suivantes chaque semaine ou aux deux semaines jusqu'au jour choisi, 52 au plus à la fois; les dates à sauter (congés) se décochent. Les copies reprennent les réglages et les traductions, avec la date de fin et le dernier jour d'inscription décalés d'autant, mais sans les inscriptions. Chacune est ensuite indépendante : un changement de lieu se fait sur chacune. Une activité de même titre, date et heure n'est pas créée en double.
 
@@ -227,6 +227,16 @@ La synchronisation a lieu toutes les 15 minutes, ou avec « Synchroniser mainten
 - Un événement supprimé, annulé ou rendu privé disparaît. S'il a des inscrits, l'activité est gardée, retirée du site et marquée « Annulée » : avisez-les par « Courriels », aucun avis n'est envoyé d'office, pas plus que lors d'un changement de date.
 - Une activité saisie à la main avec le même titre, la même date et la même heure est rattachée à l'événement, sans doublon.
 - Si l'agenda ne peut pas être lu, rien ne change et l'erreur s'affiche dans les réglages.
+
+### Présences
+
+Fonction Pro. « Présences » (`/admin/presences`), pensé pour le téléphone, liste les activités, celles du jour d'abord. Sur la feuille d'une activité, on marque présente chaque inscription, en entier ou personne par personne pour un groupe, on cherche par nom ou courriel, et, à partir du jour de l'activité, on ajoute les personnes venues sans s'inscrire (même si elle est complète). Marquer présente une personne en liste d'attente confirme son inscription. Les bénévoles ont le niveau « Remise à la porte » ; ils voient les noms et les courriels, pas les notes ni les réponses au formulaire.
+
+**Code QR.** Les courriels de confirmation et de rappel donnent un lien vers un code d'entrée (SMTP et `PUBLIC_URL` requis) ; un membre connecté le voit aussi sur la page de l'activité. Scanné avec l'appareil photo du téléphone d'un bénévole connecté, il ouvre la feuille sur cette personne.
+
+**Rapports de présence.** Sur une période, par activité : inscrits, présents, absents, personnes venues sur place et taux de présence. Un clic sur une activité montre sa liste. Export en PDF ou en CSV.
+
+Une seule présence est notée par inscription, même pour une activité de plusieurs jours, et l'écran demande une connexion réseau.
 
 ### Courriels aux membres
 
@@ -367,7 +377,7 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 
 **Community** comprend le site complet : pages, blocs, articles, thèmes, menus, recherche, deux langues, formulaires, sondages, activités avec inscription et liste d'attente, calendrier, statistiques, double authentification, sauvegardes, export et migration. Le site affiche « Propulsé par OlogicWeb ».
 
-**Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition) et l'import d'un agenda Google et la [boutique](#boutique), et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
+**Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition, présences) et l'import d'un agenda Google et la [boutique](#boutique), et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
 
 La licence Pro n'expire pas. Elle couvre les versions publiées pendant la période de mises à jour : une version plus récente, installée après, verrouille les fonctions Pro jusqu'au renouvellement. Une licence à échéance (essai, entente) garde ses fonctions 14 jours de plus.
 
@@ -382,7 +392,7 @@ L'utilisation d'OlogicWeb est soumise aux [conditions d'utilisation](LICENSE.md)
 | Niveau | Droits |
 |---|---|
 | Membre du site | Voir le contenu réservé du site. Aucun accès à l'administration |
-| Remise à la porte | Seulement l'écran [de remise](#boutique) et son compte : voir le nom et le courriel des acheteurs, noter les remises et marquer une commande payée |
+| Remise à la porte | Seulement les écrans [de remise](#boutique) et [des présences](#présences), et son compte : voir le nom et le courriel des acheteurs et des inscrits, noter les remises et les présences, ajouter une personne venue sans inscription et marquer une commande payée |
 | Lecture | Consulter l'administration, les brouillons et le contenu |
 | Écriture | Créer, modifier et publier pages, articles, catégories, médias, menus, formulaires, sondages et entrées; voir les réponses aux formulaires et les résultats des sondages |
 | Administrateur | Tout, dont utilisateurs, thèmes, CSS du site, réglages, collections, API, base de données et import |
@@ -409,6 +419,8 @@ Fonction Pro. Dans l'administration, sous « Boutique » :
 4. **Commandes** : statuts, numéro de suivi, fichiers joints et export CSV.
 5. **Remise** : pour les billets et les ramassages sur place.
 6. **Rapports de vente** : ventes, taxes, coûtant et profit sur une période, filtrés au besoin par produit, catégorie ou mode de paiement, avec aperçu à l'écran et export en PDF ou en CSV.
+
+**Dons.** Un produit de type « Don » n'a pas de prix : la personne choisit un des montants proposés (6 au plus) ou en saisit un autre, à partir du minimum fixé. Il n'a ni variantes, ni stock, ni taxes, ni livraison ; les codes promo et le seuil de livraison gratuite ne le comptent pas. Le rapport des ventes en donne le total (« dont dons »), compté entièrement en profit. La facture d'un don **n'est pas un reçu officiel pour fins d'impôt**.
 
 **Factures.** Une commande payée a une facture PDF : jointe au courriel qui confirme le paiement, et téléchargeable sur la page de suivi et dans la fiche de la commande. Son numéro est celui de la commande. Elle est produite à la demande avec les coordonnées actuelles de l'entreprise. Les polices intégrées couvrent les alphabets d'Europe de l'Ouest; les autres caractères s'impriment mal.
 

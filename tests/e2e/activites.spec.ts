@@ -64,6 +64,34 @@ test('activité : création, agenda, inscription et annulation', async ({ admin,
   expect(problems).toEqual([]);
 });
 
+test('présences : à la porte sur téléphone, puis rapport', async ({ admin, ready, problems }) => {
+  const today = new Date().toLocaleDateString('sv');
+  const activity = (await (await admin.request.post(`${ready.url}/api/activities`, { data: { title: 'Souper', date: today, access: 'public', maxPersons: 4 } })).json()) as { _id: string };
+  expect((await admin.request.post(`${ready.url}/activite/${activity._id}`, { form: { persons: '3' } })).ok()).toBe(true);
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await admin.goto(`${ready.url}/activite/${activity._id}`);
+  await expect(admin.getByRole('img', { name: 'Code QR d’entrée' })).toBeVisible();
+
+  await admin.goto(`${ready.url}/admin/presences`);
+  await admin.getByRole('link', { name: 'Souper' }).click();
+  await admin.getByRole('button', { name: 'Une personne' }).click();
+  await expect(admin.getByText('Présents : 1 sur 3')).toBeVisible();
+  await admin.getByRole('button', { name: 'Tous présents (3)' }).click();
+  await expect(admin.getByText('Présents : 3 sur 3')).toBeVisible();
+  await admin.getByText('Ajouter une personne sans inscription').click();
+  await admin.getByLabel('Nom', { exact: true }).fill('Zoé');
+  await admin.getByRole('button', { name: 'Ajouter comme présent' }).click();
+  await expect(admin.getByText('4 présents, 3 inscrits')).toBeVisible();
+  await admin.screenshot({ path: 'test-results/presences.png', fullPage: true });
+
+  await admin.setViewportSize({ width: 1280, height: 800 });
+  await admin.goto(`${ready.url}/admin/rapports-presence`);
+  await admin.getByRole('button', { name: 'Souper' }).click();
+  await expect(admin.getByRole('cell', { name: 'Zoé' })).toBeVisible();
+  await admin.screenshot({ path: 'test-results/rapport-presence.png', fullPage: true });
+  expect(problems).toEqual([]);
+});
+
 test('agenda Google : import, ouverture des inscriptions et inscription', async ({ admin, ready, problems }) => {
   const feed = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:e2e', `DTSTART;VALUE=DATE:${new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '')}`, 'SUMMARY:Corvée au parc', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   const server = createServer((_req, res) => res.end(feed));

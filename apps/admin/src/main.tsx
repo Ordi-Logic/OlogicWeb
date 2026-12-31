@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, ChartLine, CornerDownRight, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, ChartLine, ClipboardCheck, CornerDownRight, UserCheck, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
@@ -36,6 +36,8 @@ const BlockTemplates = load(() => import('./pages/BlockTemplates'), 'BlockTempla
 const polls = () => import('./pages/Polls');
 const activities = () => import('./pages/Activities');
 const Activities = load(activities, 'Activities'), ActivityEditor = load(activities, 'ActivityEditor'), ActivityRegistrations = load(activities, 'ActivityRegistrations');
+const Attendance = load(() => import('./pages/Attendance'), 'Attendance'), AttendanceDetail = load(() => import('./pages/Attendance'), 'AttendanceDetail');
+const AttendanceReport = load(() => import('./pages/AttendanceReport'), 'AttendanceReport');
 const Mailings = load(() => import('./pages/Mailings'), 'Mailings');
 const License = load(() => import('./pages/License'), 'License');
 const Check = load(() => import('./pages/Check'), 'Check');
@@ -55,7 +57,8 @@ const Collections = load(data, 'Collections'), Entries = load(data, 'Entries'), 
 const Users = load(system, 'Users'), Account = load(system, 'Account'), SettingsPage = load(system, 'SettingsPage'), Transfer = load(system, 'Transfer');
 
 const NAV: { title: string; items: [string, string, LucideIcon, Role?][] }[] = [
-  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/sondages', tr('Sondages'), Vote], ['/activites', tr('Activités'), CalendarCheck], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
+  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText], ['/articles', tr('Articles'), Newspaper], ['/categories', tr('Catégories'), Tags], ['/medias', tr('Médias'), Image], ['/menus', tr('Menus'), ListTree], ['/formulaires', tr('Formulaires'), ClipboardList], ['/sondages', tr('Sondages'), Vote], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2]] },
+  { title: tr('Activités'), items: [['/activites', tr('Activités'), CalendarCheck], ['/presences', tr('Présences'), UserCheck, 'ecriture'], ['/rapports-presence', tr('Rapports de présence'), ClipboardCheck, 'ecriture']] },
   { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'ecriture'], ['/porte', tr('Remise'), PackageCheck, 'ecriture'], ['/boutique/rapports', tr('Rapports de vente'), ChartLine, 'ecriture'], ['/boutique/promos', tr('Codes promo'), TicketPercent], ['/boutique/reglages', tr('Réglages de la boutique'), Store]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette], ['/modeles', tr('Modèles de page'), LayoutTemplate], ['/blocs-modeles', tr('Blocs modèles'), Component]] },
   { title: tr('Données'), items: [['/collections', tr('Collections'), Boxes], ['/api', tr('API externes'), Plug], ['/base', tr('Base de données'), Database, 'admin']] },
@@ -113,13 +116,14 @@ function Shell() {
   );
 }
 
-/** Bénévole à la porte : la remise et son compte, rien d'autre. */
+/** Bénévole à la porte : la remise, les présences et son compte, rien d'autre. */
 function DoorShell() {
   const logout = async () => { await api.post('/api/auth/logout').finally(() => queryClient.resetQueries()); };
   return (
     <div className="door-shell">
       <nav aria-label={tr('Administration')}>
         <NavLink className="btn" to="/porte"><PackageCheck size={17} />{tr('Remise')}</NavLink>
+        <NavLink className="btn" to="/presences"><UserCheck size={17} />{tr('Présences')}</NavLink>
         <NavLink className="btn" to="/compte"><KeyRound size={17} />{tr('Mon compte')}</NavLink>
         <Button icon={<LogOut size={17} />} onClick={() => void logout()}>{tr('Se déconnecter')}</Button>
       </nav>
@@ -152,7 +156,7 @@ function Guard() {
     return <Empty>{tr('Votre compte n\'a pas accès à l\'administration.')}<a className="btn" href="/espace-membre">{tr('Aller à mon espace membre')}</a></Empty>;
   if (!me.data && !last) return <Login />;
   const door = (me.data ?? last)?.role === 'porte';
-  if (door && !/^\/(porte|compte)(\/|$)/.test(pathname)) return <Navigate to="/porte" replace />;
+  if (door && !/^\/(porte|presences|compte)(\/|$)/.test(pathname)) return <Navigate to="/porte" replace />;
   return (
     <>
       <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense>
@@ -193,6 +197,9 @@ const router = createBrowserRouter([
         { path: '/activites', element: <Activities /> },
         { path: '/activites/:id', element: <ActivityEditor /> },
         { path: '/activites/:id/inscriptions', element: <ActivityRegistrations /> },
+        { path: '/presences', element: <Attendance /> },
+        { path: '/presences/:id', element: <AttendanceDetail /> },
+        { path: '/rapports-presence', element: <AttendanceReport /> },
         { path: '/courriels', element: <Mailings /> },
         { path: '/boutique', element: <Navigate to="/boutique/produits" replace /> },
         { path: '/boutique/produits', element: <Products /> },

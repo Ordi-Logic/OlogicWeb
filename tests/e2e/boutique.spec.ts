@@ -103,3 +103,27 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await phone.close();
   expect(problems).toEqual([]);
 });
+
+test('don : montants choisis dans l’administration, puis au panier', async ({ admin, ready, problems }) => {
+  await admin.goto(`${ready.url}/admin/boutique/produits`);
+  await admin.getByRole('button', { name: 'Nouveau produit' }).click();
+  await admin.getByLabel('Nom', { exact: true }).fill('Soutenir le club');
+  await admin.getByLabel('Adresse', { exact: true }).fill('soutenir');
+  await admin.getByLabel('Type').selectOption('don');
+  await expect(admin.getByLabel('Prix')).toHaveCount(0);
+  await admin.getByRole('button', { name: 'Ajouter un montant' }).click();
+  await admin.getByLabel('Montant proposé 1').fill('25');
+  await admin.getByLabel('Montant minimum').fill('5');
+  await admin.getByLabel('Statut').selectOption('published');
+  await admin.screenshot({ path: 'test-results/don-fiche.png', fullPage: true });
+  await admin.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(admin.getByText('Produit enregistré')).toBeVisible();
+
+  await admin.goto(`${ready.url}/boutique/produit/soutenir`);
+  await admin.getByLabel('Autre montant').fill('12.50');
+  await admin.screenshot({ path: 'test-results/don-public.png', fullPage: true });
+  await admin.getByRole('button', { name: 'Faire un don' }).click();
+  await expect(admin.getByText('12,50 $').first()).toBeVisible();
+  await expect(admin.getByLabel('Quantité')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

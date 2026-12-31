@@ -1,5 +1,5 @@
 // Rapport des ventes : calcul, puis les mêmes tableaux pour le CSV et le PDF.
-import { dayIn, formatMoney, type CurrencyReport, type Lang, type Order, type Product, type ReportAmounts, type ReportChoices, type ReportFilters, type ReportGroup, type SalesReport, type T } from '@ologic/shared';
+import { dayIn, formatMoney, promoBase, type CurrencyReport, type Lang, type Order, type Product, type ReportAmounts, type ReportChoices, type ReportFilters, type ReportGroup, type SalesReport, type T } from '@ologic/shared';
 import { paidAt } from './invoice';
 import { createPdf, type Column, type Company } from './pdf';
 
@@ -40,7 +40,7 @@ const entry = <V>(map: Map<string, V>, key: string, create: () => V): V => map.g
 function currencyAccumulator(currency: string) {
   return {
     currency,
-    summary: { ...amounts(), orders: 0, subtotal: 0, discount: 0, shipping: 0, taxes: [], total: 0, unknownSales: 0, estimatedCost: 0 } as CurrencyReport['summary'],
+    summary: { ...amounts(), orders: 0, subtotal: 0, discount: 0, shipping: 0, taxes: [], total: 0, donations: 0, unknownSales: 0, estimatedCost: 0 } as CurrencyReport['summary'],
     taxes: new Map<string, CurrencyReport['summary']['taxes'][number]>(),
     products: new Map<string, CurrencyReport['products'][number]>(),
     periods: new Map<string, CurrencyReport['periods'][number]>(),
@@ -83,9 +83,11 @@ export function salesReport(orders: Order[], products: Product[], { from, to, gr
     // Le rabais est réparti au prorata; les arrondis cumulés gardent le total exact.
     let gross = 0;
     let taken = 0;
+    const discountable = promoBase(o.lines);
     for (const l of o.lines) {
-      gross += l.unitPrice * l.qty;
-      const upTo = o.totals.subtotal ? Math.round((o.totals.discount * gross) / o.totals.subtotal) : 0;
+      // Les dons ne sont jamais réduits.
+      if (!l.donation) gross += l.unitPrice * l.qty;
+      const upTo = discountable ? Math.round((o.totals.discount * gross) / discountable) : 0;
       const sales = l.unitPrice * l.qty - (upTo - taken);
       taken = upTo;
       // Après le prorata, qui porte sur toute la commande.
@@ -97,7 +99,7 @@ export function salesReport(orders: Order[], products: Product[], { from, to, gr
 
       const product = current.get(l.productId);
       // Commande sans coûtant figé : celui d'aujourd'hui, à titre d'estimation.
-      const fallback = l.cost ? 0 : (l.variantId ? product?.variants.find((v) => v.id === l.variantId)?.cost : product?.cost) ?? 0;
+      const fallback = l.cost || l.donation ? 0 : (l.variantId ? product?.variants.find((v) => v.id === l.variantId)?.cost : product?.cost) ?? 0;
       const unit = l.cost || fallback;
       const cost = unit * l.qty;
 
@@ -110,9 +112,11 @@ export function salesReport(orders: Order[], products: Product[], { from, to, gr
       for (const x of [summary, row, period]) {
         x.sales += sales;
         x.cost += cost;
-        if (unit) x.profit += sales - cost;
+        // Un don n'a pas de coûtant : il est tout entier un profit.
+        if (unit || l.donation) x.profit += sales - cost;
       }
-      if (!unit) {
+      if (l.donation) summary.donations += sales;
+      else if (!unit) {
         summary.unknownSales += sales;
         row.unknownSales += sales;
       }
@@ -154,6 +158,7 @@ export function reportTables(c: CurrencyReport, { group, filters }: Pick<SalesRe
         [t('Sous-total'), money(s.subtotal)],
         [t('Rabais'), money(s.discount)],
         [t('Ventes après rabais'), money(s.sales)],
+        ...(s.donations ? [[t('dont dons'), money(s.donations)]] : []),
         ...whole([t('Frais de livraison'), money(s.shipping)]),
         ...s.taxes.map((x) => [`${x.name} (${number(x.rate)} %)`, money(x.amount)]),
         ...whole([t('Total encaissé'), money(s.total)]),

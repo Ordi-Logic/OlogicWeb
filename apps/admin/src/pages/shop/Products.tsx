@@ -24,6 +24,7 @@ export function Products() {
   const create = useAction(() => api.post<Product>('/api/products', { name: tr('Nouveau produit') }), 'products');
   const remove = useAction((id: string) => api.del(`/api/products/${id}`), 'products');
   const summary = (p: Product) => {
+    if (p.kind === 'don') return [tr('Don'), p.category].filter(Boolean).join(' · ');
     const { from, varies } = priceRange(p);
     const ids = p.variants.length ? p.variants.filter((v) => v.trackStock).map((v) => v.id) : p.trackStock ? [''] : [];
     const left = ids.reduce((n, id) => n + (stock.data?.[stockKey(p._id, id)] ?? 0), 0);
@@ -80,7 +81,8 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
   const changed = Object.entries(typed).filter(([, v]) => v !== '');
   const submit = (updatedAt = d.updatedAt) => {
     if (!canEdit || save.isPending) return;
-    save.mutate({ ...d, fields: nameFields(d.fields), updatedAt }, {
+    // Une case de montant laissée à zéro n'est pas un montant proposé.
+    save.mutate({ ...d, donation: { ...donation, amounts: donation.amounts.filter((a) => a > 0) }, fields: nameFields(d.fields), updatedAt }, {
       onSuccess: (p) => {
         saved(p, d);
         const quantities = changed
@@ -92,6 +94,10 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
     });
   };
   useUnsaved(dirty || changed.length > 0, () => submit());
+  const isDonation = d.kind === 'don';
+  // Les produits enregistrés avant les dons n'ont pas ces réglages.
+  const donation = d.donation ?? { amounts: [], min: 100 };
+  const setDonation = (patch: Partial<Product['donation']>) => setD({ ...d, donation: { ...donation, ...patch } });
   const variant = (id: string, patch: Partial<ProductVariant>) => setD({ ...d, variants: d.variants.map((v) => (v.id === id ? { ...v, ...patch } : v)) });
   const request = (id: string, patch: Partial<FileRequest>) => setD({ ...d, fileRequests: d.fileRequests.map((f) => (f.id === id ? { ...f, ...patch } : f)) });
   const quantity = (variantId: string) => (
@@ -125,7 +131,20 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
           {d.images.length < 12 && <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, images: [...d.images, ''] })}>{tr('Ajouter une image')}</Button>}
           </Section>
 
-          <Section title={tr('Variantes')} defaultOpen={d.variants.length > 0}>
+          {isDonation ? (
+          <Section key="don" title={tr('Montants du don')} defaultOpen>
+            <p className="hint">{tr('La personne choisit un montant proposé ou en saisit un autre. Un don n’a ni taxes ni livraison, et les codes promo ne s’y appliquent pas.')}</p>
+            {donation.amounts.map((cents, i) => (
+              <div className="row" key={`${i}-${donation.amounts.length}`}>
+                <MoneyField label={tr('Montant proposé {n}', { n: i + 1 })} value={cents} onChange={(value) => setDonation({ amounts: donation.amounts.map((a, n) => (n === i ? value : a)) })} />
+                <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer le montant {n}', { n: i + 1 })} onClick={() => setDonation({ amounts: donation.amounts.filter((_, n) => n !== i) })} />
+              </div>
+            ))}
+            {donation.amounts.length < 6 && <Button icon={<Plus size={14} />} onClick={() => setDonation({ amounts: [...donation.amounts, 0] })}>{tr('Ajouter un montant')}</Button>}
+            <MoneyField label={tr('Montant minimum')} value={donation.min} onChange={(min) => setDonation({ min })} />
+          </Section>
+          ) : (
+          <Section key="variantes" title={tr('Variantes')} defaultOpen={d.variants.length > 0}>
           <p className="hint">{tr('Tailles, couleurs, formats : chacune a son prix et son stock. Sans variante, le prix du produit s’applique.')}</p>
           {d.variants.map((v, i) => (
             <fieldset key={v.id} className="item">
@@ -149,6 +168,7 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
           ))}
           <Button icon={<Plus size={14} />} onClick={() => setD({ ...d, variants: [...d.variants, { id: newId(), name: tr('Variante'), price: d.price, cost: d.cost ?? 0, sku: '', trackStock: false }] })}>{tr('Ajouter une variante')}</Button>
           </Section>
+          )}
 
           <Section title={tr('Personnalisation')} defaultOpen={d.fields.length > 0}>
           <p className="hint">{tr('Questions posées au client quand il ajoute l’article au panier : texte à graver, couleur, date…')}</p>
@@ -176,14 +196,19 @@ function ProductForm({ product, stock }: { product: Product; stock: Stock }) {
           {second && <Translation product={d} lang={second} onChange={(translations) => setD({ ...d, translations })} />}
         </div>
         <div>
+          <SelectField label={tr('Type')} value={d.kind ?? 'article'} options={[{ value: 'article', label: tr('Article') }, { value: 'don', label: tr('Don (montant libre)') }]} onChange={(kind) => setD({ ...d, kind: kind as Product['kind'] })} />
           <SelectField label={tr('Statut')} value={d.status} options={[{ value: 'draft', label: tr('Brouillon') }, { value: 'published', label: tr('En vente') }]} onChange={(status) => setD({ ...d, status: status as Product['status'] })} />
-          {!d.variants.length && <MoneyField label={tr('Prix')} value={d.price} onChange={(price) => setD({ ...d, price })} />}
-          {!d.variants.length && <MoneyField label={tr('Coûtant')} help={tr('Sert au calcul du profit; jamais montré aux clients. 0 : non saisi.')} value={d.cost ?? 0} onChange={(cost) => setD({ ...d, cost })} />}
-          {!d.variants.length && <Toggle label={tr('Suivre le stock')} checked={d.trackStock} onChange={(trackStock) => setD({ ...d, trackStock })} />}
-          {!d.variants.length && d.trackStock && quantity('')}
-          <Toggle label={tr('Taxable')} checked={d.taxable} onChange={(taxable) => setD({ ...d, taxable })} />
-          <Toggle label={tr('À livrer ou à ramasser')} checked={d.shippable} onChange={(shippable) => setD({ ...d, shippable })} />
-          <Toggle label={tr('Suivre la remise (billets, ramassage)')} checked={d.handout} onChange={(handout) => setD({ ...d, handout })} />
+          {!isDonation && (
+            <>
+              {!d.variants.length && <MoneyField label={tr('Prix')} value={d.price} onChange={(price) => setD({ ...d, price })} />}
+              {!d.variants.length && <MoneyField label={tr('Coûtant')} help={tr('Sert au calcul du profit; jamais montré aux clients. 0 : non saisi.')} value={d.cost ?? 0} onChange={(cost) => setD({ ...d, cost })} />}
+              {!d.variants.length && <Toggle label={tr('Suivre le stock')} checked={d.trackStock} onChange={(trackStock) => setD({ ...d, trackStock })} />}
+              {!d.variants.length && d.trackStock && quantity('')}
+              <Toggle label={tr('Taxable')} checked={d.taxable} onChange={(taxable) => setD({ ...d, taxable })} />
+              <Toggle label={tr('À livrer ou à ramasser')} checked={d.shippable} onChange={(shippable) => setD({ ...d, shippable })} />
+              <Toggle label={tr('Suivre la remise (billets, ramassage)')} checked={d.handout} onChange={(handout) => setD({ ...d, handout })} />
+            </>
+          )}
           <TextField label={tr('Catégorie')} value={d.category} onChange={(category) => setD({ ...d, category })} />
           <TextField label={tr('Adresse')} value={d.slug} help={`/boutique/produit/${d.slug}`} onChange={(slug) => setD({ ...d, slug })} />
         </div>

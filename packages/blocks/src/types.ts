@@ -35,7 +35,7 @@ export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 
 /** Activité ouverte à l'inscription, pour le bloc Agenda. `signup` : inscriptions acceptées aujourd'hui. */
 export type ActivitySummary = Pick<Activity, '_id' | 'title' | 'date' | 'endDate' | 'time' | 'place' | 'description'> & { signup: boolean; full: boolean };
 /** Produit publié, pour le bloc et le catalogue. */
-export interface ProductSummary { _id: string; name: string; slug: string; image: string; category: string; price: number; varies: boolean; soldOut: boolean }
+export interface ProductSummary { _id: string; name: string; slug: string; image: string; category: string; price: number; varies: boolean; soldOut: boolean; donation?: boolean }
 export interface Heading { blockId: string; anchor: string; level: number; text: string }
 
 export interface RenderContext {

@@ -72,3 +72,14 @@ export async function closeSession(store: Store, req: FastifyRequest, reply: Fas
   if (req.sessionId) await store.sessions.deleteOne({ _id: req.sessionId });
   reply.clearCookie(COOKIE, { path: '/' });
 }
+
+/**
+ * Écrans de la porte (remise, présences). Le niveau « lecture » est au-dessus de « porte » mais ne voit pas les noms
+ * qui s'y affichent : il est refusé.
+ */
+export const door = {
+  config: { access: 'porte' as const },
+  preHandler: async (req: FastifyRequest) => {
+    if (req.user!.role === 'lecture') throw new HttpError(403, 'Cette action demande le niveau « {role} »', undefined, (t) => ({ role: t(ROLE_LABELS.ecriture) }));
+  },
+};
