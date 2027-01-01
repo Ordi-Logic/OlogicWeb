@@ -3,6 +3,7 @@ import { AI_DEFAULT_MODEL, AI_PROVIDER_LABELS, AI_PROVIDERS, AI_SHARE_ROLES, ROL
 import { api, useAction, useApi } from '../api';
 import { Button, confirmAction, Field, Loader, Modal, NumberField, SelectField, showError, TextField, Toggle, toast } from '../ui';
 import { tr, trx } from '../i18n';
+import { useFormDialog } from './Unsaved';
 
 type Person = { _id: string; name: string; roles: Role[] };
 const BLANK: AiConfigInput = { name: '', provider: 'anthropic', model: AI_DEFAULT_MODEL, baseUrl: '', apiKey: '', share: { userIds: [], roles: [] }, monthlyLimit: 0 };
@@ -46,8 +47,9 @@ function ConfigForm({ config, onClose }: { config: AiConfigView | null; onClose:
   const flip = <T,>(list: T[], v: T, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
   const isShared = d.share.userIds.length + d.share.roles.length > 0;
   const submit = () => save.mutate({ ...d, name: d.name.trim() || trx(AI_PROVIDER_LABELS[d.provider]) }, { onSuccess: () => { toast(tr('Configuration IA enregistrée')); onClose(); }, onError: showError });
+  const { close } = useFormDialog(d, onClose, () => { if (!save.isPending && d.model.trim()) submit(); });
   return (
-    <Modal title={tr('Configuration IA')} onClose={onClose} footer={<><Button onClick={onClose}>{tr('Annuler')}</Button><Button variant="primary" busy={save.isPending} disabled={!d.model.trim()} onClick={submit}>{tr('Enregistrer')}</Button></>}>
+    <Modal title={tr('Configuration IA')} onClose={close} footer={<><Button onClick={close}>{tr('Annuler')}</Button><Button variant="primary" busy={save.isPending} disabled={!d.model.trim()} onClick={submit}>{tr('Enregistrer')}</Button></>}>
       <TextField label={tr('Nom')} value={d.name} placeholder={trx(AI_PROVIDER_LABELS[d.provider])} onChange={(name) => set({ name })} />
       <SelectField label={tr('Fournisseur')} value={d.provider} options={AI_PROVIDERS.map((p) => ({ value: p, label: trx(AI_PROVIDER_LABELS[p]) }))} onChange={(v) => { models.reset(); set({ provider: v as AiProviderKind, model: v === 'anthropic' ? AI_DEFAULT_MODEL : '', baseUrl: '' }); }} />
       {d.provider === 'compatible' && <TextField label={tr('Adresse du serveur')} value={d.baseUrl} placeholder="https://exemple.com/v1" help={tr('Ollama, LM Studio, Mistral, OpenRouter… Un serveur du réseau local doit être permis par AI_ALLOW_PRIVATE_HOSTS dans .env.')} onChange={(baseUrl) => set({ baseUrl })} />}

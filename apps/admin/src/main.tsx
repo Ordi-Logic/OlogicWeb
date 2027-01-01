@@ -4,8 +4,8 @@ import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } f
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { ANY_MODULE, hasRole, type LicenseStatus, type PublicUser, type Role, type Settings } from '@ologic/shared';
-import { api, queryClient, useApi, useMe } from './api';
-import { Button, Empty, Feedback } from './ui';
+import { api, LastUser, queryClient, useApi, useMe, useUser } from './api';
+import { Button, Empty, Feedback, showError } from './ui';
 import { Login, Relogin, Setup } from './pages/Access';
 import { Brand } from './components/Brand';
 import { NavGroup } from './components/NavGroup';
@@ -79,6 +79,7 @@ function Home() {
 
 function Shell() {
   const me = useMe();
+  const user = useUser();
   const { pathname, key } = useLocation();
   const settings = useApi<Settings>('settings', Boolean(me.data));
   const [width, setWidth] = usePanelWidth('sidebar');
@@ -94,7 +95,7 @@ function Shell() {
   const toggleLabel = mini ? tr('Agrandir le menu') : tr('Réduire le menu');
   const logout = async () => {
     if (anyUnsaved() && !(await confirmLeave())) return;
-    await api.post('/api/auth/logout').finally(() => queryClient.resetQueries());
+    await api.post('/api/auth/logout').finally(() => queryClient.resetQueries()).catch(showError);
   };
   return (
     <div className={mini ? 'shell shell-mini' : 'shell'} style={{ '--sidebar-width': width ? `${width}px` : undefined } as CSSProperties}>
@@ -109,7 +110,7 @@ function Shell() {
           <a className="site-link" href="/" target="_blank" rel="noreferrer" title={tip(`${siteName} – ${tr('Voir le site')}`)}>
             {mini ? <><ExternalLink size={17} /><span className="sr">{siteName} {tr('Voir le site')}</span></> : <><strong>{siteName}</strong><span>{tr('Voir le site')} <ExternalLink size={12} /></span></>}
           </a>
-          {navFor(me.data?.roles ?? []).map((g, i) => (
+          {navFor(user?.roles ?? []).map((g, i) => (
             // La première catégorie (Contenu) est ouverte d'office, comme celle de l'écran affiché.
             <NavGroup key={g.title} id={g.items[0]![0]} title={g.title} mini={mini} defaultOpen={i === 0 || g.items.some(([to]) => pathname === to || pathname.startsWith(`${to}/`))}>
               {g.items.map(([to, label, Icon]) => <NavLink key={to} to={to} title={tip(label)}><Icon size={17} />{text(label)}</NavLink>)}
@@ -117,7 +118,7 @@ function Shell() {
           ))}
           <div className="nav-group nav-foot">
             {license.data?.edition === 'community' && <a className="bmc-link" href="https://www.buymeacoffee.com/ordilogicW" target="_blank" rel="noopener noreferrer" title={tip('Buy me a coffee')}><span aria-hidden="true">☕</span>{text('Buy me a coffee')}</a>}
-            <NavLink to="/compte" title={tip(me.data?.name)}><KeyRound size={17} />{text(me.data?.name)}</NavLink>
+            <NavLink to="/compte" title={tip(user?.name)}><KeyRound size={17} />{text(user?.name)}</NavLink>
             <button type="button" title={tip(tr('Se déconnecter'))} onClick={logout}><LogOut size={17} />{text(tr('Se déconnecter'))}</button>
           </div>
         </div>
@@ -130,8 +131,8 @@ function Shell() {
 
 /** Bénévole à la porte : la remise, les présences et son compte, rien d'autre. */
 function DoorShell() {
-  const roles = useMe().data?.roles ?? [];
-  const logout = async () => { await api.post('/api/auth/logout').finally(() => queryClient.resetQueries()); };
+  const roles = useUser()?.roles ?? [];
+  const logout = async () => { await api.post('/api/auth/logout').finally(() => queryClient.resetQueries()).catch(showError); };
   return (
     <div className="door-shell">
       <nav aria-label={tr('Administration')}>
@@ -145,8 +146,8 @@ function DoorShell() {
   );
 }
 function Layout() {
-  const me = useMe();
-  return me.data && doorOnly(me.data.roles) ? <DoorShell /> : <Shell />;
+  const user = useUser();
+  return user && doorOnly(user.roles) ? <DoorShell /> : <Shell />;
 }
 
 function Root() {
@@ -168,18 +169,19 @@ function Guard() {
   if (me.data?.roles.includes('membre'))
     return <Empty>{tr('Votre compte n\'a pas accès à l\'administration.')}<a className="btn" href="/espace-membre">{tr('Aller à mon espace membre')}</a></Empty>;
   if (!me.data && !last) return <Login />;
-  const roles = (me.data ?? last)!.roles;
+  const user = (me.data ?? last)!;
+  const roles = user.roles;
   const door = doorOnly(roles);
   if (door) {
     const allowed = [hasRole(roles, 'remise') && 'porte', hasRole(roles, 'presences') && 'presences', 'compte'].filter(Boolean) as string[];
     if (!allowed.includes(pathname.split('/')[1]!)) return <Navigate to={`/${allowed[0]}`} replace />;
   }
   return (
-    <>
+    <LastUser value={last}>
       <Suspense fallback={<p className="loading">{tr('Chargement…')}</p>}><Outlet /></Suspense>
-      {me.data && !door && <Assistant key={me.data._id} />}
+      {!door && <Assistant key={user._id} />}
       {!me.data && last && <Relogin user={last} />}
-    </>
+    </LastUser>
   );
 }
 function Crash() {

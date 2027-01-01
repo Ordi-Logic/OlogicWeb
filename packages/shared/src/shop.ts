@@ -175,6 +175,8 @@ export const zShopSettings = z.object({
   offlineMethods: z.array(zOfflineMethod).max(6).default([]),
   notifyEmail: z.union([z.literal(''), z.string().trim().pipe(z.email('Adresse courriel invalide'))]).default(''),
   business: zBusiness.prefault({}),
+  /** Dernier enregistrement : refuse d'écraser ce qu'une autre personne a changé entre-temps. */
+  updatedAt: z.string().max(40).optional(),
   translations: z
     .partialRecord(
       z.enum(LANGS),

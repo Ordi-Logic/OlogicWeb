@@ -1,6 +1,7 @@
 import type { AiEvent, Lang, Page } from '@ologic/shared';
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasRole, type PublicUser, type Role } from '@ologic/shared';
+import { createContext, useContext } from 'react';
 import { lang, tr } from './i18n';
 
 export interface ErrorDetails { version?: number; totp?: boolean; updatedAt?: string }
@@ -19,7 +20,14 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   } catch {
     throw new ApiError(0, tr('Le serveur ne répond pas. Vérifiez votre connexion.'));
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string; details?: ErrorDetails };
+  let data: { error?: string; details?: ErrorDetails };
+  try {
+    data = await res.json();
+  } catch {
+    // Une réponse coupée ou illisible n'est pas un succès.
+    if (res.ok) throw new ApiError(res.status, tr('La réponse du serveur est illisible. Réessayez.'));
+    data = {};
+  }
   if (!res.ok) {
     // Session expirée : l'écran de connexion prend le relais.
     if (res.status === 401 && !url.startsWith('/api/auth')) void queryClient.invalidateQueries({ queryKey: ['me'] });
@@ -29,7 +37,12 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 }
 /** Envoie une demande à l'assistant et suit sa réponse, événement par événement. */
 export async function streamAi(url: string, body: unknown, onEvent: (e: AiEvent) => void, signal: AbortSignal): Promise<void> {
-  const res = await fetch(url, { method: 'POST', body: JSON.stringify(body), headers: { 'accept-language': lang, 'content-type': 'application/json' }, signal });
+  // Une coupure du réseau ne doit pas afficher le message brut du navigateur; un arrêt demandé reste un arrêt.
+  const offline = (e: unknown): never => {
+    if (signal.aborted) throw e;
+    throw new ApiError(0, tr('Le serveur ne répond pas. Vérifiez votre connexion.'));
+  };
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify(body), headers: { 'accept-language': lang, 'content-type': 'application/json' }, signal }).catch(offline);
   if (!res.ok) {
     if (res.status === 401) void queryClient.invalidateQueries({ queryKey: ['me'] });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -37,13 +50,21 @@ export async function streamAi(url: string, body: unknown, onEvent: (e: AiEvent)
   }
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
+  let complete = false;
   for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return;
+    const { value, done } = await reader.read().catch(offline);
+    if (done) break;
     const parts = (buffer + value).split('\n\n');
     buffer = parts.pop()!;
-    for (const part of parts) if (part.startsWith('data: ')) onEvent(JSON.parse(part.slice(6)) as AiEvent);
+    for (const part of parts) {
+      if (!part.startsWith('data: ')) continue;
+      const event = JSON.parse(part.slice(6)) as AiEvent;
+      complete ||= event.type === 'done';
+      onEvent(event);
+    }
   }
+  // Le serveur termine toujours par « done » : sans lui, la réponse a été coupée.
+  if (!complete) throw new ApiError(0, tr('La réponse de l’assistant a été interrompue.'));
 }
 
 export const api = {
@@ -69,7 +90,14 @@ export function useAction<A, R>(fn: (arg: A) => Promise<R>, ...refresh: string[]
 }
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api.get<{ user: PublicUser | null }>('/api/auth/me').then((r) => r.user), staleTime: 60_000 });
-export function useCan(role: Role | readonly Role[]): boolean {
+/** La dernière personne connectée, fournie par la garde : si la session expire, l'écran garde ses droits derrière la reconnexion. */
+export const LastUser = createContext<PublicUser | null>(null);
+export function useUser(): PublicUser | null {
   const { data } = useMe();
-  return data ? hasRole(data.roles, role) : false;
+  const last = useContext(LastUser);
+  return data ?? last;
+}
+export function useCan(role: Role | readonly Role[]): boolean {
+  const user = useUser();
+  return user ? hasRole(user.roles, role) : false;
 }

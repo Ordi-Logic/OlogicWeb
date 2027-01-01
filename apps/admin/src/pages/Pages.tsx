@@ -5,6 +5,7 @@ import { slugify, ZONE_KINDS, type Page, type Settings, type Template, type Zone
 import { api, useAction, useApi, useCan, type PageSummary } from '../api';
 import { Button, confirmAction, download, Field, fmtDate, Loader, Modal, PageHead, showError, TextField, toast } from '../ui';
 import { OtherVersion, useSecondLang } from '../components/Translations';
+import { useFormDialog } from '../components/Unsaved';
 import { tr, trx } from '../i18n';
 
 /** Croquis d'un modèle, dessiné d'après sa vraie grille. */
@@ -28,9 +29,12 @@ function NewPage({ onClose }: { onClose: () => void }) {
   const [slug, setSlug] = useState<string | null>(null);
   const [templateId, setTemplate] = useState('modele-vierge');
   const create = useAction(() => api.post<Page>('/api/pages', { title, slug: slug ?? '', templateId }), 'pages');
-  const go = () => create.mutate(undefined, { onSuccess: (p) => navigate(`/pages/${p._id}`), onError: showError });
+  const go = () => {
+    if (!create.isPending && title.trim()) create.mutate(undefined, { onSuccess: (p) => { forget(); void navigate(`/pages/${p._id}`); }, onError: showError });
+  };
+  const { close, forget } = useFormDialog([title, slug, templateId], onClose, go);
   return (
-    <Modal title={tr('Nouvelle page')} wide onClose={onClose} footer={<><Button onClick={onClose}>{tr('Annuler')}</Button><Button variant="primary" busy={create.isPending} disabled={!title.trim()} onClick={go}>{tr('Créer la page')}</Button></>}>
+    <Modal title={tr('Nouvelle page')} wide onClose={close} footer={<><Button onClick={close}>{tr('Annuler')}</Button><Button variant="primary" busy={create.isPending} disabled={!title.trim()} onClick={go}>{tr('Créer la page')}</Button></>}>
       <div className="two">
         <TextField label={tr('Titre')} autoFocus value={title} onChange={setTitle} />
         <Field label={tr('Adresse')}>{(id) => <div className="row"><span className="prefix">/</span><input id={id} value={slug ?? slugify(title)} onChange={(e) => setSlug(e.target.value)} /></div>}</Field>

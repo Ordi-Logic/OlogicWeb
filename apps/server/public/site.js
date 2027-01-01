@@ -513,22 +513,43 @@ document.addEventListener('submit', async (e) => {
     status.textContent = text;
   };
   button.disabled = true;
+  // En quittant la page, le bouton reste désactivé : un second clic enverrait deux fois.
+  let leaving = false;
+  // Une réponse qui n'est pas du JSON (envoi trop gros, serveur en panne) n'est pas une coupure du réseau.
+  const read = async (res) => {
+    try {
+      return await res.json();
+    } catch {
+      show('error', res.status === 413
+        ? say('Votre envoi est trop volumineux.', 'Your submission is too large.')
+        : say(`Le serveur a rencontré un problème (erreur ${res.status}). Réessayez plus tard.`, `The server ran into a problem (error ${res.status}). Try again later.`));
+      return null;
+    }
+  };
   try {
     const data = new URLSearchParams(new FormData(form));
     if (form.dataset.captcha) {
       show('', say('Vérification anti-robot…', 'Anti-robot check…'));
       const challenge = await fetch(form.dataset.captcha, { headers: { accept: 'application/json' } });
-      const task = await challenge.json();
+      const task = await read(challenge);
+      if (!task) return;
       if (!challenge.ok) return show('error', task.error);
       data.set('_captcha', await solve(task));
     }
     const res = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body: data });
-    const body = await res.json();
+    const body = await read(res);
+    if (!body) return;
     if (res.ok) {
       // Un vote change ce que la page montre.
-      if (body.reload) return location.reload();
+      if (body.reload) {
+        leaving = true;
+        return location.reload();
+      }
       // La commande a sa propre page.
-      if (body.redirect) return location.assign(body.redirect);
+      if (body.redirect) {
+        leaving = true;
+        return location.assign(body.redirect);
+      }
       form.reset();
       show('ok', body.message);
     } else {
@@ -543,6 +564,10 @@ document.addEventListener('submit', async (e) => {
   } catch {
     show('error', say("L'envoi a échoué. Vérifiez votre connexion et réessayez.", 'Sending failed. Check your connection and try again.'));
   } finally {
-    button.disabled = false;
+    button.disabled = leaving;
   }
+});
+// Revenir en arrière rend la page telle quelle : le bouton redevient utilisable.
+addEventListener('pageshow', (e) => {
+  if (e.persisted) document.querySelectorAll('.ol-form [type=submit]').forEach((b) => (b.disabled = false));
 });

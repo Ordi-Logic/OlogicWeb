@@ -35,8 +35,15 @@ export function registerShopAdmin(app: FastifyInstance, store: Store, env: Env, 
   /* ---------- Réglages ---------- */
   app.get('/api/shop/settings', read, () => shop.settings());
   app.put('/api/shop/settings', pro, async (req) => {
-    const next = zShopSettings.parse(req.body);
-    await store.shopSettings.replaceOne({ _id: 'shop' }, { _id: 'shop', ...next }, { upsert: true });
+    const sent = zShopSettings.parse(req.body);
+    const stale = (updatedAt: unknown) => new HttpError(409, 'Ce contenu a été modifié depuis son ouverture', { updatedAt });
+    const stamp = (await store.shopSettings.findOne({ _id: 'shop' }))?.updatedAt;
+    // Un client qui n'envoie pas `updatedAt` n'est pas contrôlé.
+    if (sent.updatedAt && stamp && sent.updatedAt !== stamp) throw stale(stamp);
+    const next = { ...sent, updatedAt: new Date().toISOString() };
+    const guard = sent.updatedAt && stamp;
+    const { matchedCount } = await store.shopSettings.replaceOne(guard ? { _id: 'shop', updatedAt: stamp } : { _id: 'shop' }, { _id: 'shop', ...next }, { upsert: !guard });
+    if (guard && !matchedCount) throw stale((await store.shopSettings.findOne({ _id: 'shop' }))?.updatedAt);
     return next;
   });
 

@@ -43,6 +43,17 @@ describe('présences', () => {
     expect((await sheet(a._id)).activity.present).toBe(3);
   });
 
+  it('ajoute une personne à la fois sans perdre celles d’une autre porte', async () => {
+    const a = await activity({ maxPersons: 3 });
+    const group = await register(a._id, { persons: 3 });
+    const add = (n: number) => t.admin('PUT', `/api/attendance/${a._id}/${group._id}`, { add: n });
+    const both = await Promise.all([add(1), add(1)]);
+    expect(both.map((r) => r.body.attended).sort()).toEqual([1, 2]);
+    expect((await add(5)).body.attended).toBe(3);
+    expect((await add(-9)).body.attended).toBe(0);
+    expect((await t.admin('PUT', `/api/attendance/${a._id}/${group._id}`, {})).status).toBe(400);
+  });
+
   it('n’ajoute personne avant le jour de l’activité', async () => {
     const a = await activity({ date: '2099-01-01' });
     expect((await t.admin('POST', `/api/attendance/${a._id}`, { name: 'Tôt' })).status).toBe(409);

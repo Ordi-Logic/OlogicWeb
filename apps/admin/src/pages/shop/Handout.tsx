@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatMoney, type HandoutLine, type HandoutOrder } from '@ologic/shared';
 import { api, queryClient, useAction, useApi } from '../../api';
-import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, SelectField, showError, TextField, toast } from '../../ui';
+import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, SelectField, showError, TextField, toast, Stale } from '../../ui';
 import { showValue } from '../../components/FormFields';
 import { locale, tr } from '../../i18n';
 
@@ -74,6 +74,7 @@ export function Handout() {
   return (
     <div className="door">
       <PageHead title={tr('Remise')} />
+      <Stale query={list} />
       <Loader query={list}>
         {() => {
           const orders = list.data!;
@@ -110,6 +111,7 @@ export function HandoutDetail() {
   return (
     <div className="door">
       <PageHead title={tr('Remise')}><Link className="btn" to="/porte">{tr('Toutes les commandes')}</Link></PageHead>
+      <Stale query={order} />
       <Loader query={order}>{() => (order.data!.lines.length ? <OrderCard order={order.data!} /> : <Empty>{tr('Cette commande n’a rien à remettre.')}</Empty>)}</Loader>
     </div>
   );

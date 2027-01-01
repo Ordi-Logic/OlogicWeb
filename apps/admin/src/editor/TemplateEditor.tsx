@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { BlockTemplate } from '@ologic/shared';
 import { api, useApi, useCan } from '../api';
-import { Button, Empty, showError, toast } from '../ui';
+import { Button, LoadError, showError, toast } from '../ui';
 import { Canvas, handleKey } from './Canvas';
 import { Inspector } from './Inspector';
 import { Palette } from './Palette';
@@ -45,10 +45,18 @@ export default function TemplateEditor() {
   }, [base.data, template?.fields]);
   const { ctx, errors } = useRenderContext(plain, content);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api.get<BlockTemplate>(`/api/blockTemplates/${id}`).then((t) => { loadTemplate(t); setLink(t); setLoaded(id); }).catch(setError);
-    return () => useEditor.setState({ template: null, savedTemplate: null });
-  }, [id]);
+    let stale = false;
+    setError(null);
+    api.get<BlockTemplate>(`/api/blockTemplates/${id}`)
+      .then((t) => { if (stale) return; loadTemplate(t); setLink(t); setLoaded(id); })
+      .catch((e: Error) => { if (!stale) setError(e); });
+    return () => {
+      stale = true;
+      useEditor.setState({ template: null, savedTemplate: null });
+    };
+  }, [id, attempt]);
   useEffect(() => {
     if (!canEdit) return;
     window.addEventListener('keydown', handleKey);
@@ -73,7 +81,8 @@ export default function TemplateEditor() {
 
   useUnsaved(canEdit && dirty, () => { if (!saving && useEditor.getState().template?.name.trim()) void save(); });
 
-  if (error) return <Empty>{error.message}</Empty>;
+  if (error) return <LoadError error={error} retry={() => setAttempt((n) => n + 1)} />;
+  if (base.error && !base.data) return <LoadError error={base.error} retry={base.refetch} />;
   if (loaded !== id || !template || !ctx || !base.data) return <p className="loading">{tr('Chargement de l\'éditeur…')}</p>;
 
   return (

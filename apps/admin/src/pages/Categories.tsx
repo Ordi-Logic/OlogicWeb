@@ -9,11 +9,12 @@ import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
 
 function CategoryForm({ category, all, count, canEdit }: { category: Category; all: Category[]; count: number; canEdit: boolean }) {
   const { d, setD, dirty, rev, saved, reload } = useDraft(category);
-  const save = useAction((c: Category) => api.put<Category>(`/api/categories/${c._id}`, c), 'categories', 'editor');
+  // Le message part de la mutation : changer de catégorie parente remonte le formulaire.
+  const save = useAction((c: Category) => api.put<Category>(`/api/categories/${c._id}`, c).then((r) => { toast(tr('Catégorie enregistrée')); return r; }), 'categories', 'editor');
   const remove = useAction((id: string) => api.del(`/api/categories/${id}`), 'categories', 'posts', 'editor');
   const submit = (updatedAt = d.updatedAt) => {
     if (!canEdit || save.isPending || !d.name.trim()) return;
-    save.mutate({ ...d, updatedAt }, { onSuccess: (c) => { saved(c, d); toast(tr('Catégorie enregistrée')); }, onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Category>(`/api/categories/${category._id}`))) });
+    save.mutate({ ...d, updatedAt }, { onSuccess: (c) => saved(c, d), onError: (e) => void saveFailed(e, submit, async () => reload(await api.get<Category>(`/api/categories/${category._id}`))) });
   };
   useUnsaved(dirty, () => submit());
   const hasChildren = all.some((c) => c.parentId === category._id);

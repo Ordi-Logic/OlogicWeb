@@ -1254,4 +1254,7 @@ export const admin = {
   "Niveau": "Level",
   "Pour les afficher sur le site, ajoutez un bloc Activité, ou choisissez « Activités » comme origine d’un bloc Agenda.": "To show them on the site, add an Activity block, or choose “Activities” as the source of an Events block.",
   "Facultative. Les blocs Agenda et Activité peuvent filtrer dessus.": "Optional. Events and Activity blocks can filter on it.",
+  "La réponse du serveur est illisible. Réessayez.": "The server response could not be read. Try again.",
+  "La réponse de l’assistant a été interrompue.": "The assistant’s reply was interrupted.",
+  "La liste n’est plus à jour : le serveur ne répond pas.": "This list is out of date: the server is not responding.",
 };

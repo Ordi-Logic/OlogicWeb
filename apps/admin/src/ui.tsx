@@ -45,13 +45,23 @@ export const Toggle = ({ label, checked, onChange, disabled }: { label: string; 
   <label className="toggle"><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /> {label}</label>
 );
 export function NumberField({ label, value, onChange, min, max, help }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; help?: ReactNode }) {
+  // Le texte en cours de frappe : borner à chaque touche empêcherait de taper « 500 » quand le minimum est 160.
+  const [text, setText] = useState<string | null>(null);
+  const parse = (raw: string) => (raw === '' || !Number.isFinite(Number(raw)) ? null : Math.round(Number(raw)));
+  const clamp = (n: number) => Math.min(max ?? n, Math.max(min ?? n, n));
   return (
     <Field label={label} help={help}>
       {(id) => (
-        <input id={id} type="number" min={min} max={max} value={value}
+        <input id={id} type="number" min={min} max={max} value={text ?? value}
           onChange={(e) => {
-            const n = Math.round(Number(e.target.value));
-            if (e.target.value !== '' && Number.isFinite(n)) onChange(Math.min(max ?? n, Math.max(min ?? n, n)));
+            setText(e.target.value);
+            const n = parse(e.target.value);
+            if (n !== null && n === clamp(n)) onChange(n);
+          }}
+          onBlur={() => {
+            const n = text === null ? null : parse(text);
+            if (n !== null && clamp(n) !== value) onChange(clamp(n));
+            setText(null);
           }} />
       )}
     </Field>
@@ -65,7 +75,9 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     if (!d.open) d.showModal();
   }, []);
   return (
-    <dialog ref={ref} className={wide ? 'modal modal-wide' : 'modal'} aria-label={title} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={wide ? 'modal modal-wide' : 'modal'} aria-label={title} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}
+      // Après quelques Échap de suite, le navigateur ferme sans demander : la fenêtre est rouverte, et `onClose` décide.
+      onClose={(e) => { if (e.target !== ref.current || ref.current.open || !ref.current.isConnected) return; ref.current.showModal(); onClose(); }}>
       <div className="modal-box">
         <header><h2>{title}</h2><Button variant="ghost" icon={<X size={18} />} aria-label={tr('Fermer')} onClick={onClose} /></header>
         <div className="modal-body">{children}</div>
@@ -131,6 +143,13 @@ export function Loader({ query, children }: { query: { isPending: boolean; error
   if (query.isPending) return <p className="loading">{tr('Chargement…')}</p>;
   return <>{children()}</>;
 }
+/** Écran rafraîchi tout seul : prévient quand ce qui est affiché ne suit plus (serveur muet ou hors ligne). */
+export const Stale = ({ query }: { query: { isError: boolean; fetchStatus: string; data?: unknown } }) =>
+  query.data !== undefined && (query.isError || query.fetchStatus === 'paused')
+    ? <p className="door-alert" role="alert">{tr('La liste n’est plus à jour : le serveur ne répond pas.')}</p>
+    : null;
+/** Chargement impossible : le message, et de quoi recommencer. */
+export const LoadError = ({ error, retry }: { error: Error; retry: () => unknown }) => <Empty>{error.message}<Button onClick={() => void retry()}>{tr('Réessayer')}</Button></Empty>;
 export const fmtDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const fmtSize = (n: number) => (n < 1024 ? tr('{n} o', { n }) : n < 1048576 ? tr('{n} Ko', { n: Math.round(n / 1024) }) : tr('{n} Mo', { n: (n / 1048576).toFixed(1) }));
 export const moveItem = <T,>(list: T[], from: number, by: number): T[] => {

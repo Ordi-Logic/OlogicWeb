@@ -98,6 +98,8 @@ export function FormResponses() {
   const [page, setPage] = useState(1);
   const form = useApi<Form>(`forms/${id}`);
   const list = useApi<Submissions>(`forms/${id}/submissions?page=${page}`);
+  // La dernière réponse de la page vient d'être supprimée.
+  if (page > 1 && list.data?.items.length === 0) setPage(page - 1);
   const remove = useAction((s: string) => api.del(`/api/submissions/${s}`), 'forms');
   return (
     <>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { sideOf, zSlug, type Content, type Page } from '@ologic/shared';
 import { api, ApiError, useApi, useCan } from '../api';
-import { Button, confirmAction, download, Empty, Modal, showError, TextField, toast } from '../ui';
+import { Button, confirmAction, download, LoadError, Modal, showError, TextField, toast } from '../ui';
 import { Canvas, handleKey } from './Canvas';
 import { InsertTemplate } from './InsertTemplate';
 import { Inspector } from './Inspector';
@@ -26,7 +26,8 @@ function useAutosave(id: string, enabled: boolean) {
   const { content, slug, saved } = useEditor();
 
   const save = useCallback(async (force?: number): Promise<boolean> => {
-    if (running.current) await running.current;
+    // Plusieurs appels peuvent attendre : chacun repart après le précédent, avec la version à jour.
+    while (running.current) await running.current;
     const s = useEditor.getState();
     if (!isDirty(s) && force === undefined) return true;
     if (!zSlug.safeParse(s.slug).success) {
@@ -88,8 +89,20 @@ export default function Editor() {
   const { state, setState, save } = useAutosave(id, canEdit && page?._id === id);
   const { ctx, errors } = useRenderContext(base.data, content);
 
-  const reload = useCallback(() => api.get<Page>(`/api/pages/${id}`).then((p) => { loadPage(p); setState({ status: 'saved' }); }).catch(setError), [id, setState]);
-  useEffect(() => { void reload(); }, [reload]);
+  // La page demandée : la réponse à une demande dépassée est ignorée.
+  const wanted = useRef(id);
+  const reload = useCallback(() => {
+    setError(null);
+    return api.get<Page>(`/api/pages/${id}`)
+      .then((p) => { if (wanted.current !== id) return; loadPage(p); setState({ status: 'saved' }); })
+      .catch((e: Error) => {
+        if (wanted.current !== id) return;
+        // Une page déjà affichée le reste.
+        if (useEditor.getState().page?._id === id) showError(e);
+        else setError(e);
+      });
+  }, [id, setState]);
+  useEffect(() => { wanted.current = id; void reload(); }, [reload, id]);
   useEffect(() => {
     if (!canEdit) return;
     window.addEventListener('keydown', handleKey);
@@ -126,7 +139,8 @@ export default function Editor() {
     await api.post(`/api/pages/${id}/${path}`, { version: useEditor.getState().version }).then(reload).then(() => toast(message)).catch(showError);
   };
 
-  if (error) return <Empty>{error.message}</Empty>;
+  if (error) return <LoadError error={error} retry={reload} />;
+  if (base.error && !base.data) return <LoadError error={base.error} retry={base.refetch} />;
   if (!page || page._id !== id || !ctx || !base.data) return <p className="loading">{tr('Chargement de l\'éditeur…')}</p>;
   const label = { saved: tr('Brouillon enregistré'), dirty: tr('Modifications en cours'), saving: tr('Enregistrement…'), error: tr('Non enregistré'), conflict: tr('Conflit') }[state.status];
 

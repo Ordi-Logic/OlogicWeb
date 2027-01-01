@@ -4,6 +4,7 @@ import type { Promo } from '@ologic/shared';
 import { api, useAction, useApi, useCan } from '../../api';
 import { Button, confirmAction, Empty, Loader, Modal, NumberField, PageHead, SelectField, showError, TextField, Toggle } from '../../ui';
 import { ProNotice, useLocked } from '../../components/ProNotice';
+import { useFormDialog } from '../../components/Unsaved';
 import { tr } from '../../i18n';
 import { MoneyField, useMoney } from './common';
 
@@ -13,9 +14,13 @@ const EMPTY: Draft = { code: '', type: 'percent', value: 10, startDate: '', endD
 function PromoDialog({ promo, onClose }: { promo: Draft; onClose: () => void }) {
   const [d, setD] = useState(promo);
   const save = useAction((p: Draft) => (p._id ? api.put<Promo>(`/api/promos/${p._id}`, p) : api.post<Promo>('/api/promos', p)), 'promos');
+  const submit = () => {
+    if (!save.isPending) save.mutate(d, { onSuccess: onClose, onError: showError });
+  };
+  const { close } = useFormDialog(d, onClose, submit);
   return (
-    <Modal title={promo._id ? promo.code : tr('Nouveau code promo')} onClose={onClose}
-      footer={<Button variant="primary" busy={save.isPending} onClick={() => save.mutate(d, { onSuccess: onClose, onError: showError })}>{tr('Enregistrer')}</Button>}>
+    <Modal title={promo._id ? promo.code : tr('Nouveau code promo')} onClose={close}
+      footer={<Button variant="primary" busy={save.isPending} onClick={submit}>{tr('Enregistrer')}</Button>}>
       <TextField label={tr('Code')} value={d.code} onChange={(code) => setD({ ...d, code: code.toUpperCase() })} />
       <SelectField label={tr('Type de rabais')} value={d.type} options={[{ value: 'percent', label: tr('Pourcentage') }, { value: 'amount', label: tr('Montant') }]} onChange={(type) => setD({ ...d, type: type as Promo['type'], value: type === 'percent' ? 10 : 500 })} />
       {d.type === 'percent'

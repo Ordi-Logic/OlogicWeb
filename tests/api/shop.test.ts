@@ -310,6 +310,18 @@ describe('paiements en ligne', () => {
     expect(paid.history.map((h: { status: string }) => h.status)).toEqual(['pending', 'paid']);
   });
 
+  it('refuse d’écraser des réglages changés depuis leur ouverture', async () => {
+    const opened = (await t.admin('GET', '/api/shop/settings')).body;
+    const first = await t.admin('PUT', '/api/shop/settings', { ...opened, title: 'Première' });
+    expect(first.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 5));
+    const second = await t.admin('PUT', '/api/shop/settings', { ...first.body, title: 'Deuxième' });
+    const stale = await t.admin('PUT', '/api/shop/settings', { ...first.body, title: 'Périmée' });
+    expect(stale.status).toBe(409);
+    expect(stale.body.details.updatedAt).toBe(second.body.updatedAt);
+    expect((await t.admin('PUT', '/api/shop/settings', { ...second.body, title: opened.title })).status).toBe(200);
+  });
+
   it('garde la trace d’un second paiement d’une commande payée, une seule fois', async () => {
     const { b, path, order: o } = await order(await product(), { payment: 'stripe' });
     const id = String((await b('GET', `${path}/payer`)).headers.location).split('/').at(-1)!;

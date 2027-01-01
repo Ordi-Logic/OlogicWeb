@@ -153,6 +153,8 @@ function SectionTools({ section }: { section: Section }) {
 export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void; target: EventTarget | null }) {
   const el = e.target as HTMLElement | null;
   if (el?.closest?.('input,textarea,select,[contenteditable=true],.cm-editor')) return;
+  // Une fenêtre est ouverte : les touches ne doivent rien changer derrière elle.
+  if (document.querySelector('dialog[open]')) return;
   const { selection, device } = useEditor.getState();
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();

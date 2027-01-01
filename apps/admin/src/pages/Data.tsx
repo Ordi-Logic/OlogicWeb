@@ -227,10 +227,11 @@ export function Browser() {
   const [filter, setFilter] = useState('');
   const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
-  const [doc, setDoc] = useState<{ id: string | null; text: string } | null>(null);
+  const [doc, setDoc] = useState<{ id: string | null; text: string; initial: string } | null>(null);
   const [newName, setNewName] = useState<string | null>(null);
   const known = collections.data?.find((c) => c.name === name);
   const docs = useApi<DbPage>(`db/${name}?page=${page}&filter=${encodeURIComponent(applied)}`, Boolean(known));
+  if (page > 1 && docs.data?.docs.length === 0) setPage(page - 1);
   const write = useAction(({ method, id, text }: { method: 'post' | 'put' | 'del'; id?: string; text?: string }) => {
     const url = `/api/db/${name}${id ? `?id=${encodeURIComponent(id)}` : ''}`;
     return method === 'del' ? api.del(url) : api[method](url, { doc: text });
@@ -238,6 +239,13 @@ export function Browser() {
   const go = (n: string) => { setPage(1); setFilter(''); setApplied(''); navigate(`/base/${n}`); };
   const done = (message: string) => ({ onSuccess: () => { toast(message); setDoc(null); }, onError: showError });
   const readOnly = known?.readOnly ?? null;
+  const open = (id: string | null, text: string) => setDoc({ id, text, initial: text });
+  const changed = !readOnly && doc !== null && doc.text !== doc.initial;
+  const submit = () => {
+    if (doc && !readOnly && !write.isPending) write.mutate(doc.id ? { method: 'put', id: doc.id, text: doc.text } : { method: 'post', text: doc.text }, done(tr('Document enregistré')));
+  };
+  useUnsaved(changed, submit);
+  const closeDoc = () => void discard(changed, () => setDoc(null));
   return (
     <>
       <PageHead title={tr('Base de données')} intro={tr('Accès direct aux documents. Une erreur ici peut casser le site : faites d\'abord une sauvegarde.')} />
@@ -247,18 +255,18 @@ export function Browser() {
           <Button icon={<Plus size={14} />} onClick={() => setNewName('')}>{tr('Nouvelle collection')}</Button>
         </nav>
         <div>
-          {!name || (!known && collections.data) ? <Empty>{name ? tr('Cette collection est vide. Ajoutez un premier document pour la créer.') : tr('Choisissez une collection.')}{name && <Button onClick={() => setDoc({ id: null, text: '{\n  \n}' })}>{tr('Ajouter un document')}</Button>}</Empty> : (
+          {!name || (!known && collections.data) ? <Empty>{name ? tr('Cette collection est vide. Ajoutez un premier document pour la créer.') : tr('Choisissez une collection.')}{name && <Button onClick={() => open(null, '{\n  \n}')}>{tr('Ajouter un document')}</Button>}</Empty> : (
             <>
               <form className="row" onSubmit={(e) => { e.preventDefault(); setPage(1); setApplied(filter); }}>
                 <input aria-label={tr('Filtre')} placeholder={tr('Filtre, ex. : {"slug":"accueil"}')} value={filter} onChange={(e) => setFilter(e.target.value)} />
                 <Button type="submit">{tr('Filtrer')}</Button>
-                {!readOnly && name !== 'settings' && <Button icon={<Plus size={15} />} onClick={() => setDoc({ id: null, text: '{\n  \n}' })}>{tr('Ajouter')}</Button>}
+                {!readOnly && name !== 'settings' && <Button icon={<Plus size={15} />} onClick={() => open(null, '{\n  \n}')}>{tr('Ajouter')}</Button>}
               </form>
               {readOnly && <p className="hint">{tr('Lecture seule.')} {readOnly}.</p>}
               <Loader query={docs}>
                 {() => docs.data!.docs.length ? (
                   <>
-                    <ul className="docs">{docs.data!.docs.map((d) => <li key={JSON.stringify(d._id)}><button type="button" onClick={() => setDoc({ id: JSON.stringify(d._id), text: JSON.stringify(d, null, 2) })}><code>{typeof d._id === 'string' ? d._id : JSON.stringify(d._id)}</code><span>{JSON.stringify(d).slice(0, 220)}</span></button></li>)}</ul>
+                    <ul className="docs">{docs.data!.docs.map((d) => <li key={JSON.stringify(d._id)}><button type="button" onClick={() => open(JSON.stringify(d._id), JSON.stringify(d, null, 2))}><code>{typeof d._id === 'string' ? d._id : JSON.stringify(d._id)}</code><span>{JSON.stringify(d).slice(0, 220)}</span></button></li>)}</ul>
                     <Pager page={page} total={docs.data!.total} size={docs.data!.pageSize} onChange={setPage} />
                   </>
                 ) : <Empty>{tr('Aucun document.')}</Empty>}
@@ -269,10 +277,10 @@ export function Browser() {
       </div>
       {newName !== null && <Modal title={tr('Nouvelle collection')} onClose={() => setNewName(null)} footer={<Button variant="primary" disabled={!/^[A-Za-z][\w.-]*$/.test(newName)} onClick={() => { go(newName); setNewName(null); }}>{tr('Continuer')}</Button>}><TextField label={tr('Nom')} value={newName} help={tr('Lettres, chiffres, point, tiret et _. La collection est créée avec son premier document.')} onChange={setNewName} /></Modal>}
       {doc && (
-        <Modal wide title={doc.id ? tr('Document') : tr('Nouveau document')} onClose={() => setDoc(null)} footer={!readOnly && (
+        <Modal wide title={doc.id ? tr('Document') : tr('Nouveau document')} onClose={closeDoc} footer={!readOnly && (
           <>
             {doc.id && name !== 'settings' && <Button variant="danger" onClick={async () => { if (await confirmAction({ title: tr('Supprimer ce document?'), text: tr('Le document {id} de « {name} » sera supprimé définitivement.', { id: doc.id ?? '', name: name ?? '' }), action: tr('Supprimer'), danger: true })) write.mutate({ method: 'del', id: doc.id! }, done(tr('Document supprimé'))); }}>{tr('Supprimer')}</Button>}
-            <Button variant="primary" busy={write.isPending} onClick={() => write.mutate(doc.id ? { method: 'put', id: doc.id, text: doc.text } : { method: 'post', text: doc.text }, done(tr('Document enregistré')))}>{tr('Enregistrer')}</Button>
+            <Button variant="primary" busy={write.isPending} onClick={submit}>{tr('Enregistrer')}</Button>
           </>
         )}>
           {known?.managed && <p className="hint">{tr('Collection du système : le document est validé avant l\'enregistrement.')}</p>}

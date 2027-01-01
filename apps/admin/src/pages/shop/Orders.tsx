@@ -52,7 +52,8 @@ function OrderView({ order: o }: { order: Order }) {
   const manager = useCan('boutique');
   const navigate = useNavigate();
   const [tracking, setTracking] = useState(o.tracking);
-  const change = useAction((status: OrderStatus) => api.post<Order>(`/api/orders/${o._id}/status`, { status, tracking }), 'orders');
+  // Le message part de la mutation : au changement de statut, l'écran est remonté avant la fin du rafraîchissement.
+  const change = useAction((status: OrderStatus) => api.post<Order>(`/api/orders/${o._id}/status`, { status, tracking }).then((r) => { toast(tr('Commande mise à jour')); return r; }), 'orders');
   const remove = useAction(() => api.del(`/api/orders/${o._id}`), 'orders');
   const set = async (status: OrderStatus) => {
     if ((status === 'cancelled' || status === 'refunded') && !(await confirmAction({
@@ -60,7 +61,7 @@ function OrderView({ order: o }: { order: Order }) {
       text: status === 'cancelled' ? tr('La commande sera annulée, le stock rendu et le client avisé.') : tr('Faites d’abord le remboursement chez Stripe, PayPal, Square ou votre banque : cette action ne déplace aucun argent.'),
       action: ACTIONS[status], danger: true,
     }))) return;
-    change.mutate(status, { onSuccess: () => toast(tr('Commande mise à jour')), onError: showError });
+    change.mutate(status, { onError: showError });
   };
   return (
     <>
@@ -106,7 +107,7 @@ function OrderView({ order: o }: { order: Order }) {
           {o.shippingMethod && (
             <>
               <TextField label={tr('Numéro de suivi')} value={tracking} help={tr('Envoyé au client quand la commande est marquée expédiée.')} onChange={setTracking} />
-              {tracking !== o.tracking && <Button busy={change.isPending} onClick={() => change.mutate(o.status, { onSuccess: () => toast(tr('Commande mise à jour')), onError: showError })}>{tr('Enregistrer')}</Button>}
+              {tracking !== o.tracking && <Button busy={change.isPending} onClick={() => change.mutate(o.status, { onError: showError })}>{tr('Enregistrer')}</Button>}
             </>
           )}
           {o.handouts && (

@@ -1,5 +1,6 @@
 // Apparence de l'administration (système, claire ou sombre), gardée dans ce navigateur. Sans rapport avec les thèmes du site.
 import { useSyncExternalStore } from 'react';
+import { local } from './storage';
 
 export type AdminTheme = 'system' | 'light' | 'dark';
 const KEY = 'ol-admin-theme';
@@ -7,7 +8,7 @@ const system = matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set<() => void>();
 
 export function storedTheme(): AdminTheme {
-  const value = localStorage.getItem(KEY);
+  const value = local.get(KEY);
   return value === 'light' || value === 'dark' ? value : 'system';
 }
 
@@ -17,7 +18,7 @@ function apply(theme: AdminTheme) {
 }
 
 export function setTheme(theme: AdminTheme) {
-  localStorage.setItem(KEY, theme);
+  local.set(KEY, theme);
   apply(theme);
   listeners.forEach((l) => l());
 }
