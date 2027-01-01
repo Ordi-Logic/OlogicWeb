@@ -1,4 +1,4 @@
-// Désabonnement des courriels aux membres, par le lien signé reçu dans chaque message.
+// Désabonnement des courriels aux membres et de l'infolettre, par le lien signé reçu dans chaque message.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createT } from '@ologic/shared';
 import type { SendView } from '../auth/members';
@@ -41,6 +41,7 @@ export function registerUnsubscribe(app: FastifyInstance, { store, mailings, vie
     const link = await read(req);
     if (!link) return invalid(req, reply);
     await mailings.setOptOut(link.email, true);
+    await store.subscribers.deleteOne({ _id: link.email });
     const t = createT(await pageLang(store, req));
     return view(req, reply, t('Désabonnement'), <p>{t('Vous ne recevrez plus ces messages.')}</p>);
   });

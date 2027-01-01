@@ -7,7 +7,7 @@ import { parsePosition } from '../../packages/blocks/src/map/parse';
 import { parseAmount } from '../../packages/blocks/src/goal';
 import { instantIn } from '../../packages/blocks/src/countdown';
 
-const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', lang: 'fr', base: '', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, headings: [], vars: {}, data: {}, path: '/', today: '2026-06-15', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
+const ctx: RenderContext = { mode: 'public', siteName: 'Site', language: 'fr', lang: 'fr', base: '', pages: [], menus: [], forms: [], posts: [], categories: [], viewer: null, canRegister: false, canSubscribe: false, headings: [], vars: {}, data: {}, path: '/', today: '2026-06-15', url: '', title: 'Site', pageNumber: 1, formSent: '', formError: '' };
 const html = (type: string, props: Record<string, unknown> = {}, extra: Partial<RenderContext> = {}, rows?: Record<string, string>[]) => {
   const def = getBlock(type)!;
   return renderToStaticMarkup(<>{def.render({ props: { ...def.defaults, ...props }, ctx: { ...ctx, ...extra }, blockId: 'b1', rows })}</>);

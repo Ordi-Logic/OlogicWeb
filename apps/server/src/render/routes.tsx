@@ -8,6 +8,7 @@ import { registerSignup } from './signup';
 import { CART_COOKIE, registerShopPages } from './shop';
 import type { Shop } from '../shop/service';
 import { registerUnsubscribe } from './unsubscribe';
+import { registerNewsletter } from './newsletter';
 import { registerPollPages, voterOf } from './poll';
 import { CommentsSection, registerCommentPages } from './comments';
 import { approvedComments } from '../comments';
@@ -35,6 +36,7 @@ import type { License } from '../license';
 
 export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License, shop: Shop, locate: Locate) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
+  const canSubscribe = () => mailings.ready() && license.has('mailings');
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', // Une page avec sondage dépend des témoins de la personne.
     reply.request.user || body.includes('class="ol-poll"') || body.includes('class="ol-cart-link"') ? 'private, no-cache' : 'no-cache').send(body);
 
@@ -80,7 +82,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       footer: zone('footer', zones.footer),
       left: zone('sidebar-left', zones.left),
       right: zone('sidebar-right', zones.right),
-      ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration && license.has('members'), path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+      ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration && license.has('members'), canSubscribe: canSubscribe(), path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
 
@@ -186,6 +188,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   };
   registerMembers(app, { store, env, mailer, mailings, authenticate, view, license });
   registerUnsubscribe(app, { store, mailings, view });
+  registerNewsletter(app, { store, env, mailer, mailings, view, canSubscribe });
   registerSignup(app, { store, env, activities, view, locate });
   registerShopPages(app, {
     store,

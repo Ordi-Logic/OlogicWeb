@@ -23,7 +23,7 @@ export async function freeSlug(store: Store, wanted: string, exceptId = '', lang
   return numberedSlug(store.pages, base, exceptId, lang);
 }
 
-export function registerPages(app: FastifyInstance, store: Store, data: DataService) {
+export function registerPages(app: FastifyInstance, store: Store, data: DataService, canSubscribe: () => boolean) {
   const read = { config: { access: 'lecture' as const } };
   const write = { config: { access: 'web' as const }, bodyLimit: 8 * 1024 * 1024 };
   const find = async (id: string) => {
@@ -116,7 +116,7 @@ export function registerPages(app: FastifyInstance, store: Store, data: DataServ
     const asked = zLangQuery.parse(req.query).lang;
     const second = asked && asked === secondLang(settings) ? asked : null;
     const [ctx, theme, zones] = await Promise.all([siteContext(store, settings, 'edit', req.user, second ?? undefined), getTheme(store, settings), getZones(store, second)]);
-    return { ctx, theme, header: zones.header?.published ?? null, footer: zones.footer?.published ?? null, left: zones.left?.published ?? null, right: zones.right?.published ?? null };
+    return { ctx: { ...ctx, canSubscribe: canSubscribe() }, theme, header: zones.header?.published ?? null, footer: zones.footer?.published ?? null, left: zones.left?.published ?? null, right: zones.right?.published ?? null };
   });
   app.post('/api/editor/data', { config: { access: 'lecture' }, bodyLimit: 1024 * 1024 }, async (req) => {
     const { blocks, lang } = z.object({ lang: z.enum(LANGS).optional(), blocks: z.array(z.object({ id: zId, type: z.string(), binding: zBinding.nullable(), props: z.record(z.string(), z.unknown()).optional() })).max(500) }).parse(req.body);

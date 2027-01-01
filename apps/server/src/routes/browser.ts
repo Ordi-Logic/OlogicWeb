@@ -19,6 +19,7 @@ const READ_ONLY: Record<string, string> = {
   trash: 'Utilisez la page Corbeille',
   registrations: 'Les inscriptions se gèrent dans Activités',
   mailings: 'Les envois se gèrent dans Courriels',
+  subscribers: 'Les abonnés se gèrent dans Courriels',
   mailOptOuts: 'Les désabonnements sont faits par les destinataires',
   redirects: 'Utilisez la page Redirections',
   missing: 'Utilisez la page Redirections',
@@ -65,7 +66,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
   const mask = (name: string, doc: Doc): Doc => {
     if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}), ...(doc.token ? { token: '(masqué)' } : {}) };
     if (name === 'orders') return { ...doc, tokens: '(masqué)' };
-    if (name === 'registrations' && doc.token) return { ...doc, token: '(masqué)' };
+    if ((name === 'registrations' || name === 'subscribers') && doc.token) return { ...doc, token: '(masqué)' };
     if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;
     return doc;
   };

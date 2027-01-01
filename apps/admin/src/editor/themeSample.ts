@@ -65,6 +65,6 @@ const ROWS = [{ c1: tr('Atelier Nord'), c2: tr('Québec') }, { c1: tr('Studio Ri
 export function themeSample(ctx: RenderContext): { content: Content; ctx: RenderContext } {
   return {
     content: CONTENT,
-    ctx: { ...ctx, viewer: null, canRegister: true, headings: [], formSent: '', formError: '', forms: [FORM], data: { ...ctx.data, 'ex-tableau': ROWS } },
+    ctx: { ...ctx, viewer: null, canRegister: true, canSubscribe: true, headings: [], formSent: '', formError: '', forms: [FORM], data: { ...ctx.data, 'ex-tableau': ROWS } },
   };
 }

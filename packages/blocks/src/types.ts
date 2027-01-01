@@ -95,6 +95,8 @@ export interface RenderContext {
   viewer: { name: string; staff?: boolean } | null;
   /** Inscription libre ouverte. */
   canRegister: boolean;
+  /** Les visiteurs peuvent s'abonner à l'infolettre : Pro, SMTP et PUBLIC_URL. */
+  canSubscribe: boolean;
   headings: Heading[];
   /** Valeurs des variables `{{nom}}`, sauf `page`, qui suit `title`. */
   vars: Record<string, string>;

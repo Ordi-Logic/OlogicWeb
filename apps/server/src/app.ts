@@ -11,6 +11,7 @@ import { createActivities, registerActivities } from './activities';
 import { registerAttendanceReport } from './attendance-report';
 import { createPolls, registerPolls } from './polls';
 import { registerComments } from './comments';
+import { registerSubscribers } from './subscribers';
 import { createShop } from './shop/service';
 import { registerShopAdmin } from './shop/admin';
 import { createMailings, MAIL_INTERVAL, registerMailings } from './mailings';
@@ -107,13 +108,15 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   const mailer = await createMailService(store, sendMail);
   const data = createDataService(store, env.allowedPrivateHosts, (message) => app.log.warn(message));
   const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl, license);
-  registerPages(app, store, data);
+  // Le bloc « Infolettre » ne paraît que si un abonnement peut aboutir.
+  registerPages(app, store, data, () => Boolean(mailer.send && env.publicUrl) && license.has('mailings'));
   const activities = createActivities(store, env, mailer, app.log, license);
   registerResources(app, store, data, activities, license);
   registerActivities(app, store, activities);
   registerAttendanceReport(app, store);
   const polls = createPolls(store);
   registerPolls(app, store, polls);
+  registerSubscribers(app, store);
   registerComments(app, store);
   const calendar = createGoogleCalendar(store, env, activities, app.log, license);
   registerGoogleCalendar(app, calendar);

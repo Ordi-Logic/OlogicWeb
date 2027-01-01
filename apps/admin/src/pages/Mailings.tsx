@@ -1,13 +1,48 @@
 import { useMutation } from '@tanstack/react-query';
-import { Send, Trash2 } from 'lucide-react';
+import { Download, Send, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Activity, Mailing, MailingAudience, MailingStatus, Post } from '@ologic/shared';
+import type { Activity, Mailing, MailingAudience, MailingStatus, Post, Subscriber } from '@ologic/shared';
 import { api, queryClient, useAction, useApi } from '../api';
-import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, SelectField, showError, TextArea, TextField, toast } from '../ui';
+import { Button, confirmAction, download, Empty, fmtDate, Loader, PageHead, SelectField, showError, TextArea, TextField, toast } from '../ui';
 import { tr } from '../i18n';
 import { ProNotice } from '../components/ProNotice';
 
 const STATUS: Record<MailingStatus, string> = { sending: tr('En cours'), stopped: tr('Arrêté'), done: tr('Terminé') };
+
+/** Les deux listes, sinon l'identifiant d'une activité. */
+const audienceOf = (to: string): MailingAudience => (to === 'members' || to === 'subscribers' ? { type: to } : { type: 'activity', activityId: to });
+const audienceLabel = (m: Mailing) =>
+  m.audience.type === 'members' ? tr('Tous les membres actifs') : m.audience.type === 'subscribers' ? tr('Abonnés à l’infolettre') : tr('Inscrits : {name}', { name: m.activityTitle ?? '' });
+
+function Subscribers() {
+  const list = useApi<Subscriber[]>('subscribers');
+  const remove = useAction((email: string) => api.del(`/api/subscribers/${encodeURIComponent(email)}`), 'subscribers');
+  const ask = async (email: string) => {
+    if (await confirmAction({ title: tr('Retirer {name}?', { name: email }), text: tr('Cette adresse ne recevra plus l’infolettre. La personne pourra s’abonner de nouveau.'), action: tr('Retirer'), danger: true })) remove.mutate(email, { onError: showError });
+  };
+  return (
+    <>
+      <h2>{tr('Abonnés à l’infolettre')}</h2>
+      <p className="hint">{tr('Les visiteurs s’abonnent avec le bloc « Infolettre ».')}</p>
+      <Loader query={list}>
+        {() => !list.data!.length ? <Empty>{tr('Aucun abonné.')}</Empty> : (
+          <>
+            <p><Button icon={<Download size={15} />} onClick={() => download('/api/subscribers.csv')}>{tr('Exporter en CSV')}</Button></p>
+            <div className="scroll"><table>
+              <thead><tr><th>{tr('Courriel')}</th><th>{tr('Abonné depuis')}</th><th><span className="sr">{tr('Actions')}</span></th></tr></thead>
+              <tbody>{list.data!.map((s) => (
+                <tr key={s.email}>
+                  <td>{s.email}</td><td>{fmtDate(s.confirmedAt)}</td>
+                  <td className="row-actions"><Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {name}', { name: s.email })} onClick={() => void ask(s.email)} /></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </>
+        )}
+      </Loader>
+    </>
+  );
+}
 
 function Compose() {
   const activities = useApi<Activity[]>('activities');
@@ -18,7 +53,7 @@ function Compose() {
   const [to, setTo] = useState('members');
   const [count, setCount] = useState<number | null>(null);
   const [countError, setCountError] = useState('');
-  const audience: MailingAudience = to === 'members' ? { type: 'members' } : { type: 'activity', activityId: to };
+  const audience = audienceOf(to);
   const message = () => ({ subject, text, audience });
   const ready = Boolean(mail.data?.configured && mail.data.links);
 
@@ -26,7 +61,7 @@ function Compose() {
     let current = true;
     setCount(null);
     setCountError('');
-    api.post<{ count: number }>('/api/mailings/recipients', to === 'members' ? { type: 'members' } : { type: 'activity', activityId: to })
+    api.post<{ count: number }>('/api/mailings/recipients', audienceOf(to))
       .then((r) => current && setCount(r.count))
       .catch((e: Error) => current && setCountError(e.message));
     return () => { current = false; };
@@ -48,7 +83,7 @@ function Compose() {
     <section className="card">
       <h2>{tr('Nouveau message')}</h2>
       {mail.data && !ready && <p className="hint">{tr('Envoi impossible : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
-      <SelectField label={tr('Destinataires')} value={to} options={[{ value: 'members', label: tr('Tous les membres actifs') }, ...(activities.data ?? []).map((a) => ({ value: a._id, label: tr('Inscrits : {name}', { name: `${a.title} (${a.date})` }) }))]} onChange={setTo} />
+      <SelectField label={tr('Destinataires')} value={to} options={[{ value: 'members', label: tr('Tous les membres actifs') }, { value: 'subscribers', label: tr('Abonnés à l’infolettre') }, ...(activities.data ?? []).map((a) => ({ value: a._id, label: tr('Inscrits : {name}', { name: `${a.title} (${a.date})` }) }))]} onChange={setTo} />
       {countError
         ? <p className="error" role="alert">{countError}</p>
         : <p className="hint">{count === null ? tr('Chargement…') : tr('{n} destinataires', { n: count })}</p>}
@@ -88,7 +123,7 @@ export function Mailings() {
             <tbody>{list.data!.map((m) => (
               <tr key={m._id}>
                 <td>{fmtDate(m.createdAt)}</td><td>{m.subject}</td>
-                <td>{m.audience.type === 'members' ? tr('Tous les membres actifs') : tr('Inscrits : {name}', { name: m.activityTitle ?? '' })} ({m.total})</td>
+                <td>{audienceLabel(m)} ({m.total})</td>
                 <td>{m.sent}</td><td>{m.failed}</td><td>{STATUS[m.status]}</td>
                 <td className="row-actions">
                   {m.status === 'sending' && <Button onClick={() => stop.mutate(m._id, { onError: showError })}>{tr('Arrêter')}</Button>}
@@ -100,6 +135,7 @@ export function Mailings() {
           </table></div>
         )}
       </Loader>
+      <Subscribers />
     </>
   );
 }

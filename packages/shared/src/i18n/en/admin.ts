@@ -1280,4 +1280,9 @@ export const admin = {
   "Chaque commentaire paraît après approbation, dans « Commentaires ».": "Each comment appears once approved, in “Comments”.",
   "Désactivés": "Off",
   "Personnes connectées seulement": "Signed-in people only",
+  "Abonnés à l’infolettre": "Newsletter subscribers",
+  "Retirer {name}?": "Remove {name}?",
+  "Cette adresse ne recevra plus l’infolettre. La personne pourra s’abonner de nouveau.": "This address will no longer receive the newsletter. The person will be able to subscribe again.",
+  "Les visiteurs s’abonnent avec le bloc « Infolettre ».": "Visitors subscribe with the “Newsletter” block.",
+  "Aucun abonné.": "No subscribers.",
 };

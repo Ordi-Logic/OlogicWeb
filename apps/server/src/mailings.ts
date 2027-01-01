@@ -1,4 +1,4 @@
-// Courriels aux membres ou aux inscrits d'une activité : file d'envoi progressive et désabonnement.
+// Courriels aux membres, aux abonnés de l'infolettre ou aux inscrits d'une activité : file d'envoi progressive et désabonnement.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -18,7 +18,7 @@ export const MAIL_INTERVAL = 3000;
 const MAX_FAILURES = 5;
 
 const zMessage = z.object({ subject: z.string().trim().min(1, 'Objet requis').max(200), text: z.string().trim().min(1, 'Message requis').max(20000) });
-const zAudience = z.discriminatedUnion('type', [z.object({ type: z.literal('members') }), z.object({ type: z.literal('activity'), activityId: z.string().max(64) })]);
+const zAudience = z.discriminatedUnion('type', [z.object({ type: z.literal('members') }), z.object({ type: z.literal('subscribers') }), z.object({ type: z.literal('activity'), activityId: z.string().max(64) })]);
 
 const view = ({ recipients, ...m }: MailingDoc): Mailing => ({ ...m, total: recipients.length });
 
@@ -55,6 +55,10 @@ export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer
       return [...new Map(found.filter((r) => r.email).map((r) => [r.email, { email: r.email, lang: r.lang }])).values()];
     }
     const out = new Set((await optOuts.find().toArray()).map((o) => o._id));
+    if (audience.type === 'subscribers') {
+      const subscribers = await store.subscribers.find({ status: 'active' }).sort({ _id: 1 }).toArray();
+      return subscribers.filter((s) => !out.has(s._id)).map((s) => ({ email: s._id, lang: s.lang }));
+    }
     const members = await store.users.find({ roles: 'membre' }).sort({ email: 1 }).toArray();
     return members.filter((u) => (u.status ?? 'active') === 'active' && !out.has(u.email)).map((u) => ({ email: u.email, lang: u.language ?? main }));
   }
@@ -69,10 +73,18 @@ export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer
       return memberMail(siteName, to, m.subject, `${m.text}\n\n-- \n${t('Vous recevez ce message parce que vous êtes inscrit à « {title} ».', { title: m.activityTitle ?? '' })}\n`);
     }
     const url = `${env.publicUrl}${prefixed(second ? `/${second}` : '', '/courriels/desabonnement')}?adresse=${encodeURIComponent(to)}&jeton=${await sign(to)}`;
+    const reason = m.audience.type === 'subscribers' ? t('Vous recevez ce message parce que vous êtes abonné à l’infolettre de {site}.', { site: siteName }) : t('Vous recevez ce message parce que vous avez un compte sur {site}.', { site: siteName });
     return {
-      ...memberMail(siteName, to, m.subject, `${m.text}\n\n-- \n${t('Vous recevez ce message parce que vous avez un compte sur {site}.', { site: siteName })}\n${t('Ne plus recevoir ces messages : {url}', { url })}\n`),
+      ...memberMail(siteName, to, m.subject, `${m.text}\n\n-- \n${reason}\n${t('Ne plus recevoir ces messages : {url}', { url })}\n`),
       headers: { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     };
+  }
+
+  /** Désabonnement ou retrait survenu depuis la création de l'envoi. Les messages d'activité partent toujours. */
+  async function withdrawn(type: MailingDoc['audience']['type'], email: string) {
+    if (type === 'activity') return false;
+    if (await optedOut(email)) return true;
+    return type === 'subscribers' && !(await store.subscribers.findOne({ _id: email, status: 'active' }));
   }
 
   let failures = 0;
@@ -90,7 +102,7 @@ export function createMailings(store: Store, env: Pick<Env, 'publicUrl'>, mailer
     if (!claimed) return;
     const to = claimed.recipients[next];
     // Une personne peut se désabonner pendant l'envoi.
-    if (to && !(claimed.audience.type === 'members' && (await optedOut(to.email)))) {
+    if (to && !(await withdrawn(claimed.audience.type, to.email))) {
       try {
         await send(await compose(claimed, to.email, to.lang));
         failures = 0;
@@ -134,7 +146,7 @@ export function registerMailings(app: FastifyInstance, store: Store, env: Env, m
   const admin = { config: { access: 'admin' as const } };
   const pro = { config: { access: 'admin' as const, feature: 'mailings' as const } };
   const assertReady = () => {
-    if (!mailings.ready()) throw new HttpError(409, 'Il faut un serveur SMTP (« Réglages ») et PUBLIC_URL pour envoyer des courriels aux membres.');
+    if (!mailings.ready()) throw new HttpError(409, 'Il faut un serveur SMTP (« Réglages ») et PUBLIC_URL pour envoyer des courriels.');
   };
   async function activityTitle(audience: z.output<typeof zAudience>) {
     if (audience.type !== 'activity') return undefined;

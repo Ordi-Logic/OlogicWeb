@@ -34,6 +34,12 @@ export interface PollVoteDoc { _id: string; pollId: string; values: Record<strin
  */
 export type RegistrationDoc = Registration & { token?: string; reminderToken?: string; confirmedAt?: string; remindedFor?: string; reminderRetry?: { date: string; count: number; at: string }; lang: Lang };
 
+/**
+ * Abonnement à l'infolettre (`_id` : courriel). `token` : empreinte du lien de confirmation, envoyé à `sentAt`.
+ * Reste `pending`, donc sans envoi, jusqu'à la confirmation.
+ */
+export interface SubscriberDoc { _id: string; lang: Lang; status: 'pending' | 'active'; token?: string; sentAt: string; confirmedAt?: string; createdAt: string }
+
 /** Envoi groupé avec sa liste d'adresses, figée à sa création. */
 export type MailingDoc = Omit<Mailing, 'total'> & { recipients: { email: string; lang: Lang }[] };
 
@@ -150,6 +156,7 @@ export interface Store {
   activities: Collection<Activity>;
   registrations: Collection<RegistrationDoc>;
   mailings: Collection<MailingDoc>;
+  subscribers: Collection<SubscriberDoc>;
   contentTypes: Collection<ContentType>;
   entries: Collection<Entry>;
   dataSources: Collection<DataSource>;
@@ -200,6 +207,7 @@ export function withCollections(core: Core): Store {
     activities: core.collection('activities'),
     registrations: core.collection('registrations'),
     mailings: core.collection('mailings'),
+    subscribers: core.collection('subscribers'),
     contentTypes: core.collection('contentTypes'),
     entries: core.collection('entries'),
     dataSources: core.collection('dataSources'),

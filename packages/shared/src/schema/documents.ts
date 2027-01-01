@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { RESERVED_SLUGS, SLUG_RE, zCss, zHref, zId, zImage, zStamps, zVisibility } from './common';
 import { allBlocks, zLayout } from './layout';
 import { PART_KEYS } from '../parts';
-import { LANGS, msg, type Msg } from '../i18n';
+import { LANGS, msg, type Lang, type Msg } from '../i18n';
 
 /** Rôles cumulables. `membre` n'a accès qu'au contenu réservé du site et ne se cumule avec aucun autre. */
 export const ROLES = ['membre', 'admin', 'web', 'lecture', 'boutique', 'remise', 'activites', 'presences'] as const;
@@ -417,7 +417,10 @@ export interface AttendanceReport {
 
 /* ---------- Courriels aux membres ---------- */
 export type MailingStatus = 'sending' | 'stopped' | 'done';
-export type MailingAudience = { type: 'members' } | { type: 'activity'; activityId: string };
+export type MailingAudience = { type: 'members' } | { type: 'subscribers' } | { type: 'activity'; activityId: string };
+
+/** Abonné confirmé à l'infolettre, vu par l'administration. */
+export interface Subscriber { email: string; lang: Lang; confirmedAt: string }
 /** Envoi groupé vu par l'administration, sans la liste des adresses. `next` : destinataires déjà traités. */
 export interface Mailing { _id: string; subject: string; text: string; audience: MailingAudience; activityTitle?: string; total: number; next: number; sent: number; failed: number; status: MailingStatus; createdAt: string; by: string }
 

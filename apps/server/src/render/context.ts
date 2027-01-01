@@ -120,6 +120,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     categories: categories.map((c) => localCategory(c, second)).map(({ _id, name, slug, parentId, description }) => ({ _id, name, slug, parentId, description })),
     viewer: mode === 'public' && viewer ? { name: viewer.name, staff: isStaff(viewer.roles ?? []) } : null,
     canRegister: false,
+    canSubscribe: false,
     headings: [],
     vars,
     data: {},

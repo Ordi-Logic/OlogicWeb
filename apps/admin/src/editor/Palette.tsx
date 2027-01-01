@@ -1,4 +1,4 @@
-import { Box, CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video, type LucideIcon } from 'lucide-react';
+import { Box, CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, Mail, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video, type LucideIcon } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { BLOCKS, getBlock } from '../catalog';
@@ -10,7 +10,7 @@ import { insertBlock, newSection } from './ops';
 import { edit, select, useEditor, type Drag } from './store';
 import { tr, locale } from '../i18n';
 
-const ICONS: Record<string, LucideIcon> = { CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video };
+const ICONS: Record<string, LucideIcon> = { CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, Mail, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video };
 
 const draggable = (drag: Drag, name: string) => ({
   draggable: true,

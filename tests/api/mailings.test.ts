@@ -1,7 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Mail, Mailer } from '../../apps/server/src/mail';
+import { solves } from '../../apps/server/src/captcha';
 import { createMailings } from '../../apps/server/src/mailings';
+import { testKeys } from '../license';
 import { startApp, type TestApp } from './helpers';
 
 let t: TestApp;
@@ -137,4 +139,99 @@ it('refuse l’envoi sans PUBLIC_URL', async () => {
   const other = await startApp({}, true, undefined, send);
   expect((await other.admin('POST', '/api/mailings', message)).status).toBe(409);
   await other.stop();
+});
+
+describe('infolettre', () => {
+  let address = 0;
+  const ip = () => `10.4.0.${++address}`;
+  const post = async (url: string, values: Record<string, string> = {}, app = t) => {
+    const res = await app.app.inject({ method: 'POST', url, payload: new URLSearchParams(values).toString(), remoteAddress: ip(), headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' } });
+    return { status: res.statusCode, body: res.body };
+  };
+  const subscribe = async (email: string, extra: Record<string, string> = {}) => {
+    const task = (await t.app.inject({ url: '/courriels/abonnement/captcha', remoteAddress: ip() })).json() as { id: string };
+    let n = 0;
+    while (!solves(task.id, String(n))) n++;
+    return post('/courriels/abonnement', { email, _captcha: `${task.id}:${n}`, ...extra });
+  };
+  const linkIn = (mail: Mail) => /https:\/\/exemple\.test(\/courriels\/\S+)/.exec(mail.text!)![1]!;
+  const list = async () => (await t.admin('GET', '/api/subscribers')).body.map((s: { email: string }) => s.email);
+  const later = (email: string, hours: number) => t.store.subscribers.updateOne({ _id: email }, { $set: { sentAt: new Date(Date.now() - hours * 3600_000).toISOString() } });
+
+  it('demande le captcha et ignore le champ piège', async () => {
+    expect((await post('/courriels/abonnement', { email: 'zoe@exemple.test' })).status).toBe(400);
+    expect((await subscribe('pas-une-adresse')).status).toBe(400);
+    expect((await post('/courriels/abonnement', { email: 'zoe@exemple.test', _site_web: 'x' })).status).toBe(200);
+    expect(sent).toEqual([]);
+    expect(await t.store.subscribers.countDocuments()).toBe(0);
+  });
+
+  it('n’abonne qu’après un clic sur la page de confirmation', async () => {
+    const first = await subscribe('Lea@Exemple.test');
+    expect(first.status).toBe(200);
+    expect(sent.map((m) => m.to)).toEqual(['lea@exemple.test']);
+    const link = linkIn(sent[0]!);
+    // Deux demandes rapprochées ne font qu'un courriel, avec la même réponse.
+    expect((await subscribe('lea@exemple.test')).body).toBe(first.body);
+    expect(sent).toHaveLength(1);
+    // La visite du lien, comme en font les logiciels de courriel, ne confirme rien.
+    expect((await t.app.inject({ url: link })).statusCode).toBe(200);
+    expect(await list()).toEqual([]);
+    expect((await post(link)).status).toBe(200);
+    expect(await list()).toEqual(['lea@exemple.test']);
+    // Le lien ne sert qu'une fois, et un abonné ne reçoit pas de nouveau courriel.
+    expect((await post(link)).status).toBe(410);
+    sent.length = 0;
+    expect((await subscribe('lea@exemple.test')).body).toBe(first.body);
+    expect(sent).toEqual([]);
+    expect((await t.admin('GET', '/api/subscribers.csv')).body).toContain('lea@exemple.test');
+  });
+
+  it('refuse un lien de plus de 48 heures', async () => {
+    await subscribe('tard@exemple.test');
+    await later('tard@exemple.test', 49);
+    expect((await post(linkIn(sent[0]!))).status).toBe(410);
+    expect(await list()).not.toContain('tard@exemple.test');
+  });
+
+  it('envoie aux abonnés confirmés, puis respecte le désabonnement et le réabonnement', async () => {
+    await subscribe('max@exemple.test');
+    await post(linkIn(sent[0]!));
+    await subscribe('jamais@exemple.test');
+    sent.length = 0;
+    await create({ audience: { type: 'subscribers' } });
+    await drain();
+    expect(sent.map((m) => m.to).sort()).toEqual(['lea@exemple.test', 'max@exemple.test']);
+    expect(sent[0]!.text).toContain('abonné à l’infolettre');
+
+    const leave = linkIn(sent.find((m) => m.to === 'max@exemple.test')!);
+    // Désabonnement pendant un envoi : le message restant ne part pas.
+    sent.length = 0;
+    await create({ audience: { type: 'subscribers' } });
+    expect((await post(leave)).status).toBe(200);
+    await drain();
+    expect(sent.map((m) => m.to)).toEqual(['lea@exemple.test']);
+    expect(await list()).toEqual(['lea@exemple.test']);
+
+    sent.length = 0;
+    await subscribe('max@exemple.test');
+    await post(linkIn(sent[0]!));
+    expect((await list()).sort()).toEqual(['lea@exemple.test', 'max@exemple.test']);
+  });
+
+  it('laisse l’administrateur retirer une adresse', async () => {
+    expect((await member('GET', '/api/subscribers')).status).toBe(403);
+    expect((await t.admin('DELETE', `/api/subscribers/${encodeURIComponent('max@exemple.test')}`)).status).toBe(200);
+    expect(await list()).toEqual(['lea@exemple.test']);
+  });
+
+  it('est fermée sans le Pro', async () => {
+    const free = await startApp({ PUBLIC_URL: 'https://exemple.test' }, true, undefined, send, testKeys);
+    try {
+      expect((await free.app.inject({ url: '/courriels/abonnement/captcha' })).statusCode).toBe(404);
+      expect((await post('/courriels/abonnement', { email: 'a@exemple.test' }, free)).status).toBe(404);
+    } finally {
+      await free.stop();
+    }
+  });
 });

@@ -248,13 +248,21 @@ Une seule présence est notée par inscription, même pour une activité de plus
 
 ### Courriels aux membres
 
-Dans « Courriels », un administrateur écrit un message en texte simple, ou reprend le titre, le résumé et le lien d'un article, puis l'envoie à tous les membres actifs ou aux inscrits d'une activité. Il faut un serveur SMTP et `PUBLIC_URL`. « M'envoyer un essai » montre le message tel qu'il partira.
+Dans « Courriels », un administrateur écrit un message en texte simple, ou reprend le titre, le résumé et le lien d'un article, puis l'envoie à tous les membres actifs, aux abonnés de l'[infolettre](#infolettre) ou aux inscrits d'une activité. Il faut un serveur SMTP et `PUBLIC_URL`. « M'envoyer un essai » montre le message tel qu'il partira.
 
 Les messages partent un à un, environ 20 par minute, et reprennent après un redémarrage sans doublon (un message en cours au moment de l'arrêt peut être perdu). Après 5 échecs de suite, l'envoi s'arrête ; « Reprendre » continue avec les destinataires restants, sans réessayer les échecs. Votre fournisseur peut imposer sa propre limite quotidienne.
 
 Les messages aux membres portent un lien de désabonnement ; chacun peut aussi changer son choix dans « Mon compte ». Les messages aux inscrits d'une activité (un changement d'heure, par exemple) leur parviennent même après un désabonnement. L'adresse `courriels` est réservée.
 
 Les activités, les inscriptions, les envois et les désabonnements sont dans la copie complète, pas dans l'export JSON.
+
+### Infolettre
+
+Fonction Pro. Placez le bloc **Infolettre** dans une page ou le pied de page. Il ne paraît sur le site qu'avec un serveur SMTP et `PUBLIC_URL`, et le visiteur a besoin de JavaScript (vérification anti-robot).
+
+L'abonnement n'est actif qu'après un clic sur la page ouverte par le lien reçu, valable 48 heures. La réponse est la même que l'adresse soit déjà abonnée ou non, et une même adresse ne reçoit pas deux demandes en moins de 15 minutes.
+
+Dans « Courriels », choisissez « Abonnés à l'infolettre » comme destinataires. La liste des abonnés s'y consulte, s'exporte en CSV et permet de retirer une adresse. Chaque message porte un lien de désabonnement, qui retire l'adresse et arrête aussi les messages aux membres ; confirmer un nouvel abonnement annule ce désabonnement. Les abonnés sont dans la copie complète, pas dans l'export JSON. Selon la loi qui vous concerne, indiquez cet usage des adresses dans votre politique de confidentialité.
 
 ### Blocs modèles
 
@@ -385,7 +393,7 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 
 **Community** comprend le site complet : pages, blocs, articles, thèmes, menus, recherche, deux langues, formulaires, sondages, commentaires, activités avec inscription et liste d'attente, calendrier, statistiques, double authentification, sauvegardes, export et migration. Le site affiche « Propulsé par OlogicWeb ».
 
-**Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition, présences) et l'import d'un agenda Google et la [boutique](#boutique), et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
+**Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, l'infolettre, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition, présences) et l'import d'un agenda Google et la [boutique](#boutique), et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
 
 La licence Pro n'expire pas. Elle couvre les versions publiées pendant la période de mises à jour : une version plus récente, installée après, verrouille les fonctions Pro jusqu'au renouvellement. Une licence à échéance (essai, entente) garde ses fonctions 14 jours de plus.
 

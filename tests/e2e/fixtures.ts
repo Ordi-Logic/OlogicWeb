@@ -7,15 +7,17 @@ export const PASSWORD = 'motdepasse-test';
 interface Site { url: string; token: string }
 
 /** Chaque processus de test a son serveur compilé et sa base temporaire. */
-export const test = base.extend<{ admin: Page; problems: string[] }, { isolate: string; site: Site; ready: Site }>({
+export const test = base.extend<{ admin: Page; problems: string[] }, { isolate: string; serverEnv: Record<string, string>; site: Site; ready: Site }>({
   // `test.use({ isolate: 'nom' })` donne à un fichier son propre serveur : site non installé, limites de connexion vierges.
   isolate: ['', { option: true, scope: 'worker' }],
+  /** Variables propres au serveur d'un fichier isolé. */
+  serverEnv: [{}, { option: true, scope: 'worker' }],
   site: [
-    async ({ isolate }, use) => {
+    async ({ isolate, serverEnv }, use) => {
       void isolate;
       // E2E_STORE=files fait tourner les mêmes tests avec l'enregistrement en fichiers.
       const storage = await tempStorage(process.env.E2E_STORE ?? 'mongo');
-      const server = spawn('node', [resolve('apps/server/dist/server.e2e.js')], { env: { ...process.env, MONGODB_URI: '', SQLITE_PATH: '', ...storage.env, PORT: '0', HOST: '127.0.0.1', API_ALLOW_PRIVATE_HOSTS: '127.0.0.1', TELEMETRY: 'false', GEOCODING: 'false' } });
+      const server = spawn('node', [resolve('apps/server/dist/server.e2e.js')], { env: { ...process.env, MONGODB_URI: '', SQLITE_PATH: '', ...storage.env, PORT: '0', HOST: '127.0.0.1', API_ALLOW_PRIVATE_HOSTS: '127.0.0.1', TELEMETRY: 'false', GEOCODING: 'false', ...serverEnv } });
       const site = await new Promise<Site>((ok, fail) => {
         let out = '';
         const read = (d: Buffer) => {
