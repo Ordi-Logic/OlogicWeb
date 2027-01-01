@@ -66,7 +66,10 @@ test('activité : création, agenda, inscription et annulation', async ({ admin,
 
 test('bloc Activité et calendrier : inscription dans la page et changement de mois', async ({ admin, ready, browser, problems }) => {
   const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv');
-  for (const [title, date] of [['Randonnée', inDays(1)], ['Gala', inDays(45)]])
+  // Le gala est trois mois plus loin : le mois « +2 » reste vide, quel que soit le jour où le test tourne.
+  const now = new Date();
+  const later = new Date(now.getFullYear(), now.getMonth() + 3, 15).toLocaleDateString('sv');
+  for (const [title, date] of [['Randonnée', inDays(1)], ['Gala', later]])
     expect((await admin.request.post(`${ready.url}/api/activities`, { data: { title, date, access: 'public', category: 'Loisirs', description: 'Venez nombreux.' } })).ok()).toBe(true);
   const block = (id: string, type: string, row: number, props: object) => ({ id, type, props, layout: { desktop: { col: 1, span: 12, row, rowSpan: 1 } } });
   const page = await (await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Vitrine', slug: 'vitrine' } })).json();
@@ -102,6 +105,7 @@ test('bloc Activité et calendrier : inscription dans la page et changement de m
   await visitor.setViewportSize({ width: 390, height: 844 });
   await expect(calendar.locator('thead:visible')).toHaveCount(0);
   await visitor.screenshot({ path: 'test-results/bloc-activite-mobile.png', fullPage: true });
+  for (let n = 0; n < 2; n++) await calendar.getByRole('button', { name: 'Mois suivant' }).click();
   await expect(calendar.getByRole('cell', { name: 'Rien ce mois-ci.' })).toBeVisible();
   await context.close();
 
