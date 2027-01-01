@@ -9,6 +9,17 @@ export const MEDIA: Record<Exclude<Device, 'desktop'>, string> = {
   mobile: '@media (max-width: 639px)',
 };
 
+/** Plages sans recouvrement : masquer sur un écran ne touche pas les plus petits. */
+const ONLY: Record<Device, string> = {
+  desktop: '@media (min-width: 1024px)',
+  tablet: '@media (min-width: 640px) and (max-width: 1023px)',
+  mobile: MEDIA.mobile,
+};
+
+/** L'élément modifiable de l'éditeur porte `attribute` : il reste visible pour être réglé. */
+const hiddenCss = (selector: string, attribute: string, hideOn: Device[] = []) =>
+  hideOn.map((device) => `${ONLY[device]}{${selector}:not([${attribute}]){display:none!important}}\n`).join('');
+
 const SIMPLE: [keyof Style, string][] = [
   ['width', 'width'], ['maxWidth', 'max-width'], ['minHeight', 'min-height'], ['maxHeight', 'max-height'], ['gap', '--gap'],
   ['textAlign', 'text-align'], ['justifySelf', 'justify-self'], ['alignSelf', 'align-self'], ['color', 'color'],
@@ -78,17 +89,20 @@ export function safeCss(css: string): string {
 export function layoutCss(layout: Layout, keepRows = false): string {
   let out = '';
   for (const s of layout.sections) {
-    out += responsive(`.s-${s.id}`, s.style);
+    out += responsive(`.s-${s.id}`, s.style) + hiddenCss(`.s-${s.id}`, 'data-section', s.hideOn);
     for (const device of ['desktop', 'tablet', 'mobile'] as const) {
-      if (device === 'tablet' && !s.blocks.some((b) => b.layout.tablet)) continue;
+      // La tablette suit l'ordinateur, sauf disposition propre ou blocs masqués différents.
+      if (device === 'tablet' && !s.blocks.some((b) => b.layout.tablet || b.hideOn?.includes('tablet') !== b.hideOn?.includes('desktop'))) continue;
       const raw = effectivePlacements(s.blocks, device);
+      // Sur le site, un bloc masqué ne laisse pas de rangée vide.
+      if (!keepRows) for (const b of s.blocks) if (b.hideOn?.includes(device)) raw.delete(b.id);
       const placements = keepRows ? raw : compactRows(raw);
       let rules = '';
       for (const [id, p] of placements) rules += `.b-${id}{grid-column:${p.col}/span ${p.span};grid-row:${p.row}/span ${p.rowSpan}}\n`;
       if (rules) out += device === 'desktop' ? rules : `${MEDIA[device]}{\n${rules}}\n`;
     }
     for (const b of s.blocks) {
-      out += responsive(`.b-${b.id}`, b.style);
+      out += responsive(`.b-${b.id}`, b.style) + hiddenCss(`.b-${b.id}`, 'data-block', b.hideOn);
       const css = safeCss(b.css);
       if (css) out += `.b-${b.id}{\n${css}}\n`;
       // Les blocs d'un modèle gardent toujours des rangées compactes : on ne les place pas ici.

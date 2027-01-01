@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Guard } from '@ologic/blocks';
 import { getBlock } from '../catalog';
-import { effectivePlacements, SIDEBAR_WIDTH, sideOf, SIDES, slugify, zSlug, type Block, type Content, type Section, type Side, type Style } from '@ologic/shared';
+import { DEVICES, effectivePlacements, SIDEBAR_WIDTH, sideOf, SIDES, slugify, zSlug, type Block, type Content, type Device, type Section, type Side, type Style } from '@ologic/shared';
 import { useCan } from '../api';
 import { CodeEditor } from '../components/CodeEditor';
 import { ImageInput } from '../components/MediaPicker';
@@ -20,6 +20,22 @@ const DEVICE_LABEL = { desktop: 'ordinateur', tablet: 'tablette', mobile: 'mobil
 /** « Tout le monde » n'enregistre rien : c'est la valeur par défaut. */
 function VisibilityField({ value, onChange, help }: { value?: 'public' | 'members'; onChange: (v: 'members' | undefined) => void; help?: string }) {
   return <SelectField label={tr('Visible par')} help={help} value={value === 'members' ? 'members' : ''} options={[{ value: '', label: tr('Tout le monde') }, { value: 'members', label: tr('Les personnes connectées') }]} onChange={(v) => onChange(v ? 'members' : undefined)} />;
+}
+
+/** Rien n'est enregistré tant que l'élément est visible partout. */
+function HideOnField({ value = [], onChange }: { value?: Device[]; onChange: (v: Device[] | undefined) => void }) {
+  const label = { desktop: tr('Masquer sur ordinateur'), tablet: tr('Masquer sur tablette'), mobile: tr('Masquer sur mobile') };
+  return (
+    <>
+      {DEVICES.map((device) => (
+        <Toggle key={device} label={label[device]} checked={value.includes(device)} onChange={(hidden) => {
+          const next = DEVICES.filter((d) => (d === device ? hidden : value.includes(d)));
+          onChange(next.length ? next : undefined);
+        }} />
+      ))}
+      <p className="hint">{tr('Le contenu reste dans la page : ce n’est pas une protection.')}</p>
+    </>
+  );
 }
 
 type Tab = 'contenu' | 'disposition' | 'style' | 'donnees' | 'css';
@@ -46,6 +62,7 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
         {tab === 'disposition' && (
           <>
             <VisibilityField value={block.visibility} onChange={(v) => update((b) => void (b.visibility = v), 'visibility')} />
+            <HideOnField value={block.hideOn} onChange={(v) => update((b) => void (b.hideOn = v), 'hideOn')} />
             <p className="hint">{tr('Position pour l\'écran :')} <strong>{DEVICE_LABEL[device]}</strong></p>
             <div className="two">
               <NumberField label={tr('Colonne')} min={1} max={12} value={p.col} onChange={(col) => place({ col, span: Math.min(p.span, 13 - col) })} />
@@ -85,6 +102,7 @@ function SectionInspector({ section }: { section: Section }) {
             <TextField label={tr('Nom')} help={tr('Visible dans l\'éditeur seulement.')} value={section.name} onChange={(v) => update((s) => void (s.name = v), 'name')} />
             <SelectField label={tr('Largeur du contenu')} value={section.width} options={[{ value: 'contained', label: tr('Centrée') }, { value: 'full', label: tr('Pleine largeur') }]} onChange={(v) => update((s) => void (s.width = v as Section['width']), 'width')} />
             <VisibilityField value={section.visibility} onChange={(v) => update((s) => void (s.visibility = v), 'visibility')} />
+            <HideOnField value={section.hideOn} onChange={(v) => update((s) => void (s.hideOn = v), 'hideOn')} />
             {section.zones.length > 0 && <Button onClick={() => update((s) => void (s.zones = []), 'zones')}>{tr('Retirer les emplacements guides')}</Button>}
           </>
         ) : <StylePanel section style={section.style} device={device} onChange={(fn) => update((s) => fn((s.style[device] ??= {}) as Style), `style-${device}`)} />}

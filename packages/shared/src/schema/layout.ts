@@ -4,6 +4,8 @@ import { zCss, zId, zImage, zVisibility } from './common';
 export const GRID_COLUMNS = 12;
 export const DEVICES = ['desktop', 'tablet', 'mobile'] as const;
 export type Device = (typeof DEVICES)[number];
+/** Écrans où le site ne montre pas l'élément; absent : visible partout. */
+const zHideOn = z.array(z.enum(DEVICES)).max(DEVICES.length).optional();
 
 export const zPlacement = z
   .object({
@@ -68,6 +70,7 @@ export const zBlock = z.object({
   css: z.string().max(20000).default(''),
   binding: zBinding.nullable().default(null),
   visibility: zVisibility,
+  hideOn: zHideOn,
   layout: z.object({ desktop: zPlacement, tablet: zPlacement.optional(), mobile: zPlacement.optional() }),
 });
 /** `inner` : contenu déplié d'un bloc modèle, calculé à l'affichage et jamais enregistré. */
@@ -80,6 +83,7 @@ export const zSection = z.object({
   zones: z.array(zPlacement).max(50).default([]),
   width: z.enum(['contained', 'full']).default('contained'),
   visibility: zVisibility,
+  hideOn: zHideOn,
   style: zResponsiveStyle.default({}),
   blocks: z.array(zBlock).max(200).default([]),
 });

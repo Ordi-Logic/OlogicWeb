@@ -98,3 +98,23 @@ describe('thème', () => {
     expect(zTokens.safeParse({ parts: { 'field-bg': 'red;}body{display:none' } }).success).toBe(false);
   });
 });
+
+describe('masquage selon l’écran', () => {
+  const sections = (extra = {}) => zLayout.parse({ sections: [{ id: 's', blocks: [block('a', p(1, 12, 1), { hideOn: ['desktop'] }), block('b', p(1, 12, 2))], ...extra }] });
+  const ordinateur = '@media (min-width: 1024px)';
+
+  it('masque sur le site sans laisser de rangée vide, mais pas dans l’éditeur', () => {
+    const site = layoutCss(sections());
+    expect(site).toContain(`${ordinateur}{.b-a:not([data-block]){display:none!important}}`);
+    expect(site).toContain('.b-b{grid-column:1/span 12;grid-row:1/span 1}');
+    // La tablette montre de nouveau le premier bloc, à sa place.
+    expect(site).toContain('@media (max-width: 1023px){\n.b-a{grid-column:1/span 12;grid-row:1/span 1}\n.b-b{grid-column:1/span 12;grid-row:2/span 1}');
+    expect(layoutCss(sections(), true)).toContain('.b-b{grid-column:1/span 12;grid-row:2/span 1}');
+  });
+  it('masque une section entière et garde le réglage à l’enregistrement', () => {
+    const layout = sections({ hideOn: ['mobile'] });
+    expect(layout.sections[0].hideOn).toEqual(['mobile']);
+    expect(layout.sections[0].blocks[0].hideOn).toEqual(['desktop']);
+    expect(layoutCss(layout)).toContain('@media (max-width: 639px){.s-s:not([data-section]){display:none!important}}');
+  });
+});

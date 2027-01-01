@@ -37,3 +37,35 @@ test('jauge, compte à rebours, commanditaires et chronologie', async ({ admin, 
   await visitor.close();
   expect(problems).toEqual([]);
 });
+
+test('recherche dans la palette et masquage selon l’écran', async ({ admin, ready, browser, problems }) => {
+  const page = await (await admin.request.post(`${ready.url}/api/pages`, { data: { title: 'Écrans', slug: 'masquage' } })).json();
+  await admin.goto(`${ready.url}/admin/pages/${page._id}`);
+  const palette = admin.locator('.palette');
+  await palette.getByLabel('Rechercher un bloc').fill('SEPARAT');
+  await expect(palette.locator('.palette-item[data-type]')).toHaveCount(1);
+  await palette.getByLabel('Rechercher un bloc').fill('zzz');
+  await expect(palette.getByText('Aucun bloc trouvé.')).toBeVisible();
+  await palette.getByLabel('Rechercher un bloc').fill('titre');
+  await palette.locator('.palette-item[data-type="title"]').click();
+
+  await admin.getByRole('tab', { name: 'Disposition' }).click();
+  await admin.getByLabel('Masquer sur mobile').check();
+  const block = admin.frameLocator('iframe').locator('[data-block]');
+  await expect(block).not.toHaveAttribute('data-hidden', 'true');
+  await admin.getByRole('button', { name: 'Mobile' }).click();
+  await expect(block).toHaveAttribute('data-hidden', 'true');
+  await expect(block).toBeVisible();
+  await admin.screenshot({ path: 'test-results/blocs-masquage.png' });
+  await admin.getByRole('button', { name: 'Publier' }).click();
+  await expect(admin.getByText('Page publiée')).toBeVisible();
+
+  const visitor = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  visitor.on('pageerror', (e) => problems.push(e.message));
+  await visitor.goto(`${ready.url}/masquage`);
+  await expect(visitor.getByRole('heading', { name: 'Nouveau titre' })).toBeVisible();
+  await visitor.setViewportSize({ width: 390, height: 844 });
+  await expect(visitor.getByRole('heading', { name: 'Nouveau titre' })).toBeHidden();
+  await visitor.close();
+  expect(problems).toEqual([]);
+});

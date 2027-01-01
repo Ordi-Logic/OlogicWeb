@@ -1,10 +1,11 @@
 import { Box, CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { BLOCKS, getBlock } from '../catalog';
-import { readingOrder, type BlockTemplate } from '@ologic/shared';
+import { readingOrder, slugify, type BlockTemplate } from '@ologic/shared';
 import { GRID_TEMPLATES } from '../catalog';
 import { useApi } from '../api';
+import { TextField } from '../ui';
 import { insertBlock, newSection } from './ops';
 import { edit, select, useEditor, type Drag } from './store';
 import { tr, locale } from '../i18n';
@@ -24,6 +25,17 @@ const draggable = (drag: Drag, name: string) => ({
 const byName = new Intl.Collator(locale, { sensitivity: 'base' }).compare;
 const PALETTE_BLOCKS = BLOCKS.filter((b) => b.type !== 'modele').sort((a, b) => byName(a.label, b.label));
 
+/** Familles de la palette. Un bloc absent de cette liste va dans la dernière, pour rester visible. */
+const GROUPS: [label: string, types: string[]][] = [
+  [tr('Texte et mise en page'), ['title', 'paragraph', 'hero', 'cards', 'accordion', 'table', 'separator', 'index', 'footer']],
+  [tr('Médias'), ['image', 'carousel', 'video', 'downloads', 'map']],
+  [tr('Activités'), ['events', 'activity', 'countdown', 'timeline']],
+  [tr('Communauté'), ['form', 'poll', 'goal', 'sponsors', 'announcement', 'articles', 'products']],
+  [tr('Navigation et comptes'), ['menu', 'search', 'language', 'login', 'share']],
+];
+const OTHERS = tr('Données et autres');
+const groupOf = (type: string) => GROUPS.find(([, types]) => types.includes(type))?.[0] ?? OTHERS;
+
 /** La section visée : celle de l'emplacement choisi, sinon celle de la sélection. */
 function targetSection() {
   const { target, selection, content } = useEditor.getState();
@@ -40,9 +52,15 @@ function addBlock(type: string) {
 
 export function Palette() {
   const [tab, setTab] = useState<'blocs' | 'grilles' | 'structure'>('blocs');
+  const [query, setQuery] = useState('');
   const { content, selection, template } = useEditor();
   // Un bloc modèle ne peut pas en contenir un autre.
   const templates = useApi<BlockTemplate[]>('blockTemplates', !template).data ?? [];
+  // Sans accents ni majuscules.
+  const wanted = slugify(query);
+  const matches = (...texts: string[]) => slugify(texts.join(' ')).includes(wanted);
+  const blocks = PALETTE_BLOCKS.filter((b) => matches(b.label, b.description));
+  const models = templates.filter((t) => !t.translationOf && matches(t.name, t.description)).sort((a, b) => byName(a.name, b.name));
   return (
     <aside className="panel palette" aria-label={tr('Palette')}>
       <div className="tabs" role="tablist">
@@ -51,15 +69,25 @@ export function Palette() {
       <div className="panel-body">
         {tab === 'blocs' && (
           <div className="palette-list">
-            {PALETTE_BLOCKS.map((b) => {
-              const Icon = ICONS[b.icon] ?? Box;
-              return <button key={b.type} type="button" className="palette-item" title={b.description} data-type={b.type} onClick={() => addBlock(b.type)} {...draggable({ kind: 'new', type: b.type, span: b.defaultSpan }, b.label)}><Icon size={18} />{b.label}</button>;
+            <TextField type="search" label={tr('Rechercher un bloc')} value={query} onChange={setQuery} />
+            {[...GROUPS.map(([label]) => label), OTHERS].map((group) => {
+              const inside = blocks.filter((b) => groupOf(b.type) === group);
+              return inside.length > 0 && (
+                <Fragment key={group}>
+                  <h3>{group}</h3>
+                  {inside.map((b) => {
+                    const Icon = ICONS[b.icon] ?? Box;
+                    return <button key={b.type} type="button" className="palette-item" title={b.description} data-type={b.type} onClick={() => addBlock(b.type)} {...draggable({ kind: 'new', type: b.type, span: b.defaultSpan }, b.label)}><Icon size={18} />{b.label}</button>;
+                  })}
+                </Fragment>
+              );
             })}
+            {!blocks.length && !models.length && <p className="hint" role="status">{tr('Aucun bloc trouvé.')}</p>}
             <p className="hint">{tr('Glissez un bloc dans la page, ou cliquez pour l\'ajouter à la section choisie.')}</p>
             {!template && (
               <>
                 <h3>{tr('Blocs modèles')}</h3>
-                {templates.filter((t) => !t.translationOf).sort((a, b) => byName(a.name, b.name)).map((t) => (
+                {models.map((t) => (
                   <button key={t._id} type="button" className="palette-item" title={t.description} data-template={t._id}
                     onClick={() => useEditor.setState({ pending: { templateId: t._id, sectionId: targetSection(), placement: useEditor.getState().target?.placement } })}
                     {...draggable({ kind: 'new', type: 'modele', span: 12, templateId: t._id }, t.name)}><Box size={18} />{t.name}</button>
