@@ -54,6 +54,16 @@ describe('présences', () => {
     expect((await t.admin('PUT', `/api/attendance/${a._id}/${group._id}`, {})).status).toBe(400);
   });
 
+  it('ne liste que les activités avec inscription ouverte ou des inscrits', async () => {
+    const open = await activity();
+    const closed = await activity({ open: false });
+    const registered = await activity({ open: false });
+    await register(registered._id);
+    const ids = ((await t.admin('GET', '/api/attendance')).body as { _id: string }[]).map((a) => a._id);
+    expect(ids).toEqual(expect.arrayContaining([open._id, registered._id]));
+    expect(ids).not.toContain(closed._id);
+  });
+
   it('n’ajoute personne avant le jour de l’activité', async () => {
     const a = await activity({ date: '2099-01-01' });
     expect((await t.admin('POST', `/api/attendance/${a._id}`, { name: 'Tôt' })).status).toBe(409);

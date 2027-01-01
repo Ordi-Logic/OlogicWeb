@@ -230,7 +230,7 @@ La synchronisation a lieu toutes les 15 minutes, ou avec « Synchroniser mainten
 
 ### Présences
 
-Fonction Pro. « Présences » (`/admin/presences`), pensé pour le téléphone, liste les activités, celles du jour d'abord. Sur la feuille d'une activité, on marque présente chaque inscription, en entier ou personne par personne pour un groupe, on cherche par nom ou courriel, et, à partir du jour de l'activité, on ajoute les personnes venues sans s'inscrire (même si elle est complète). Marquer présente une personne en liste d'attente confirme son inscription. Les bénévoles ont le rôle « Présences » ; ils voient les noms et les courriels, pas les notes ni les réponses au formulaire.
+Fonction Pro. « Présences » (`/admin/presences`), pensé pour le téléphone, liste les activités dont les inscriptions sont ouvertes ou qui ont des inscrits, celles du jour d'abord. Sur la feuille d'une activité, on marque présente chaque inscription, en entier ou personne par personne pour un groupe, on cherche par nom ou courriel, et, à partir du jour de l'activité, on ajoute les personnes venues sans s'inscrire (même si elle est complète). Marquer présente une personne en liste d'attente confirme son inscription. Les bénévoles ont le rôle « Présences » ; ils voient les noms et les courriels, pas les notes ni les réponses au formulaire.
 
 **Code QR.** Les courriels de confirmation et de rappel donnent un lien vers un code d'entrée (SMTP et `PUBLIC_URL` requis) ; un membre connecté le voit aussi sur la page de l'activité. Scanné avec l'appareil photo du téléphone d'un bénévole connecté, il ouvre la feuille sur cette personne.
 

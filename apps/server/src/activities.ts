@@ -315,12 +315,15 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
     if (!activity) throw notFound('Activité');
     return activity;
   };
-  /** Celles d'aujourd'hui, puis les prochaines, puis les passées de la plus récente à la plus ancienne. */
+  /**
+   * Avec inscription ouverte ou des personnes inscrites. Celles d'aujourd'hui, puis les prochaines, puis les passées
+   * de la plus récente à la plus ancienne.
+   */
   app.get('/api/attendance', attendance, async () => {
     const day = await today();
     const registrations = await store.registrations.find({}, { projection: { activityId: 1, status: 1, persons: 1, attended: 1, walkIn: 1 } }).toArray();
     const byActivity = Map.groupBy(registrations, (r) => r.activityId);
-    const list = (await store.activities.find().sort({ date: 1 }).toArray()).filter((a) => !a.google?.removed);
+    const list = (await store.activities.find().sort({ date: 1 }).toArray()).filter((a) => !a.google?.removed && (a.open || byActivity.has(a._id)));
     const over = list.filter((a) => (a.endDate || a.date) < day).reverse();
     return [...list.filter((a) => (a.endDate || a.date) >= day), ...over].map((a) => attendanceActivity(a, byActivity.get(a._id) ?? []));
   });

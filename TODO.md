@@ -1,3 +1,1 @@
-- [x] **Menu Sous-menu** : Possibilité d'avoir des sous-menus, présentation comme un menu d'application ou un panneau avec les différent choix classé par catégorie.
-- [x] **Configuration SMTP** : Ajouter la configuration d'un serveur SMTP ou fournisseur comme Mailgun, ... dans l'interface de configuration.
-- [x] **Articles** : Période d'un article (début fin)
+- [x] **Présences** - Afficher seulement les activités avec inscription ou gestion des présences
