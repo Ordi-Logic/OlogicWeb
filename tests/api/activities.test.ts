@@ -222,3 +222,67 @@ describe('champs ajoutés à l’inscription', () => {
     expect(csv).toContain('"Allergie";"Végé";"Samedi"');
   });
 });
+
+describe('carte de la page d’une activité', () => {
+  const asked: string[] = [];
+  let down = false;
+  const nominatim: typeof fetch = async (input) => {
+    const query = new URL(String(input)).searchParams.get('q')!;
+    asked.push(query);
+    if (down) throw new Error('panne');
+    return Response.json(query.includes('Principale') ? [{ lat: '45.4001', lon: '-72.7333' }] : []);
+  };
+  const start = (env: Record<string, string> = {}) => startApp(env, true, undefined, undefined, undefined, undefined, undefined, undefined, nominatim);
+  const add = async (app: TestApp, place: string, values: Record<string, unknown> = {}) => (await app.admin('POST', '/api/activities', { title: 'Sortie', date: day(10), place, ...values })).body._id as string;
+  const page = async (app: TestApp, id: string) => {
+    const r = await app.anon('GET', `/activite/${id}`);
+    expect(r.status).toBe(200);
+    return r.body as string;
+  };
+  beforeEach(() => {
+    asked.length = 0;
+    down = false;
+  });
+
+  it('la propose quand le lieu est reconnu, sans redemander la position', async () => {
+    const app = await start();
+    const id = await add(app, '10 rue Principale, Granby');
+    const first = await page(app, id);
+    expect(first).toContain('data-embed="https://www.openstreetmap.org/export/embed.html?bbox=');
+    expect(first).toContain('marker=45.4001,-72.7333');
+    expect(await page(app, id)).toContain('Itinéraire');
+    expect(asked).toEqual(['10 rue Principale, Granby']);
+    await app.stop();
+  });
+
+  it('la masque quand le lieu est introuvable, et s’en souvient', async () => {
+    const app = await start();
+    const id = await add(app, 'Nulle part');
+    expect(await page(app, id)).not.toContain('ol-map-show"');
+    expect(await page(app, id)).not.toContain('ol-map-show"');
+    expect(asked).toEqual(['Nulle part']);
+    await app.stop();
+  });
+
+  it('affiche la page sans carte quand OpenStreetMap ne répond pas, et fait une pause', async () => {
+    const app = await start();
+    down = true;
+    const id = await add(app, '10 rue Principale, Granby');
+    expect(await page(app, id)).not.toContain('ol-map-show"');
+    down = false;
+    expect(await page(app, id)).not.toContain('ol-map-show"');
+    expect(asked).toHaveLength(1);
+    await app.stop();
+  });
+
+  it('ne demande rien sans lieu, pour une activité terminée ou quand c’est désactivé', async () => {
+    const app = await start();
+    await page(app, await add(app, ''));
+    await page(app, await add(app, '10 rue Principale, Granby', { date: day(-10) }));
+    await app.stop();
+    const off = await start({ GEOCODING: 'false' });
+    expect(await page(off, await add(off, '10 rue Principale, Granby'))).not.toContain('ol-map-show"');
+    await off.stop();
+    expect(asked).toEqual([]);
+  });
+});

@@ -99,6 +99,7 @@ export const server = {
   "Afficher la carte": "Show the map",
   "Fournie par OpenStreetMap": "Provided by OpenStreetMap",
   "Itinéraire": "Directions",
+  "Emplacement": "Location",
   "Compte de {name}": "Account of {name}",
   "Compte": "Account",
   "Mon profil": "My profile",

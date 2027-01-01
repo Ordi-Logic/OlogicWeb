@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { toDataURL } from 'qrcode';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { AddToCalendar, ANSWER_PREFIX, formatDate, formatTimes, SignupDetails } from '@ologic/blocks';
+import { AddToCalendar, ANSWER_PREFIX, formatDate, formatTimes, mapLinks, SignupDetails } from '@ologic/blocks';
 import { createT, dayIn, groupLimit, localActivity, prefixed, secondLang, signupOpen, validateSubmission, zEmail, zPhone, type FieldValues, type FormField, type RegistrationStatus, type T } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { LOGIN_PATH, type SendView } from '../auth/members';
@@ -12,6 +12,7 @@ import { sessionUser } from '../auth/plugin';
 import { checkCaptcha, newChallenge } from '../captcha';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
+import type { Locate } from '../geocode';
 import { pageLang, translateIssue } from '../i18n';
 import type { Store } from '../store';
 import { getSettings } from './context';
@@ -32,7 +33,7 @@ function readAnswers(fields: FormField[], body: Record<string, unknown>, lang: P
   return { values, error: failed && `${failed.label} : ${translateIssue(lang, errors[failed.name])}` };
 }
 
-export function registerSignup(app: FastifyInstance, { store, env, activities, view }: { store: Store; env: Env; activities: Activities; view: SendView }) {
+export function registerSignup(app: FastifyInstance, { store, env, activities, view, locate }: { store: Store; env: Env; activities: Activities; view: SendView; locate: Locate }) {
   const limit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 });
   const at = (req: FastifyRequest, path: string) => prefixed(req.raw.olLang ? `/${req.raw.olLang}` : '', path);
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -112,6 +113,9 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
     const time = formatTimes(a.time, a.endTime, language);
     const event = { title: a.title, date: a.date, endDate: ends, time: a.time, endTime: a.endTime, place: a.place, description: a.description, href: '' };
     const signup = note || form;
+    // Le texte non traduit : la position ne dépend pas de la langue.
+    const position = over || cancelled ? null : await locate(original.place);
+    const map = position && mapLinks(position, 16);
     return view(req, reply, a.title, (
       <div className="ol-fiche">
         {a.category && <p className="ol-events-category">{a.category}</p>}
@@ -130,11 +134,23 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
             </dl>
             {!over && !cancelled && <AddToCalendar e={event} ctx={{ lang, today }} uid={`${a._id}-${a.date}`} />}
           </aside>
-          {(cancelled || over || a.description || signup) && (
+          {(cancelled || over || a.description || map || signup) && (
             <div className="ol-fiche-body">
               {cancelled && <p className="ol-form-status" role="status" data-state="error">{t('Cette activité est annulée.')}</p>}
               {over && !cancelled && <p className="ol-activity-ended">{t('Activité terminée')}</p>}
               {a.description && <section><h2>{t('Description')}</h2><p className="ol-events-text">{a.description}</p></section>}
+              {map && (
+                <section className="ol-map">
+                  <h2>{t('Emplacement')}</h2>
+                  <div className="ol-map-frame">
+                    <a className="ol-map-show" href={map.page} data-embed={map.embed} data-title={`${t('Emplacement')} : ${a.place}`}>
+                      <span className="ol-map-button">{t('Afficher la carte')}</span>
+                      <small>{t('Fournie par OpenStreetMap')}</small>
+                    </a>
+                  </div>
+                  <p><a href={map.directions}>{t('Itinéraire')}</a></p>
+                </section>
+              )}
               {signup && (
                 <section>
                   <h2>{t('Inscription')}</h2>

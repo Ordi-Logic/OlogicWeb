@@ -13,6 +13,7 @@ export { calendar, vevent } from './events/ics';
 export { ANSWER_PREFIX, SignupDetails } from './activity/form';
 export { AddToCalendar } from './events/parts';
 export { menuNodes } from './menu';
+export { mapLinks } from './map/parse';
 export { Field } from './form';
 export { PollView } from './poll';
 export { ProductGrid, productImage } from './products';

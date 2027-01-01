@@ -40,6 +40,7 @@ import { githubRelease, registerUpdate, type FetchRelease } from './update';
 import { prefixed, secondLang, translate, type Lang } from '@ologic/shared';
 import { escapeHtml } from './sanitize';
 import { registerCheck } from './check';
+import { createGeocoder } from './geocode';
 import { CALENDAR_INTERVAL, createGoogleCalendar, registerGoogleCalendar } from './google-calendar';
 import { requestLang, stripLang, translateIssue } from './i18n';
 import { getSettings } from './render/context';
@@ -49,9 +50,9 @@ const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-
 const errorPage = (lang: Lang, message: string) =>
   `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(message)}</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem}</style></head><body><p role="alert">${escapeHtml(message)}</p><p><a href="/">${escapeHtml(translate(lang, 'Aller sur le site'))}</a></p></body></html>`;
 
-export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number; /** Appels aux fournisseurs de paiement. */ shopFetch?: typeof fetch; /** Appels aux fournisseurs d'IA. */ aiFetch?: typeof fetch }
+export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number; /** Appels aux fournisseurs de paiement. */ shopFetch?: typeof fetch; /** Appels aux fournisseurs d'IA. */ aiFetch?: typeof fetch; /** Appels à Nominatim, pour la carte des activités. */ geoFetch?: typeof fetch }
 
-export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense, shopFetch = fetch, aiFetch }: AppOptions) {
+export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense, shopFetch = fetch, aiFetch, geoFetch = fetch }: AppOptions) {
   const app = Fastify({ logger, trustProxy: env.trustProxy, rewriteUrl: stripLang, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
@@ -151,6 +152,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls, license, shop);
+  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls, license, shop, createGeocoder(store, env, geoFetch, app.log));
   return app;
 }

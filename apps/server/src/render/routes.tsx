@@ -3,6 +3,7 @@ import { currentLayout, expandLayout, fillPost, type RenderContext } from '@olog
 import { allBlocks, createT, translate, dayIn, groupLimit, localActivity, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type Block, type BlockTemplate, type Content, type Lang, type Layout, type Page, type Poll, type Post, type Settings, type Side, type ZoneKind } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { registerFeeds } from './feeds';
+import type { Locate } from '../geocode';
 import { registerSignup } from './signup';
 import { CART_COOKIE, registerShopPages } from './shop';
 import type { Shop } from '../shop/service';
@@ -30,7 +31,7 @@ import { createMissingHandler } from '../redirects';
 import type { Stats } from '../stats';
 import type { License } from '../license';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License, shop: Shop) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License, shop: Shop, locate: Locate) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', // Une page avec sondage dépend des témoins de la personne.
     reply.request.user || body.includes('class="ol-poll"') || body.includes('class="ol-cart-link"') ? 'private, no-cache' : 'no-cache').send(body);
@@ -183,7 +184,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
   };
   registerMembers(app, { store, env, mailer, mailings, authenticate, view, license });
   registerUnsubscribe(app, { store, mailings, view });
-  registerSignup(app, { store, env, activities, view });
+  registerSignup(app, { store, env, activities, view, locate });
   registerShopPages(app, {
     store,
     env,
