@@ -118,13 +118,14 @@ function ActivityForm({ activity }: { activity: Activity }) {
       </PageHead>
       <fieldset key={rev} className="plain split" disabled={!canEdit}>
         <div>
-          {d.google && <p className="hint">{d.google.removed ? tr('Annulée dans Google Agenda : elle n’est plus affichée sur le site. Avisez les inscrits par « Courriels ».') : tr('Importée de Google Agenda : modifiez le titre, les dates, l’heure, le lieu et la description là-bas.')}</p>}
+          {d.google && <p className="hint">{d.google.removed ? tr('Annulée dans Google Agenda : elle n’est plus affichée sur le site. Avisez les inscrits par « Courriels ».') : tr('Importée de Google Agenda : modifiez le titre, les dates, les heures, le lieu et la description là-bas.')}</p>}
           <fieldset className="plain" disabled={!!d.google}>
           <TextField label={tr('Titre')} value={d.title} onChange={(title) => setD({ ...d, title })} />
           <div className="two">
             <TextField label={tr('Date')} type="date" value={d.date} onChange={(date) => setD({ ...d, date })} />
             <TextField label={tr('Date de fin')} type="date" value={d.endDate} onChange={(endDate) => setD({ ...d, endDate })} />
             <TextField label={tr('Heure')} type="time" value={d.time} onChange={(time) => setD({ ...d, time })} />
+            <TextField label={tr('Heure de fin')} type="time" value={d.endTime ?? ''} onChange={(endTime) => setD({ ...d, endTime })} />
             <TextField label={tr('Lieu')} value={d.place} onChange={(place) => setD({ ...d, place })} />
           </div>
           <TextArea label={tr('Description')} rows={6} value={d.description} onChange={(description) => setD({ ...d, description })} />

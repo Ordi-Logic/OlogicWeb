@@ -329,6 +329,8 @@ export const zActivity = z
     date: z.iso.date('Date invalide'),
     endDate: z.union([z.literal(''), z.iso.date('Date invalide')]).default(''),
     time: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure invalide')]).default(''),
+    /** Vide : non précisée. `00:00` : minuit, à la fin du dernier jour. */
+    endTime: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure invalide')]).default(''),
     place: z.string().trim().max(200).default(''),
     description: z.string().max(2000).default(''),
     /** Texte libre; les blocs Agenda et Activité peuvent filtrer dessus. */
@@ -350,7 +352,9 @@ export const zActivity = z
     translations: byLang(z.object({ title: z.string().max(200).default(''), place: z.string().max(200).default(''), description: z.string().max(2000).default(''), category: z.string().max(80).default(''), fields: zFieldTexts })),
     ...zStamps,
   })
-  .refine((a) => !a.endDate || a.date <= a.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] });
+  .refine((a) => !a.endDate || a.date <= a.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] })
+  .refine((a) => !a.endTime || a.time, { message: 'Indiquez aussi l’heure de début', path: ['endTime'] })
+  .refine((a) => !a.endTime || a.endTime === '00:00' || (a.endDate || a.date) > a.date || a.endTime > a.time, { message: 'La fin doit suivre le début', path: ['endTime'] });
 export type Activity = z.infer<typeof zActivity>;
 
 /** Plus grand nombre de copies créées en une fois. */
@@ -375,7 +379,7 @@ export function moveActivity(a: Activity, date: string): Activity {
 export const signupOpen = (a: Pick<Activity, 'open' | 'deadline' | 'date' | 'google'>, today: string) => a.open && !a.google?.removed && today <= (a.deadline || a.date);
 
 /** Champs d'une activité importée que Google Agenda détermine. */
-export const GOOGLE_FIELDS = ['title', 'date', 'endDate', 'time', 'place', 'description'] as const;
+export const GOOGLE_FIELDS = ['title', 'date', 'endDate', 'time', 'endTime', 'place', 'description'] as const;
 
 /** État de la synchronisation vu par l'administration, sans l'adresse secrète. */
 export interface CalendarStatus { configured: boolean; lastSync: string; error: string; result: { created: number; updated: number; removed: number } | null }
@@ -395,7 +399,7 @@ export interface Registration { _id: string; activityId: string; name: string; e
 /* ---------- Présences ---------- */
 export type AttendancePerson = Pick<Registration, '_id' | 'name' | 'email' | 'status' | 'walkIn'> & { persons: number; attended: number };
 /** `registered` : personnes inscrites et confirmées; `present` : toutes les personnes venues, sur place comprises. */
-export interface AttendanceActivity { _id: string; title: string; date: string; endDate: string; time: string; place: string; registered: number; present: number }
+export interface AttendanceActivity { _id: string; title: string; date: string; endDate: string; time: string; endTime: string; place: string; registered: number; present: number }
 /** `started` : le jour de l'activité est arrivé, on peut y ajouter des personnes. */
 export interface AttendanceSheet { activity: AttendanceActivity; started: boolean; people: AttendancePerson[] }
 /** `present` et `absent` portent sur les inscrits; `walkIns` s'ajoute aux présents. */
@@ -589,7 +593,7 @@ export const zVariable = z.object({
   value: z.string().max(1000),
 });
 
-const isTimeZone = (v: string) => {
+export const isTimeZone = (v: string) => {
   try {
     new Intl.DateTimeFormat('fr', { timeZone: v });
     return true;

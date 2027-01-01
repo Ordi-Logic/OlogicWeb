@@ -34,6 +34,16 @@ describe('calendrier abonnable', () => {
     expect(body).toContain(`/activite/${winter._id}`);
   });
 
+  it('donne l’heure de fin, minuit compris', async () => {
+    const year = Number(day(0).slice(0, 4)) + 1;
+    await add('Soirée', `${year}-06-01`, { time: '19:00', endTime: '21:30' });
+    await add('Veillée', `${year}-06-03`, { time: '20:00', endTime: '00:00' });
+    const body = await feed();
+    expect(body).toContain(`DTEND:${year}0602T013000Z`);
+    expect(body).toContain(`DTEND:${year}0604T040000Z`);
+    expect((await t.admin('POST', '/api/activities', { title: 'Envers', date: `${year}-06-05`, time: '19:00', endTime: '18:00' })).status).toBe(400);
+  });
+
   it('laisse les heures telles quelles sans fuseau réglé', async () => {
     const settings = (await t.admin('GET', '/api/settings')).body;
     await add('Sans fuseau', day(7), { time: '18:00' });

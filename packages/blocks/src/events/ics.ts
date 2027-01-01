@@ -1,4 +1,4 @@
-export interface CalendarEvent { title: string; date: string; endDate: string; time: string; place: string; description: string }
+export interface CalendarEvent { title: string; date: string; endDate: string; time: string; endTime?: string; place: string; description: string }
 
 const escape = (s: string) => s.replace(/[\\;,]/g, '\\$&').replace(/\r\n?|\n/g, '\\n');
 const compact = (day: string) => day.replace(/-/g, '');
@@ -45,16 +45,20 @@ export interface EventOptions {
 
 /** Lignes d'un événement. Sans heure, il dure la journée entière. */
 export function vevent(e: CalendarEvent, { uid, stamp, timeZone, url }: EventOptions): string[] {
-  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(e.time) ? e.time : '';
+  const valid = (value = '') => (/^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : '');
+  const time = valid(e.time);
+  const endTime = time && valid(e.endTime);
   const last = e.endDate || e.date;
-  const at = (day: string) => (timeZone === undefined ? `${compact(day)}T${time.replace(':', '')}00` : toUtc(day, time, timeZone));
+  const at = (day: string, hour = time) => (timeZone === undefined ? `${compact(day)}T${hour.replace(':', '')}00` : toUtc(day, hour, timeZone));
+  // Minuit termine le dernier jour : c'est le début du lendemain.
+  const end = endTime ? at(endTime === '00:00' ? nextDay(last) : last, endTime) : last > e.date ? at(last) : '';
   return [
     'BEGIN:VEVENT',
     `UID:${uid}@ologicweb`,
     `DTSTAMP:${stampOf(Date.parse(stamp))}`,
     time ? `DTSTART:${at(e.date)}` : `DTSTART;VALUE=DATE:${compact(e.date)}`,
     // La fin d'une journée entière est exclue : c'est le lendemain.
-    !time ? `DTEND;VALUE=DATE:${compact(nextDay(last))}` : last > e.date ? `DTEND:${at(last)}` : '',
+    !time ? `DTEND;VALUE=DATE:${compact(nextDay(last))}` : end ? `DTEND:${end}` : '',
     `SUMMARY:${escape(e.title)}`,
     e.place ? `LOCATION:${escape(e.place)}` : '',
     e.description ? `DESCRIPTION:${escape(e.description)}` : '',

@@ -52,7 +52,7 @@ describe('import de Google Agenda', () => {
     const first = await connect(...events);
     expect(first).toMatchObject({ configured: true, error: '', result: { created: 1, updated: 0, removed: 0 } });
     expect((await publish(...events)).result).toEqual({ created: 0, updated: 0, removed: 0 });
-    expect(await list()).toEqual([expect.objectContaining({ title: 'Rencontre', date: day(10), endDate: '', time: '19:00', place: 'Hangar', description: 'Apportez gants & tuque.\nMerci', open: false, access: 'members', google: { key: 'a', removed: false } })]);
+    expect(await list()).toEqual([expect.objectContaining({ title: 'Rencontre', date: day(10), endDate: '', time: '19:00', endTime: '21:00', place: 'Hangar', description: 'Apportez gants & tuque.\nMerci', open: false, access: 'members', google: { key: 'a', removed: false } })]);
     expect(JSON.stringify((await t.admin('GET', '/api/google-calendar')).body)).not.toContain('secret-abc');
     expect((await t.admin('GET', '/api/data/google')).status).toBe(404);
   });
@@ -71,6 +71,45 @@ describe('import de Google Agenda', () => {
       // 1 h 30 en temps universel, la veille au soir à Toronto.
       ['Tard', day(29), '', expect.stringMatching(/^2[01]:30$/)],
     ]);
+  });
+
+  it('importe l’heure de fin, jusqu’à minuit et sur plusieurs jours', async () => {
+    const timed = (uid: string, start: string, end: string) => event(uid, [`DTSTART;TZID=America/Toronto:${start}`, `DTEND;TZID=America/Toronto:${end}`, `SUMMARY:${uid}`]);
+    await connect(
+      timed('minuit', `${ymd(10)}T200000`, `${ymd(11)}T000000`),
+      timed('nuit', `${ymd(12)}T220000`, `${ymd(13)}T020000`),
+      timed('sans durée', `${ymd(14)}T190000`, `${ymd(14)}T190000`),
+      event('journée', [`DTSTART;VALUE=DATE:${ymd(20)}`, `DTEND;VALUE=DATE:${ymd(21)}`, 'SUMMARY:journée']),
+    );
+    expect((await list()).map((a) => [a.title, a.endDate, a.time, a.endTime])).toEqual([
+      ['minuit', '', '20:00', '00:00'],
+      ['nuit', day(13), '22:00', '02:00'],
+      ['sans durée', '', '19:00', ''],
+      ['journée', '', '', ''],
+    ]);
+  });
+
+  it('ajoute l’heure de fin à une activité déjà importée', async () => {
+    await connect(meeting('a', 10));
+    // Comme une activité importée avant que l'heure de fin existe.
+    const old: Partial<Activity> = (await t.store.activities.findOne({ title: 'Rencontre' }))!;
+    delete old.endTime;
+    await t.store.activities.replaceOne({ _id: old._id }, old as Activity);
+    expect((await publish(meeting('a', 10))).result).toEqual({ created: 0, updated: 1, removed: 0 });
+    expect((await list())[0].endTime).toBe('21:00');
+  });
+
+  it('prend le fuseau de l’agenda quand le site n’en a pas', async () => {
+    const settings = (await t.admin('GET', '/api/settings')).body as object;
+    await t.admin('PUT', '/api/settings', { ...settings, timeZone: '' });
+    try {
+      const utc = event('utc', [`DTSTART:${ymd(30)}T170000Z`, `DTEND:${ymd(30)}T180000Z`, 'SUMMARY:Midi']);
+      // Un fuseau sans heure d'été et loin de celui de toute machine : le résultat ne dépend ni du jour ni du serveur.
+      await connect('X-WR-TIMEZONE:Asia/Tokyo', utc);
+      expect((await list()).map((a) => [a.date, a.time, a.endTime])).toEqual([[day(31), '02:00', '03:00']]);
+    } finally {
+      await t.admin('PUT', '/api/settings', { ...((await t.admin('GET', '/api/settings')).body as object), timeZone: 'America/Toronto' });
+    }
   });
 
   it('suit les changements en gardant les réglages, les traductions et les inscrits', async () => {

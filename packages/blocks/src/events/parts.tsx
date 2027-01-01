@@ -1,7 +1,7 @@
 // Morceaux communs aux présentations d'événements.
 import { createT } from '@ologic/shared';
 import type { RenderContext } from '../types';
-import { formatDate, formatTime } from '../util';
+import { formatDate, formatTimes } from '../util';
 import { toIcs } from './ics';
 import type { Event, Item } from './list';
 
@@ -14,7 +14,7 @@ export function Dates({ e, language }: { e: Event; language: string }) {
   );
 }
 
-export const timeAndPlace = (e: Event, language: string) => [e.time && formatTime(e.time, language), e.place].filter(Boolean).join(' · ');
+export const timeAndPlace = (e: Event, language: string) => [formatTimes(e.time, e.endTime, language), e.place].filter(Boolean).join(' · ');
 
 export const monthName = (date: string, language: string) =>
   new Date(`${date.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(language, { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -30,7 +30,7 @@ export function SignupLink({ e, ctx, button }: { e: Item; ctx: RenderContext; bu
   );
 }
 
-export function AddToCalendar({ e, uid, ctx }: { e: Event; uid: string; ctx: RenderContext }) {
+export function AddToCalendar({ e, uid, ctx }: { e: Event; uid: string; ctx: Pick<RenderContext, 'lang' | 'today'> }) {
   const t = createT(ctx.lang);
   return (
     <a className="ol-events-add" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(toIcs(e, uid, ctx.today))}`} download={`${e.date}.ics`}>

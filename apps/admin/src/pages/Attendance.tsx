@@ -12,7 +12,7 @@ const SHOWN = 50;
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const day = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
-const when = (a: AttendanceActivity) => [day(a.date), a.time, a.place].filter(Boolean).join(' · ');
+const when = (a: AttendanceActivity) => [day(a.date), a.endTime ? `${a.time} – ${a.endTime}` : a.time, a.place].filter(Boolean).join(' · ');
 const count = (a: AttendanceActivity) => tr('{n} présents, {total} inscrits', { n: a.present, total: a.registered });
 
 export function Attendance() {

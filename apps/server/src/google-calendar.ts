@@ -3,7 +3,7 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import ICAL from 'ical.js';
 import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
-import { dayIn, GOOGLE_FIELDS, moveActivity, newId, translate, zActivity, type Activity, type CalendarStatus, type Params } from '@ologic/shared';
+import { dayIn, GOOGLE_FIELDS, isTimeZone, moveActivity, newId, translate, zActivity, type Activity, type CalendarStatus, type Params } from '@ologic/shared';
 import type { Activities } from './activities';
 import { download, hostOf } from './data/fetchJson';
 import type { Env } from './env';
@@ -64,6 +64,8 @@ function toSource(event: ICAL.Event, start: ICAL.Time, end: ICAL.Time, timeZone:
     date: from.day,
     endDate: to > from.day ? to : '',
     time: start.isDate ? '' : from.time,
+    // Sans durée, l'événement n'a pas d'heure de fin.
+    endTime: start.isDate || end.compare(start) <= 0 ? '' : local(end, timeZone).time,
     place: (event.location ?? '').trim().slice(0, 200).trim(),
     description: plainText(event.description ?? '').slice(0, 2000),
   };
@@ -79,11 +81,14 @@ function shown(event: ICAL.Event): boolean {
  * Les dates de l'agenda, chacune sous une clé stable : l'identifiant de l'événement, suivi pour une récurrence de la
  * date d'origine, qui ne change pas quand cette date est déplacée.
  */
-export function readCalendar(text: string, timeZone: string, horizon: string): Map<string, Source> {
+export function readCalendar(text: string, siteZone: string, horizon: string): Map<string, Source> {
   // Un fichier tronqué ferait disparaître les événements manquants.
   if (!text.trimEnd().endsWith('END:VCALENDAR')) throw new SyncError('Le fichier reçu n’est pas un agenda iCal complet');
   const calendar = new ICAL.Component(ICAL.parse(text) as unknown[]);
   if (calendar.name !== 'vcalendar') throw new SyncError('Le fichier reçu n’est pas un agenda iCal complet');
+  // Sans fuseau réglé sur le site, celui du serveur (souvent UTC) décalerait les heures : l'agenda annonce le sien.
+  const declared = String(calendar.getFirstPropertyValue('x-wr-timezone') ?? '');
+  const timeZone = siteZone || (isTimeZone(declared) ? declared : '');
 
   const byUid = new Map<string, { master?: ICAL.Component; exceptions: ICAL.Component[] }>();
   for (const component of calendar.getAllSubcomponents('vevent')) {

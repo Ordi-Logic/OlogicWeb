@@ -48,7 +48,7 @@ test('activité : création, agenda, inscription et annulation', async ({ admin,
   await expect(admin.getByText('Vous êtes inscrit à cette activité.')).toBeVisible();
   await expect(admin.getByText('Complet', { exact: true })).toBeVisible();
   await admin.getByRole('button', { name: 'Annuler mon inscription' }).click();
-  await expect(admin.getByText('Places disponibles : 1')).toBeVisible();
+  await expect(admin.locator('.ol-fiche-facts div').filter({ hasText: 'Places disponibles' }).locator('dd')).toHaveText('1');
 
   await admin.goto(`${ready.url}/admin/activites`);
   await admin.getByRole('link', { name: 'Inscriptions', exact: true }).last().click();

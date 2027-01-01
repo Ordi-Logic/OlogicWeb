@@ -37,6 +37,7 @@ export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 
  * `category` est la valeur saisie, pour filtrer; `categoryLabel` sa traduction, pour l'affichage.
  */
 export type ActivitySummary = Pick<Activity, '_id' | 'title' | 'date' | 'endDate' | 'time' | 'place' | 'description' | 'access' | 'category' | 'deadline'> & {
+  endTime?: string;
   categoryLabel: string;
   signup: boolean;
   /** Des inscriptions étaient offertes, mais leur dernier jour est passé. */

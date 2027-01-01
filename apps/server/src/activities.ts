@@ -41,8 +41,8 @@ const view = ({ _id, activityId, name, email, phone, note, persons, answers, use
 
 /** Ni notes ni réponses au formulaire : la porte n'en a pas besoin. */
 export const attendancePerson = ({ _id, name, email, status, walkIn, persons = 1, attended = 0 }: RegistrationDoc): AttendancePerson => ({ _id, name, email, status, walkIn, persons, attended });
-const attendanceActivity = ({ _id, title, date, endDate, time, place }: Activity, list: Pick<RegistrationDoc, 'status' | 'persons' | 'attended' | 'walkIn'>[]): AttendanceActivity => ({
-  _id, title, date, endDate, time, place,
+const attendanceActivity = ({ _id, title, date, endDate, time, endTime, place }: Activity, list: Pick<RegistrationDoc, 'status' | 'persons' | 'attended' | 'walkIn'>[]): AttendanceActivity => ({
+  _id, title, date, endDate, time, endTime, place,
   registered: headCount(list.filter((r) => r.status === 'confirmed' && !r.walkIn)),
   present: list.reduce((n, r) => n + (r.attended ?? 0), 0),
 });
@@ -146,7 +146,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
         const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString(`${claimed.lang}-CA`, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
         const details = [
           t('Date : {date}', { date: local.endDate && local.endDate !== local.date ? `${day(local.date)} – ${day(local.endDate)}` : day(local.date) }),
-          local.time && t('Heure : {time}', { time: local.time }),
+          local.time && t('Heure : {time}', { time: local.endTime ? `${local.time} – ${local.endTime}` : local.time }),
           local.place && t('Lieu : {place}', { place: local.place }),
           (claimed.persons ?? 1) > 1 && t('Nombre de personnes : {n}', { n: claimed.persons! }),
         ].filter(Boolean).join('\n');

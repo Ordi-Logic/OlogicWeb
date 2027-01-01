@@ -29,6 +29,10 @@ export const formatTime = (time: string, language: string) => {
   return Number.isNaN(date.getTime()) ? time : date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
 };
 
+/** « 19 h 00 – 21 h 00 », ou l'heure de début seule. */
+export const formatTimes = (time: string, endTime: string | undefined, language: string) =>
+  [time, time && endTime].flatMap((t) => (t ? [formatTime(t, language)] : [])).join(' – ');
+
 export const columnsStyle = (n: number) => ({ '--cols': n }) as React.CSSProperties;
 
 /**

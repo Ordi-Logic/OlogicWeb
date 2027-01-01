@@ -9,12 +9,13 @@ export const zItem = z.object({
   date: z.string().max(40).default(''),
   endDate: z.string().max(40).default(''),
   time: z.string().max(10).default(''),
+  endTime: z.string().max(10).default(''),
   place: z.string().max(200).default(''),
   description: z.string().max(1000).default(''),
   href: zHref.default(''),
 });
 export type Event = z.output<typeof zItem>;
-export const empty: Event = { title: '', date: '', endDate: '', time: '', place: '', description: '', href: '' };
+export const empty: Event = { title: '', date: '', endDate: '', time: '', endTime: '', place: '', description: '', href: '' };
 
 export type Shown = Partial<Event> & { signupHref?: string; full?: boolean; categoryLabel?: string };
 export type Item = Shown & Event;
@@ -68,6 +69,6 @@ export const activityHref = (ctx: Pick<RenderContext, 'base'>, id: string) => lo
 /** Activité sous la forme d'un événement, avec les liens vers sa page. */
 export function activityEvent(ctx: RenderContext, a: ActivitySummary) {
   const href = activityHref(ctx, a._id);
-  const { title, date, endDate, time, place, description, full, categoryLabel } = a;
-  return { title, date, endDate, time, place, description, full, categoryLabel, href, signupHref: a.signup ? href : undefined };
+  const { title, date, endDate, time, endTime = '', place, description, full, categoryLabel } = a;
+  return { title, date, endDate, time, endTime, place, description, full, categoryLabel, href, signupHref: a.signup ? href : undefined };
 }

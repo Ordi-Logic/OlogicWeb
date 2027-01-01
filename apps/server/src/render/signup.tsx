@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { toDataURL } from 'qrcode';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { ANSWER_PREFIX, formatDate, SignupDetails } from '@ologic/blocks';
+import { AddToCalendar, ANSWER_PREFIX, formatDate, formatTimes, SignupDetails } from '@ologic/blocks';
 import { createT, dayIn, groupLimit, localActivity, prefixed, secondLang, signupOpen, validateSubmission, zEmail, zPhone, type FieldValues, type FormField, type RegistrationStatus, type T } from '@ologic/shared';
 import type { Activities } from '../activities';
 import { LOGIN_PATH, type SendView } from '../auth/members';
@@ -65,7 +65,7 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
   }
 
   async function show(req: FastifyRequest, reply: FastifyReply, loaded: Loaded, note?: { text: string; error?: boolean }) {
-    const { activity: a, original, t, today, language } = loaded;
+    const { activity: a, original, t, today, language, lang } = loaded;
     const user = await sessionUser(store, req);
     const mine = user ? await activities.of(a._id, user) : null;
     const [taken, full] = await Promise.all([activities.confirmed(a._id), activities.isFull(original)]);
@@ -108,20 +108,44 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
           <button type="submit" className="ol-button ol-button-solid">{submit}</button>
         </form>
       );
+    const ends = a.endDate && a.endDate !== a.date ? a.endDate : '';
+    const time = formatTimes(a.time, a.endTime, language);
+    const event = { title: a.title, date: a.date, endDate: ends, time: a.time, endTime: a.endTime, place: a.place, description: a.description, href: '' };
+    const signup = note || form;
     return view(req, reply, a.title, (
-      <>
-        <p>
-          <time dateTime={a.date}>{formatDate(a.date, language)}</time>
-          {a.endDate && a.endDate !== a.date && <> – <time dateTime={a.endDate}>{formatDate(a.endDate, language)}</time></>}
-          {[a.time, a.place].filter(Boolean).map((v) => ` · ${v}`)}
-        </p>
-        {a.description && <p className="ol-events-text">{a.description}</p>}
-        {cancelled && <p className="ol-form-status" role="status" data-state="error">{t('Cette activité est annulée.')}</p>}
-        {a.open && a.capacity > 0 && !over && !cancelled && <p>{full ? t('Complet') : t('Places disponibles : {n}', { n: a.capacity - taken })}</p>}
-        {a.deadline && open && <p>{t('Inscription jusqu’au {date}', { date: formatDate(a.deadline, language) })}</p>}
-        {note && <p className="ol-form-status" role={note.error ? 'alert' : 'status'} data-state={note.error ? 'error' : 'ok'}>{note.text}</p>}
-        {form}
-      </>
+      <div className="ol-fiche">
+        {a.category && <p className="ol-events-category">{a.category}</p>}
+        <div className="ol-fiche-grid">
+          {/* Avant la description dans la page : les renseignements viennent en premier sur un écran étroit. */}
+          <aside className="ol-fiche-facts">
+            <dl>
+              <div>
+                <dt>{t('Date')}</dt>
+                <dd><time dateTime={a.date}>{formatDate(a.date, language)}</time>{ends && <> – <time dateTime={ends}>{formatDate(ends, language)}</time></>}</dd>
+              </div>
+              {time && <div><dt>{t('Heure')}</dt><dd>{time}</dd></div>}
+              {a.place && <div><dt>{t('Lieu')}</dt><dd>{a.place}</dd></div>}
+              {a.open && a.capacity > 0 && !over && !cancelled && <div><dt>{t('Places disponibles')}</dt><dd>{full ? t('Complet') : a.capacity - taken}</dd></div>}
+              {a.deadline && open && <div><dt>{t('Inscription jusqu’au')}</dt><dd>{formatDate(a.deadline, language)}</dd></div>}
+            </dl>
+            {!over && !cancelled && <AddToCalendar e={event} ctx={{ lang, today }} uid={`${a._id}-${a.date}`} />}
+          </aside>
+          {(cancelled || over || a.description || signup) && (
+            <div className="ol-fiche-body">
+              {cancelled && <p className="ol-form-status" role="status" data-state="error">{t('Cette activité est annulée.')}</p>}
+              {over && !cancelled && <p className="ol-activity-ended">{t('Activité terminée')}</p>}
+              {a.description && <section><h2>{t('Description')}</h2><p className="ol-events-text">{a.description}</p></section>}
+              {signup && (
+                <section>
+                  <h2>{t('Inscription')}</h2>
+                  {note && <p className="ol-form-status" role={note.error ? 'alert' : 'status'} data-state={note.error ? 'error' : 'ok'}>{note.text}</p>}
+                  {form}
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     ));
   }
 
@@ -190,7 +214,7 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
       <>
         <p>
           <time dateTime={a.date}>{formatDate(a.date, language)}</time>
-          {[a.time, a.place].filter(Boolean).map((v) => ` · ${v}`)}
+          {[formatTimes(a.time, a.endTime, language), a.place].filter(Boolean).map((v) => ` · ${v}`)}
         </p>
         <p><strong>{found.name}</strong>{(found.persons ?? 1) > 1 && ` · ${t('Nombre de personnes : {n}', { n: found.persons! })}`}</p>
         <p>{statusText(loaded, found.status)}</p>
