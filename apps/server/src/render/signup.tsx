@@ -133,24 +133,23 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
               {a.deadline && open && <div><dt>{t('Inscription jusqu’au')}</dt><dd>{formatDate(a.deadline, language)}</dd></div>}
             </dl>
             {!over && !cancelled && <AddToCalendar e={event} ctx={{ lang, today }} uid={`${a._id}-${a.date}`} />}
+            {map && (
+              <div className="ol-map">
+                <div className="ol-map-frame">
+                  <a className="ol-map-show" href={map.page} data-embed={map.embed} data-title={`${t('Emplacement')} : ${a.place}`}>
+                    <span className="ol-map-button">{t('Afficher la carte')}</span>
+                    <small>{t('Fournie par OpenStreetMap')}</small>
+                  </a>
+                </div>
+                <p><a href={map.directions}>{t('Itinéraire')}</a></p>
+              </div>
+            )}
           </aside>
-          {(cancelled || over || a.description || map || signup) && (
+          {(cancelled || over || a.description || signup) && (
             <div className="ol-fiche-body">
               {cancelled && <p className="ol-form-status" role="status" data-state="error">{t('Cette activité est annulée.')}</p>}
               {over && !cancelled && <p className="ol-activity-ended">{t('Activité terminée')}</p>}
               {a.description && <section><h2>{t('Description')}</h2><p className="ol-events-text">{a.description}</p></section>}
-              {map && (
-                <section className="ol-map">
-                  <h2>{t('Emplacement')}</h2>
-                  <div className="ol-map-frame">
-                    <a className="ol-map-show" href={map.page} data-embed={map.embed} data-title={`${t('Emplacement')} : ${a.place}`}>
-                      <span className="ol-map-button">{t('Afficher la carte')}</span>
-                      <small>{t('Fournie par OpenStreetMap')}</small>
-                    </a>
-                  </div>
-                  <p><a href={map.directions}>{t('Itinéraire')}</a></p>
-                </section>
-              )}
               {signup && (
                 <section>
                   <h2>{t('Inscription')}</h2>
