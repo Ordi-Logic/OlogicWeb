@@ -247,6 +247,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         <ImageInput label={tr('Icône du site')} value={d.favicon} onChange={(favicon) => setD({ ...d, favicon })} />
         <Toggle label={tr('Site bilingue')} checked={d.bilingual} onChange={(bilingual) => setD({ ...d, bilingual })} />
         <p className="hint">{tr('Le site est offert en français et en anglais : les pages, articles, menus et blocs modèles se traduisent depuis leurs listes.')}</p>
+        <SelectField label={tr('Commentaires sous les articles')} help={tr('Chaque commentaire paraît après approbation, dans « Commentaires ».')} value={d.comments ?? 'off'} options={[{ value: 'off', label: tr('Désactivés') }, { value: 'members', label: tr('Personnes connectées seulement') }, { value: 'all', label: tr('Tout le monde') }]} onChange={(comments) => setD({ ...d, comments: comments as Settings['comments'] })} />
         <Toggle label={tr('Mesurer la fréquentation')} checked={d.statistics !== false} onChange={(statistics) => setD({ ...d, statistics })} />
         <Toggle label={tr('Retirer la position GPS et les métadonnées des photos téléversées')} checked={!d.keepPhotoMetadata} onChange={(strip) => setD({ ...d, keepPhotoMetadata: !strip })} />
         <p className="hint">{tr('Sans témoins ni adresses IP. Les résultats sont dans « Statistiques ».')}</p>

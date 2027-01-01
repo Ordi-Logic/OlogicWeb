@@ -15,6 +15,7 @@ const READ_ONLY: Record<string, string> = {
   revisions: 'Les révisions ne sont pas modifiables',
   submissions: 'Les réponses se gèrent dans Formulaires',
   pollVotes: 'Les votes se gèrent dans Sondages',
+  comments: 'Les commentaires se gèrent dans Commentaires',
   trash: 'Utilisez la page Corbeille',
   registrations: 'Les inscriptions se gèrent dans Activités',
   mailings: 'Les envois se gèrent dans Courriels',

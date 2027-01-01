@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, ChartLine, ClipboardCheck, CornerDownRight, UserCheck, ListChecks, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, ChartLine, ClipboardCheck, CornerDownRight, UserCheck, ListChecks, MessageSquare, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
@@ -39,6 +39,7 @@ const Activities = load(activities, 'Activities'), ActivityEditor = load(activit
 const Attendance = load(() => import('./pages/Attendance'), 'Attendance'), AttendanceDetail = load(() => import('./pages/Attendance'), 'AttendanceDetail');
 const AttendanceReport = load(() => import('./pages/AttendanceReport'), 'AttendanceReport');
 const Mailings = load(() => import('./pages/Mailings'), 'Mailings');
+const Comments = load(() => import('./pages/Comments'), 'Comments');
 const License = load(() => import('./pages/License'), 'License');
 const Check = load(() => import('./pages/Check'), 'Check');
 const Stats = load(() => import('./pages/Stats'), 'Stats');
@@ -59,7 +60,7 @@ const Users = load(system, 'Users'), Account = load(system, 'Account'), Settings
 type NavItem = [string, string, LucideIcon, Role | readonly Role[]];
 const SHOP_READ = ['lecture', 'boutique'] as const;
 const NAV: { title: string; items: NavItem[] }[] = [
-  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText, 'lecture'], ['/articles', tr('Articles'), Newspaper, 'lecture'], ['/categories', tr('Catégories'), Tags, 'lecture'], ['/medias', tr('Médias'), Image, ANY_MODULE], ['/menus', tr('Menus'), ListTree, 'lecture'], ['/formulaires', tr('Formulaires'), ClipboardList, 'lecture'], ['/sondages', tr('Sondages'), Vote, 'lecture'], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2, 'lecture']] },
+  { title: tr('Contenu'), items: [['/pages', tr('Pages'), FileText, 'lecture'], ['/articles', tr('Articles'), Newspaper, 'lecture'], ['/categories', tr('Catégories'), Tags, 'lecture'], ['/medias', tr('Médias'), Image, ANY_MODULE], ['/menus', tr('Menus'), ListTree, 'lecture'], ['/formulaires', tr('Formulaires'), ClipboardList, 'lecture'], ['/sondages', tr('Sondages'), Vote, 'lecture'], ['/commentaires', tr('Commentaires'), MessageSquare, 'web'], ['/courriels', tr('Courriels'), Send, 'admin'], ['/corbeille', tr('Corbeille'), Trash2, 'lecture']] },
   { title: tr('Activités'), items: [['/activites', tr('Activités'), CalendarCheck, ['lecture', 'activites']], ['/presences', tr('Présences'), UserCheck, 'presences'], ['/rapports-presence', tr('Rapports de présence'), ClipboardCheck, 'activites']] },
   { title: tr('Boutique'), items: [['/boutique/produits', tr('Produits'), Package, SHOP_READ], ['/boutique/commandes', tr('Commandes'), ReceiptText, 'boutique'], ['/porte', tr('Remise'), PackageCheck, 'remise'], ['/boutique/rapports', tr('Rapports de vente'), ChartLine, 'boutique'], ['/boutique/promos', tr('Codes promo'), TicketPercent, SHOP_READ], ['/boutique/reglages', tr('Réglages de la boutique'), Store, SHOP_READ]] },
   { title: tr('Apparence'), items: [['/themes', tr('Thèmes et CSS'), Palette, 'lecture'], ['/modeles', tr('Modèles de page'), LayoutTemplate, 'lecture'], ['/blocs-modeles', tr('Blocs modèles'), Component, 'lecture']] },
@@ -219,6 +220,7 @@ const router = createBrowserRouter([
         { path: '/presences', element: <Attendance /> },
         { path: '/presences/:id', element: <AttendanceDetail /> },
         { path: '/rapports-presence', element: <AttendanceReport /> },
+        { path: '/commentaires', element: <Comments /> },
         { path: '/courriels', element: <Mailings /> },
         { path: '/boutique', element: <Navigate to="/boutique/produits" replace /> },
         { path: '/boutique/produits', element: <Products /> },

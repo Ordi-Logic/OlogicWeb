@@ -9,6 +9,8 @@ import { CART_COOKIE, registerShopPages } from './shop';
 import type { Shop } from '../shop/service';
 import { registerUnsubscribe } from './unsubscribe';
 import { registerPollPages, voterOf } from './poll';
+import { CommentsSection, registerCommentPages } from './comments';
+import { approvedComments } from '../comments';
 import type { Polls } from '../polls';
 import type { Mailings } from '../mailings';
 import { LOGIN_PATH, registerMembers, safePath, type SendView } from '../auth/members';
@@ -198,6 +200,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       return page ? sendPage(req, reply, page) : null;
     },
   });
+  registerCommentPages(app, { store, missing: (req, reply) => missing(req, reply) });
   registerPollPages(app, {
     store,
     polls,
@@ -264,6 +267,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const linked = await linkLayouts(req, shared, data, layout, others, (id, message) => req.log.warn({ block: id, message }, 'Source de données indisponible'));
     const ctx = await withImages(linked, layout, others, post.cover, post.html);
     if (!preview) stats.count(req, prefixed(s.ctx.base, `/articles/${post.slug}`), s.stored);
+    // L'aperçu montre le texte seul : on ne commente pas un brouillon.
+    const comments = preview || s.settings.comments === 'off' ? null : await approvedComments(store, found._id);
     return html(reply, renderDocument({
       ...s,
       ctx,
@@ -273,7 +278,11 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       notice: !preview ? undefined : createT(s.ctx.lang)(post.status === 'published' && postPeriod(post, dayIn(s.settings.timeZone)) !== 'en-ligne' ? 'Aperçu : cet article n’est pas en ligne actuellement.' : 'Aperçu du brouillon : cette version n’est pas visible du public.'),
       head: { title: post.title, description: post.excerpt, image: post.cover, type: 'article', noindex: preview, canonical: preview ? undefined : address },
       // Un article dont tous les blocs sont hors période ne reprend pas son ancien texte.
-      children: <PostView post={{ ...post, layout, html: post.layout.sections.some((x) => x.blocks.length) ? '' : post.html }} ctx={ctx} />,
+      children: (
+        <PostView post={{ ...post, layout, html: post.layout.sections.some((x) => x.blocks.length) ? '' : post.html }} ctx={ctx}>
+          {comments && <CommentsSection comments={comments} post={post} access={s.settings.comments} viewer={s.viewer} ctx={ctx} />}
+        </PostView>
+      ),
     }));
   }
 

@@ -195,6 +195,8 @@ export const zPost = z.object({
   /** Fenêtre de mise en ligne d'un article publié, bornes incluses; vide : sans limite. */
   startDate: zDay,
   endDate: zDay,
+  /** Plus de nouveaux commentaires; ceux déjà approuvés restent. Absent : ouverts selon le réglage du site. */
+  commentsClosed: z.boolean().optional(),
   ...zStamps,
 }).refine((p) => !p.startDate || !p.endDate || p.startDate <= p.endDate, { message: 'La fin doit suivre le début', path: ['endDate'] });
 export type Post = z.infer<typeof zPost>;
@@ -602,6 +604,13 @@ export const isTimeZone = (v: string) => {
   }
 };
 
+export const COMMENT_ACCESS = ['off', 'members', 'all'] as const;
+
+/** Commentaire d'un article. Son courriel n'est jamais montré sur le site. */
+export interface Comment { _id: string; postId: string; name: string; email: string; userId?: string; text: string; status: 'pending' | 'approved'; createdAt: string }
+/** Vu par l'administration, avec l'article commenté. */
+export type ModeratedComment = Comment & { post: { title: string; slug: string; lang?: string } };
+
 export const zSettings = z.object({
   _id: z.literal('site').default('site'),
   siteName: z.string().trim().min(1, 'Nom du site requis').max(200).default('Mon site'),
@@ -626,6 +635,8 @@ export const zSettings = z.object({
   statistics: z.boolean().default(true),
   /** Garde la position GPS et les autres métadonnées des photos téléversées. */
   keepPhotoMetadata: z.boolean().default(false),
+  /** Qui peut commenter les articles. */
+  comments: z.enum(COMMENT_ACCESS).default('off'),
   updatedAt: z.string().default(''),
 });
 export type Settings = z.infer<typeof zSettings>;

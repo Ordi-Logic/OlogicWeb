@@ -1,5 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
-import type { AiConfigInput, AiEntry, AiProviderKind, Order, Product, Promo, ShopSettings, Mailing, Activity, Registration, Lang, MediaFolder, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
+import type { AiConfigInput, AiEntry, AiProviderKind, Comment, Order, Product, Promo, ShopSettings, Mailing, Activity, Registration, Lang, MediaFolder, BlockTemplate, Category, ContentType, DataSource, Entry, Form, Menu, Page, Poll, Post, Role, Settings, Template, Theme, UserStatus } from '@ologic/shared';
 
 /*
  * Accès aux données, commun aux trois modes (MongoDB, fichiers et SQLite). Seules les opérations dont le CMS se sert sont
@@ -146,6 +146,7 @@ export interface Store {
   captchas: Collection<CaptchaDoc>;
   polls: Collection<Poll>;
   pollVotes: Collection<PollVoteDoc>;
+  comments: Collection<Comment>;
   activities: Collection<Activity>;
   registrations: Collection<RegistrationDoc>;
   mailings: Collection<MailingDoc>;
@@ -195,6 +196,7 @@ export function withCollections(core: Core): Store {
     captchas: core.collection('captchas'),
     polls: core.collection('polls'),
     pollVotes: core.collection('pollVotes'),
+    comments: core.collection('comments'),
     activities: core.collection('activities'),
     registrations: core.collection('registrations'),
     mailings: core.collection('mailings'),

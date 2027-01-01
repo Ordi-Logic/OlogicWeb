@@ -6,7 +6,7 @@ import { categoryTree, dayIn, postPeriod, slugify, type Block, type Category, ty
 import { api, useAction, useApi, useCan } from '../api';
 import { ImageInput } from '../components/MediaPicker';
 import { BlockList, postBlocks, postLayout } from '../components/BlockList';
-import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, showError, TextArea, TextField, toast } from '../ui';
+import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { DocLang, OtherVersion, useSecondLang } from '../components/Translations';
 import { tr, locale } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
@@ -60,7 +60,7 @@ export function Posts() {
   );
 }
 
-type Draft = Partial<Pick<Post, '_id' | 'lang' | 'translationOf' | 'updatedAt'>> & Pick<Post, 'title' | 'slug' | 'excerpt' | 'cover' | 'categories' | 'html' | 'layout' | 'author' | 'status' | 'publishedAt' | 'startDate' | 'endDate'>;
+type Draft = Partial<Pick<Post, '_id' | 'lang' | 'translationOf' | 'updatedAt' | 'commentsClosed'>> & Pick<Post, 'title' | 'slug' | 'excerpt' | 'cover' | 'categories' | 'html' | 'layout' | 'author' | 'status' | 'publishedAt' | 'startDate' | 'endDate'>;
 const BLANK: Draft = { title: '', slug: '', excerpt: '', cover: '', categories: [], html: '', layout: { sections: [] }, author: '', status: 'draft', publishedAt: null, startDate: '', endDate: '' };
 
 function CategoryPicker({ value, canEdit, onChange }: { value: string[]; canEdit: boolean; onChange: (v: string[]) => void }) {
@@ -104,6 +104,7 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
   const today = useToday();
   const navigate = useNavigate();
   const client = useQueryClient();
+  const settings = useApi<Settings>('settings');
   const { d, setD, dirty, rev, saved, reload, apply } = useDraft<Draft, Edited>(source, toEdited);
   const [versions, setVersions] = useState(false);
   const save = useAction((next: Draft) => (isNew ? api.post<Post>('/api/posts', next) : api.put<Post>(`/api/posts/${id}`, next)), 'posts');
@@ -172,6 +173,7 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
           <TextField label={tr('Date de publication')} type="date" value={d.publishedAt?.slice(0, 10) ?? ''} onChange={(v) => set({ publishedAt: v ? new Date(`${v}T12:00:00Z`).toISOString() : null })} />
           <TextField label={tr('Mise en ligne à partir du')} type="date" value={d.startDate ?? ''} help={tr('Facultatif. Une fois publié, l\'article n\'apparaît sur le site qu\'à partir de ce jour.')} onChange={(startDate) => set({ startDate })} />
           <TextField label={tr('Jusqu\'au (inclus)')} type="date" value={d.endDate ?? ''} min={d.startDate || undefined} help={tr('Facultatif. Le lendemain, l\'article est retiré du site.')} onChange={(endDate) => set({ endDate })} />
+          {(settings.data?.comments ?? 'off') !== 'off' && <Toggle label={tr('Fermer les commentaires')} checked={Boolean(d.commentsClosed)} onChange={(commentsClosed) => set({ commentsClosed })} />}
         </div>
       </fieldset>
       {versions && <Revisions url={`posts/${id}/revisions`} action={tr('Reprendre')} onClose={() => setVersions(false)} onRestore={restore} />}

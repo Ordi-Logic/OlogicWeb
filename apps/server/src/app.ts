@@ -10,6 +10,7 @@ import { ZodError } from 'zod';
 import { createActivities, registerActivities } from './activities';
 import { registerAttendanceReport } from './attendance-report';
 import { createPolls, registerPolls } from './polls';
+import { registerComments } from './comments';
 import { createShop } from './shop/service';
 import { registerShopAdmin } from './shop/admin';
 import { createMailings, MAIL_INTERVAL, registerMailings } from './mailings';
@@ -113,6 +114,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerAttendanceReport(app, store);
   const polls = createPolls(store);
   registerPolls(app, store, polls);
+  registerComments(app, store);
   const calendar = createGoogleCalendar(store, env, activities, app.log, license);
   registerGoogleCalendar(app, calendar);
   calendar.start(CALENDAR_INTERVAL);

@@ -104,7 +104,7 @@ function documentHtml({ settings, theme, ctx, header, footer, left, right, conte
   );
 }
 
-export function PostView({ post, ctx }: { post: Post; ctx: RenderContext }) {
+export function PostView({ post, ctx, children }: { post: Post; ctx: RenderContext; children?: ReactNode }) {
   const categories = ctx.categories.filter((c) => post.categories.includes(c._id));
   return (
     <article className="ol-post">
@@ -117,6 +117,7 @@ export function PostView({ post, ctx }: { post: Post; ctx: RenderContext }) {
       </header>
       {post.cover && <img className="ol-cover" {...imageProps(ctx, post.cover, '(max-width: 46rem) 100vw, 46rem')} alt="" />}
       {post.layout.sections.some((s) => s.blocks.length) ? <LayoutView layout={post.layout} ctx={ctx} /> : <div className="ol-text" dangerouslySetInnerHTML={{ __html: post.html }} />}
+      {children}
     </article>
   );
 }

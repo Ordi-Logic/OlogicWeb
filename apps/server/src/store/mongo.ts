@@ -87,6 +87,7 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
     db.collection('entries').createIndex({ typeId: 1 }),
     db.collection('submissions').createIndex({ formId: 1, createdAt: -1 }),
     db.collection('pollVotes').createIndex({ pollId: 1, createdAt: 1 }),
+    db.collection('comments').createIndex({ postId: 1, status: 1, createdAt: 1 }),
     db.collection('revisions').createIndex({ pageId: 1, publishedAt: -1 }),
     db.collection('registrations').createIndex({ activityId: 1, createdAt: 1 }),
     db.collection('stats').createIndex({ day: 1 }),

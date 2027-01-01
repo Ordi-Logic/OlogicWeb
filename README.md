@@ -190,6 +190,12 @@ Chaque sondage règle **qui peut voter** (les membres connectés ou tout le mond
 
 Une fois des votes reçus, on peut ajouter des questions ou des choix, mais pas retirer ni renommer ceux qui existent : « Remettre à zéro », dans les résultats, efface d'abord les votes. Les votes, comme les réponses aux formulaires, ne sont pas dans l'export JSON.
 
+### Commentaires
+
+Dans « Réglages », « Commentaires sous les articles » choisit qui peut commenter : personne (au départ), les personnes connectées, ou tout le monde avec un nom, un courriel et la vérification anti-robot (JavaScript requis). « Fermer les commentaires », dans la fiche d'un article, arrête les nouveaux envois sans retirer ceux qui sont approuvés.
+
+Rien ne paraît sans approbation, dans « Commentaires » (gestionnaire du site web), où l'on approuve ou supprime. Aucun avis n'est envoyé : la page est à consulter. Le texte est affiché tel quel, sans mise en forme ; le courriel n'est jamais montré sur le site. Au-delà de 500 commentaires en attente, les envois sont refusés. Effacer un article de la corbeille efface ses commentaires. Ils sont dans la copie complète, pas dans l'export JSON.
+
 ### Activités et inscriptions
 
 Dans l'administration, la section « Activités » regroupe les activités, les [présences](#présences) et leurs rapports. Les activités se créent dans « Activités » : date, lieu, nombre de places (0 : illimité), dernier jour pour s'inscrire, et qui peut s'inscrire (les membres seulement, ou tout le monde avec un nom et un courriel). Pour les afficher, réglez « Origine des événements » d'un bloc Agenda sur « Activités ». Chaque activité a sa page `/activite/identifiant`. Les activités réservées aux membres sont visibles de tous ; seule l'inscription est réservée.
@@ -377,7 +383,7 @@ Pour annoncer une version : changez `version` dans `package.json`, puis publiez 
 | Mises à jour Pro et soutien | communauté | 12 mois, puis 99 $/an | 12 mois, puis 249 $/an |
 | Installations | 1 | 1 en production et 1 d'essai | 5 sites et leurs essais |
 
-**Community** comprend le site complet : pages, blocs, articles, thèmes, menus, recherche, deux langues, formulaires, sondages, activités avec inscription et liste d'attente, calendrier, statistiques, double authentification, sauvegardes, export et migration. Le site affiche « Propulsé par OlogicWeb ».
+**Community** comprend le site complet : pages, blocs, articles, thèmes, menus, recherche, deux langues, formulaires, sondages, commentaires, activités avec inscription et liste d'attente, calendrier, statistiques, double authentification, sauvegardes, export et migration. Le site affiche « Propulsé par OlogicWeb ».
 
 **Pro** ajoute l'espace membre, les courriels aux membres et aux inscrits, les activités avancées (questions ajoutées, inscription de groupe, rappels, répétition, présences) et l'import d'un agenda Google et la [boutique](#boutique), et retire la mention. Sans Pro, rien n'est effacé : le contenu réservé reste caché, les comptes membres existants se connectent toujours, les inscrits peuvent annuler et les destinataires se désabonner.
 
