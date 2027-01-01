@@ -152,6 +152,14 @@ describe('téléphone, note et nombre de personnes', () => {
     expect(await list(id)).toMatchObject([{ email: 'membre@test.ca', persons: 3, phone: '819 555-0000', note: 'Végétarien' }]);
     expect((await member('GET', `/activite/${id}`)).body).toContain('Nombre de personnes : 3');
   });
+
+  it('propose le nom du compte à un membre, qui peut le changer', async () => {
+    const id = await create({ access: 'members' });
+    expect((await member('GET', `/activite/${id}`)).body).toMatch(/name="name"[^>]*value="[^"]+"/);
+    expect((await member('POST', `/activite/${id}`, { name: ' ' })).status).toBe(400);
+    expect((await member('POST', `/activite/${id}`, { name: 'Camille Roy' })).status).toBe(303);
+    expect(await list(id)).toMatchObject([{ email: 'membre@test.ca', name: 'Camille Roy' }]);
+  });
 });
 
 describe('administration', () => {

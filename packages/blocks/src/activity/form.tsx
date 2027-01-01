@@ -9,9 +9,11 @@ import { localHref } from '../util';
 export const ANSWER_PREFIX = 'q_';
 
 /** Ce qui est demandé à tous, membres compris. */
-export function SignupDetails({ t, max, capacity, fields, phone, id = 'a' }: { t: T; max: number; capacity: number; fields: FormField[]; phone?: string; id?: string }) {
+export function SignupDetails({ t, max, capacity, fields, name, phone, id = 'a' }: { t: T; max: number; capacity: number; fields: FormField[]; name?: string; phone?: string; id?: string }) {
   return (
     <>
+      {/* Membre connecté : son nom est proposé. Le formulaire d'un visiteur a déjà son champ. */}
+      {name !== undefined && <div className="ol-field"><label htmlFor={`${id}-name`}>{t('Nom')}</label><input id={`${id}-name`} name="name" autoComplete="name" maxLength={200} defaultValue={name} required /></div>}
       <div className="ol-field"><label htmlFor={`${id}-phone`}>{t('Téléphone (facultatif)')}</label><input id={`${id}-phone`} name="phone" type="tel" autoComplete="tel" maxLength={40} defaultValue={phone} /></div>
       {max > 1 && (
         <div className="ol-field">
@@ -39,7 +41,7 @@ export function SignupForm({ activity: a, ctx, blockId }: { activity: ActivitySu
     );
   if (!a.signup) return a.expired ? <p>{t('Les inscriptions sont fermées.')}</p> : null;
   const submit = <button type="submit" className="ol-button ol-button-solid">{a.full ? t('Rejoindre la liste d’attente') : t('S’inscrire')}</button>;
-  const details = <SignupDetails t={t} id={blockId} max={state?.maxPersons ?? 1} capacity={state?.capacity ?? 0} fields={state?.fields ?? []} phone={state?.phone} />;
+  const details = <SignupDetails t={t} id={blockId} max={state?.maxPersons ?? 1} capacity={state?.capacity ?? 0} fields={state?.fields ?? []} name={ctx.viewer ? (state?.name ?? '') : undefined} phone={state?.phone} />;
   if (ctx.viewer)
     return (
       <form className="ol-member" method="post" action={action}>

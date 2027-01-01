@@ -53,6 +53,8 @@ export interface SignupState {
   capacity: number;
   /** Inscription de la personne connectée. */
   mine?: { status: RegistrationStatus; persons: number };
+  /** Nom et téléphone du compte connecté, proposés dans le formulaire. */
+  name?: string;
   phone?: string;
 }
 /** Produit publié, pour le bloc et le catalogue. */

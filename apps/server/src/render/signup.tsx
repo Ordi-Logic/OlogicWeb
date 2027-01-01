@@ -17,7 +17,8 @@ import { pageLang, translateIssue } from '../i18n';
 import type { Store } from '../store';
 import { getSettings } from './context';
 
-const zVisitor = z.object({ name: z.string().trim().min(1, 'Nom requis').max(200), email: zEmail });
+const zName = z.string().trim().min(1, 'Nom requis').max(200);
+const zVisitor = z.object({ name: zName, email: zEmail });
 /** Demandé à tous, membres compris. */
 const zDetails = (max: number) =>
   z.object({
@@ -92,7 +93,7 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
     else if (user)
       form = (
         <form className="ol-member" method="post" action={action}>
-          <SignupDetails t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} phone={user.phone} />
+          <SignupDetails t={t} max={groupLimit(original)} capacity={original.capacity} fields={a.fields ?? []} name={user.name} phone={user.phone} />
           <button type="submit" className="ol-button ol-button-solid">{submit}</button>
         </form>
       );
@@ -133,17 +134,6 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
               {a.deadline && open && <div><dt>{t('Inscription jusqu’au')}</dt><dd>{formatDate(a.deadline, language)}</dd></div>}
             </dl>
             {!over && !cancelled && <AddToCalendar e={event} ctx={{ lang, today }} uid={`${a._id}-${a.date}`} />}
-            {map && (
-              <div className="ol-map">
-                <div className="ol-map-frame">
-                  <a className="ol-map-show" href={map.page} data-embed={map.embed} data-title={`${t('Emplacement')} : ${a.place}`}>
-                    <span className="ol-map-button">{t('Afficher la carte')}</span>
-                    <small>{t('Fournie par OpenStreetMap')}</small>
-                  </a>
-                </div>
-                <p><a href={map.directions}>{t('Itinéraire')}</a></p>
-              </div>
-            )}
           </aside>
           {(cancelled || over || a.description || signup) && (
             <div className="ol-fiche-body">
@@ -160,6 +150,18 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
             </div>
           )}
         </div>
+        {map && (
+          <section className="ol-map ol-fiche-map">
+            <h2>{t('Emplacement')}</h2>
+            <div className="ol-map-frame">
+              <a className="ol-map-show" href={map.page} data-embed={map.embed} data-title={`${t('Emplacement')} : ${a.place}`}>
+                <span className="ol-map-button">{t('Afficher la carte')}</span>
+                <small>{t('Fournie par OpenStreetMap')}</small>
+              </a>
+            </div>
+            <p><a href={map.directions}>{t('Itinéraire')}</a></p>
+          </section>
+        )}
       </div>
     ));
   }
@@ -190,11 +192,12 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
     const b = body(req);
     if (user) {
       if (!(await activities.of(original._id, user))) {
-        const details = zDetails(groupLimit(original)).safeParse(b);
+        // Le nom du compte est proposé; un membre peut en inscrire un autre.
+        const details = zDetails(groupLimit(original)).extend({ name: zName.default(user.name) }).safeParse(b);
         if (!details.success) return refuse(400, translateIssue(lang, details.error.issues[0].message));
         const answers = readAnswers(activity.fields ?? [], b, lang);
         if (answers.error) return refuse(400, answers.error);
-        await activities.register(original, { ...details.data, answers: answers.values, name: user.name, email: user.email, userId: user._id }, lang);
+        await activities.register(original, { ...details.data, answers: answers.values, email: user.email, userId: user._id }, lang);
       }
       // Depuis le bloc Activité, on revient à sa page; seul un chemin du site est suivi.
       const from = str(b._page);

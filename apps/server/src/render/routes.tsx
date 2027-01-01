@@ -99,7 +99,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       const mine = user ? await activities.of(a._id, user) : null;
       // Sans le Pro : une personne par inscription et aucune question ajoutée.
       const shown = localActivity(pro ? a : { ...a, fields: [], maxPersons: 1 }, ctx.base ? ctx.lang : null);
-      return [a._id, { fields: shown.fields ?? [], maxPersons: groupLimit(shown), capacity: a.capacity, phone: user?.phone, ...(mine && { mine: { status: mine.status, persons: mine.persons ?? 1 } }) }] as const;
+      return [a._id, { fields: shown.fields ?? [], maxPersons: groupLimit(shown), capacity: a.capacity, name: user?.name, phone: user?.phone, ...(mine && { mine: { status: mine.status, persons: mine.persons ?? 1 } }) }] as const;
     })));
   }
 
