@@ -167,6 +167,16 @@ describe('menu : présentations des sous-menus', () => {
     expect(show({ orientation: 'vertical', submenu: 'flyout', align: 'center', collapse: false }, ['dropdown'])).toContain('class="ol-menu ol-menu-vertical ol-menu-flyout"');
   });
 
+  it('replie en bouton aux écrans choisis, à la position choisie', () => {
+    const classes = 'class="ol-menu ol-menu-horizontal ol-menu-collapse';
+    expect(show({ collapseOn: 'mobile', togglePosition: 'auto' }, ['dropdown'])).toContain(`${classes}"`);
+    expect(show({ collapseOn: 'tablet', togglePosition: 'right' }, ['dropdown'])).toContain(`${classes} ol-collapse-tablet ol-toggle-right"`);
+    expect(show({ collapseOn: 'always', togglePosition: 'left' }, ['dropdown'])).toContain(`${classes} ol-collapse-always ol-toggle-left"`);
+    const off = show({ collapse: false, collapseOn: 'always', togglePosition: 'right' }, ['dropdown']);
+    expect(off).toContain('class="ol-menu ol-menu-horizontal"');
+    expect(off).not.toContain('ol-menu-toggle');
+  });
+
   it('ouvre dans l’accordéon la branche de la page courante', () => {
     const props = { orientation: 'vertical', submenu: 'accordion' };
     expect(show(props, ['dropdown'])).not.toContain('is-open');

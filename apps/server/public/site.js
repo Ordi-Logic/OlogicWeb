@@ -121,6 +121,8 @@ const closeSubmenus = (keep) => {
 const placeSubmenu = (li) => {
   const list = li.querySelector(':scope > ul');
   if (!list || li.classList.contains('ol-mega') || li.parentElement.closest('li.ol-tabs')) return;
+  // Dans un menu replié, le sous-menu est empilé : rien à placer.
+  if (getComputedStyle(list).position === 'static') return;
   const tabs = li.classList.contains('ol-tabs');
   if (tabs) {
     // Les volets sont superposés : le cadre prend la hauteur du plus long.

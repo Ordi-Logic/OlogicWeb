@@ -1,3 +1,56 @@
+/** Menu replié en bouton : liste empilée. `guard` limite les règles aux menus repliés à la même largeur. */
+const stacked = (guard: string) => `
+.js .ol-menu-collapse${guard} .ol-menu-toggle{display:block}.js .ol-menu-collapse${guard} nav{display:none;flex-basis:100%}.js .ol-menu-collapse${guard} nav.is-open{display:block}
+.ol-menu-collapse${guard}{column-gap:1rem}
+.ol-menu-collapse${guard} nav ul{flex-direction:column}
+:is(.ol-menu-horizontal,.ol-menu-flyout)${guard} li ul,.ol-menu-horizontal${guard}>nav>ul>li.ol-panel>ul,.ol-menu-horizontal${guard}>nav>ul>li.ol-panel.is-closed>ul{display:flex;flex-direction:column;flex-wrap:nowrap;position:static;width:auto;max-width:none;min-width:0;gap:0;border:0;box-shadow:none;padding:0 0 0 1rem;background:none;color:inherit}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel>ul>li{flex:0 0 auto;margin:0;padding:.35rem 0;border:0}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel>ul>li.ol-panel-head{padding-inline:0}
+.ol-menu-collapse${guard}>.ol-account{order:1;margin-inline-start:auto}.ol-menu-collapse${guard}>nav{order:2}
+.ol-menu-collapse${guard}>.ol-cart-link{order:1;margin-inline-start:auto}.ol-menu-collapse${guard}>.ol-cart-link~.ol-account{margin-inline-start:0}
+.ol-menu:not(.ol-menu-accordion)${guard} .ol-sub-toggle,.js .ol-menu:not(.ol-menu-accordion)${guard} .ol-sub-toggle{display:none}
+/* Menu vertical replié : panier et compte restent dans la barre du haut; ouvert, ils passent sous les liens. */
+.ol-menu-vertical.ol-menu-collapse${guard}>.ol-brand{flex:1}
+.ol-menu-vertical.ol-menu-collapse${guard}>nav.is-open~:is(.ol-cart-link,.ol-account),html:not(.js) .ol-menu-vertical.ol-menu-collapse${guard}>:is(.ol-cart-link,.ol-account){order:3;margin-inline-start:0}
+.js .ol-menu-vertical.ol-menu-collapse${guard}:not(.ol-sidebar *)>nav:not(.is-open)~.ol-account>div{top:calc(100% + .4rem);bottom:auto;left:auto;right:0}
+.ol-sidebar .ol-menu-vertical.ol-menu-collapse${guard}>:is(.ol-cart-link,.ol-account){order:3;margin-inline-start:0}
+.ol-links-divided${guard}>nav>ul>li{padding-inline:0}.ol-links-divided${guard}>nav>ul>li+li{border-inline-start:0;border-top:1px solid var(--border)}
+/* Position choisie du bouton; elle ne vaut qu'aux largeurs où le menu est replié. */
+.js .ol-menu-collapse${guard}.ol-toggle-right>.ol-menu-toggle{order:2;margin-inline-start:auto}
+.js .ol-menu-collapse${guard}.ol-toggle-right:has(>.ol-cart-link,>.ol-account)>.ol-menu-toggle{margin-inline-start:0}
+.js .ol-menu-vertical.ol-menu-collapse${guard}.ol-toggle-right:has(>nav.is-open)>.ol-menu-toggle{margin-inline-start:auto}
+.js .ol-menu-collapse${guard}.ol-toggle-left{justify-content:flex-start}.js .ol-menu-collapse${guard}.ol-toggle-left>.ol-menu-toggle{order:-1}`;
+
+/** Présentations des sous-menus sur grand écran; un menu replié en bouton ne les reçoit pas. */
+const presentations = (guard: string) => `
+.ol-drop-surface${guard}{--ol-drop:var(--surface)}.ol-drop-primary${guard}{--ol-drop:var(--primary)}
+:is(.ol-menu-horizontal,.ol-menu-flyout)${guard}:is(.ol-drop-surface,.ol-drop-primary) li ul{background:var(--ol-drop)}
+:is(.ol-menu-horizontal,.ol-menu-flyout)${guard}.ol-drop-primary>nav>ul>li>ul{--primary:var(--on-primary);--text:var(--on-primary);--muted:color-mix(in srgb,var(--on-primary) 82%,transparent);--border:color-mix(in srgb,var(--on-primary) 30%,transparent);--surface:color-mix(in srgb,var(--on-primary) 14%,transparent);--ol-menu-hover:var(--on-primary);color:var(--on-primary)}
+:is(.ol-menu-horizontal,.ol-menu-flyout)${guard}.ol-frame-border li ul{box-shadow:none}
+:is(.ol-menu-horizontal,.ol-menu-flyout)${guard}.ol-frame-shadow li ul{border-color:transparent}
+:is(.ol-menu-horizontal,.ol-menu-flyout)${guard}.ol-frame-accent>nav>ul>li>ul{border-top:3px solid var(--accent)}
+.ol-menu-horizontal${guard} li.ol-detail ul{min-width:19rem}
+.ol-menu-horizontal${guard} li.ol-detail li>.ol-menu-desc{display:block;margin:-.25rem 0 .4rem;font-size:.875rem;line-height:1.4;color:var(--muted)}
+/* Méga menu : le panneau prend la largeur de la barre; la zone ajoutée sous le lien évite qu'il se ferme en descendant. */
+.ol-menu-horizontal${guard}>nav>ul>li.ol-mega{position:static}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel.ol-mega>ul{left:0;right:0;width:auto;max-width:none}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel.ol-mega>ul>li:not(.ol-panel-head){flex:1 1 12rem}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-mega>.ol-menu-item{position:relative}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-mega:is(:hover,.is-open)>.ol-menu-item::after{content:"";position:absolute;top:100%;left:0;right:0;height:1.5rem}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel.ol-tiles>ul{max-width:min(47rem,100vw - 2rem);gap:1.25rem 1rem;padding:1rem}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel.ol-tiles>ul>li:not(.ol-panel-head){flex:0 0 14rem;margin:0;padding:0;border:0}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel.ol-tiles>ul>li.ol-panel-head{margin:0;padding:0 0 .6rem}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-panel.ol-tiles>ul>li.has-children>.ol-menu-item>:first-child{color:var(--primary);font-size:1em;font-weight:700;letter-spacing:normal;text-transform:none}
+.ol-menu-horizontal${guard} li.ol-tiles img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;margin-bottom:.5rem;border-radius:var(--radius)}
+/* Onglets : les sous-éléments à gauche, les liens de celui qui est actif à droite. */
+.ol-menu-horizontal${guard}>nav>ul>li.ol-tabs>ul{width:min(44rem,100vw - 2rem);min-height:16rem;padding:.5rem 0}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-tabs>ul>li{position:static;width:14rem;padding:0 1rem}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-tabs>ul>li:is(:hover,:focus-within,.is-open),.ol-menu-horizontal${guard}>nav>ul>li.ol-tabs>ul:not(:has(>li:is(:hover,:focus-within,.is-open)))>li.ol-tab-first{background:var(--surface)}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-tabs>ul>li.ol-panel-head{padding-block:.25rem .5rem;font-family:var(--font-heading);font-weight:var(--heading-weight)}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-tabs>ul>li>ul{position:absolute;top:0;bottom:0;left:14rem;right:0;min-width:0;margin:0;padding:.5rem 1.25rem;overflow:auto;background:none;border:0;border-inline-start:1px solid var(--border);border-radius:0;box-shadow:none}
+.ol-menu-horizontal${guard}>nav>ul>li.ol-tabs>ul:not(:has(>li:is(:hover,:focus-within,.is-open)))>li.ol-tab-first>ul{display:flex}
+.ol-menu-horizontal${guard} li.ol-tabs li li>.ol-menu-desc{display:block;margin:-.25rem 0 .4rem;font-size:.875rem;line-height:1.4;color:var(--muted)}`;
+
 /** Styles communs à tous les thèmes. Ils ne dépendent que des variables du thème. */
 export const BASE_CSS = `
 *,*::before,*::after{box-sizing:border-box}
@@ -315,52 +368,14 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-share-copy{display:none;align-items:center;gap:.5em}.js .ol-share-copy,.ol-share-preview{display:flex}
 @media (max-width:1023px){.ol-cards{grid-template-columns:repeat(min(var(--cols,3),2),minmax(0,1fr))}}
 @media (max-width:639px){
-.ol-cards:not(.ol-gallery){grid-template-columns:minmax(0,1fr)}
-.js .ol-menu-collapse .ol-menu-toggle{display:block}.js .ol-menu-collapse nav{display:none;flex-basis:100%}.js .ol-menu-collapse nav.is-open{display:block}
-.ol-menu-collapse{column-gap:1rem}
-.ol-menu-collapse nav ul{flex-direction:column}
-:is(.ol-menu-horizontal,.ol-menu-flyout) li ul,.ol-menu-horizontal>nav>ul>li.ol-panel>ul,.ol-menu-horizontal>nav>ul>li.ol-panel.is-closed>ul{display:flex;flex-direction:column;flex-wrap:nowrap;position:static;width:auto;max-width:none;min-width:0;gap:0;border:0;box-shadow:none;padding:0 0 0 1rem;background:none;color:inherit}
-.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li{flex:0 0 auto;margin:0;padding:.35rem 0;border:0}
-.ol-menu-horizontal>nav>ul>li.ol-panel>ul>li.ol-panel-head{padding-inline:0}
-.ol-menu-collapse>.ol-account{order:1;margin-inline-start:auto}.ol-menu-collapse>nav{order:2}
-.ol-menu-collapse>.ol-cart-link{order:1;margin-inline-start:auto}.ol-menu-collapse>.ol-cart-link~.ol-account{margin-inline-start:0}
-.ol-menu:not(.ol-menu-accordion) .ol-sub-toggle,.js .ol-menu:not(.ol-menu-accordion) .ol-sub-toggle{display:none}
-/* Menu vertical replié : panier et compte restent dans la barre du haut; ouvert, ils passent sous les liens. */
-.ol-menu-vertical.ol-menu-collapse>.ol-brand{flex:1}
-.ol-menu-vertical.ol-menu-collapse>nav.is-open~:is(.ol-cart-link,.ol-account),html:not(.js) .ol-menu-vertical.ol-menu-collapse>:is(.ol-cart-link,.ol-account){order:3;margin-inline-start:0}
-.js .ol-menu-vertical.ol-menu-collapse:not(.ol-sidebar *)>nav:not(.is-open)~.ol-account>div{top:calc(100% + .4rem);bottom:auto;left:auto;right:0}
-.ol-sidebar .ol-menu-vertical.ol-menu-collapse>:is(.ol-cart-link,.ol-account){order:3;margin-inline-start:0}
-.ol-links-divided>nav>ul>li{padding-inline:0}.ol-links-divided>nav>ul>li+li{border-inline-start:0;border-top:1px solid var(--border)}
+.ol-cards:not(.ol-gallery){grid-template-columns:minmax(0,1fr)}${stacked('')}
 }
-/* Présentations et habillage des sous-menus : sur mobile, tout retombe sur la liste dépliée. */
-@media (min-width:640px){
-.ol-drop-surface{--ol-drop:var(--surface)}.ol-drop-primary{--ol-drop:var(--primary)}
-:is(.ol-menu-horizontal,.ol-menu-flyout):is(.ol-drop-surface,.ol-drop-primary) li ul{background:var(--ol-drop)}
-:is(.ol-menu-horizontal,.ol-menu-flyout).ol-drop-primary>nav>ul>li>ul{--primary:var(--on-primary);--text:var(--on-primary);--muted:color-mix(in srgb,var(--on-primary) 82%,transparent);--border:color-mix(in srgb,var(--on-primary) 30%,transparent);--surface:color-mix(in srgb,var(--on-primary) 14%,transparent);--ol-menu-hover:var(--on-primary);color:var(--on-primary)}
-:is(.ol-menu-horizontal,.ol-menu-flyout).ol-frame-border li ul{box-shadow:none}
-:is(.ol-menu-horizontal,.ol-menu-flyout).ol-frame-shadow li ul{border-color:transparent}
-:is(.ol-menu-horizontal,.ol-menu-flyout).ol-frame-accent>nav>ul>li>ul{border-top:3px solid var(--accent)}
-.ol-menu-horizontal li.ol-detail ul{min-width:19rem}
-.ol-menu-horizontal li.ol-detail li>.ol-menu-desc{display:block;margin:-.25rem 0 .4rem;font-size:.875rem;line-height:1.4;color:var(--muted)}
-/* Méga menu : le panneau prend la largeur de la barre; la zone ajoutée sous le lien évite qu'il se ferme en descendant. */
-.ol-menu-horizontal>nav>ul>li.ol-mega{position:static}
-.ol-menu-horizontal>nav>ul>li.ol-panel.ol-mega>ul{left:0;right:0;width:auto;max-width:none}
-.ol-menu-horizontal>nav>ul>li.ol-panel.ol-mega>ul>li:not(.ol-panel-head){flex:1 1 12rem}
-.ol-menu-horizontal>nav>ul>li.ol-mega>.ol-menu-item{position:relative}
-.ol-menu-horizontal>nav>ul>li.ol-mega:is(:hover,.is-open)>.ol-menu-item::after{content:"";position:absolute;top:100%;left:0;right:0;height:1.5rem}
-.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul{max-width:min(47rem,100vw - 2rem);gap:1.25rem 1rem;padding:1rem}
-.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul>li:not(.ol-panel-head){flex:0 0 14rem;margin:0;padding:0;border:0}
-.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul>li.ol-panel-head{margin:0;padding:0 0 .6rem}
-.ol-menu-horizontal>nav>ul>li.ol-panel.ol-tiles>ul>li.has-children>.ol-menu-item>:first-child{color:var(--primary);font-size:1em;font-weight:700;letter-spacing:normal;text-transform:none}
-.ol-menu-horizontal li.ol-tiles img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;margin-bottom:.5rem;border-radius:var(--radius)}
-/* Onglets : les sous-éléments à gauche, les liens de celui qui est actif à droite. */
-.ol-menu-horizontal>nav>ul>li.ol-tabs>ul{width:min(44rem,100vw - 2rem);min-height:16rem;padding:.5rem 0}
-.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li{position:static;width:14rem;padding:0 1rem}
-.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li:is(:hover,:focus-within,.is-open),.ol-menu-horizontal>nav>ul>li.ol-tabs>ul:not(:has(>li:is(:hover,:focus-within,.is-open)))>li.ol-tab-first{background:var(--surface)}
-.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li.ol-panel-head{padding-block:.25rem .5rem;font-family:var(--font-heading);font-weight:var(--heading-weight)}
-.ol-menu-horizontal>nav>ul>li.ol-tabs>ul>li>ul{position:absolute;top:0;bottom:0;left:14rem;right:0;min-width:0;margin:0;padding:.5rem 1.25rem;overflow:auto;background:none;border:0;border-inline-start:1px solid var(--border);border-radius:0;box-shadow:none}
-.ol-menu-horizontal>nav>ul>li.ol-tabs>ul:not(:has(>li:is(:hover,:focus-within,.is-open)))>li.ol-tab-first>ul{display:flex}
-.ol-menu-horizontal li.ol-tabs li li>.ol-menu-desc{display:block;margin:-.25rem 0 .4rem;font-size:.875rem;line-height:1.4;color:var(--muted)}
+@media (max-width:1023px){${stacked(':where(.ol-collapse-tablet)')}
+}${stacked(':where(.ol-collapse-always)')}
+/* Présentations et habillage des sous-menus : un menu replié retombe sur la liste dépliée. */
+@media (min-width:640px){${presentations(':where(:not(.ol-collapse-tablet,.ol-collapse-always))')}
+}
+@media (min-width:1024px){${presentations(':where(.ol-collapse-tablet)')}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 `;
