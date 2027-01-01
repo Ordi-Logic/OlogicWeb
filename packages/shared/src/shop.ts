@@ -338,6 +338,8 @@ export interface Order {
   tracking: string;
   /** Payée après son annulation : le stock n'a pas pu être réservé de nouveau. */
   stockWarning?: boolean;
+  /** Paiements en ligne reçus alors que la commande était déjà payée : à rembourser chez le fournisseur. */
+  extraPayments?: { at: string; captureId: string; amount: number; currency: string }[];
   history: { at: string; status: OrderStatus; by: string }[];
   /** Remises à la porte; `qty` négative : remise annulée. */
   handouts?: Handout[];

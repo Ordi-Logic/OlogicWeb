@@ -81,6 +81,32 @@ describe('contrat du stockage', () => {
   });
 });
 
+describe('remplacement interrompu (MongoDB)', () => {
+  const put = (store: Store, id: string, content: string) =>
+    new Promise<void>((resolve, reject) => {
+      const up = store.media.openUploadStreamWithId(id, 'f.txt', { metadata: { version: 2 } });
+      up.on('finish', () => resolve()).on('error', reject);
+      up.end(content);
+    });
+
+  it('reconstruit le fichier depuis sa copie, et retire une copie en trop', async () => {
+    const name = `t${n++}`;
+    const before = await openMongo(mongo.getUri(), name);
+    await put(before, 'perdu-remplacement', 'nouveau');
+    await put(before, 'entier', 'bon');
+    await put(before, 'entier-remplacement', 'reste');
+    await before.close();
+
+    const after = await openMongo(mongo.getUri(), name);
+    const files = await after.media.find().toArray();
+    expect(files.map((f) => f._id).sort()).toEqual(['entier', 'perdu']);
+    expect(files.find((f) => f._id === 'perdu')!.metadata).toEqual({ version: 2 });
+    expect((await readFile(after.media, 'perdu')).toString()).toBe('nouveau');
+    expect((await readFile(after.media, 'entier')).toString()).toBe('bon');
+    await after.close();
+  });
+});
+
 describe('nom et métadonnées d’un fichier', () => {
   it('se changent sans toucher au contenu, avec les trois stockages', async () => {
     for (const store of [await newDb(), await openFiles(newDir()), await openSqlite(newFile())]) {

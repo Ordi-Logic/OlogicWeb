@@ -191,11 +191,14 @@ export function registerMedia(app: FastifyInstance, store: Store, images: Images
       const type = String(file.metadata?.contentType ?? '');
       if (!type.startsWith('image/')) continue;
       try {
-        const content = await readFile(store.media, id);
-        const clean = await stripMetadata(content, type);
-        if (clean === content) continue;
-        await store.media.replace(id, clean);
-        cleaned++;
+        // Lecture et écriture d'un seul tenant : un remplacement ne doit pas être défait.
+        await lock(async () => {
+          const content = await readFile(store.media, id);
+          const clean = await stripMetadata(content, type);
+          if (clean === content) return;
+          await store.media.replace(id, clean);
+          cleaned++;
+        });
       } catch (e) {
         app.log.warn(e, `Métadonnées non retirées : ${file.filename}`);
         failed++;

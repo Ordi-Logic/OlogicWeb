@@ -38,7 +38,7 @@ export function registerTransfer(app: FastifyInstance, store: Store) {
   });
   app.post<{ Params: { id: string } }>('/api/backups/:id/restore', admin, async (req) =>
     lock(async () => {
-      const plan = await planImport(store, await readBackup(store, req.params.id));
+      const plan = await planImport(store, await readBackup(store, req.params.id), { trusted: true });
       return { backupId: await runImport(store, plan, { mode: 'replace', onConflict: 'overwrite' }, 'Avant restauration') };
     }),
   );

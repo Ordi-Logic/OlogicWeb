@@ -37,13 +37,17 @@ import { registerStats } from './stats';
 import { registerTranslations } from './translations';
 import { removeUnusedThemes, upgradeData } from './upgrade';
 import { githubRelease, registerUpdate, type FetchRelease } from './update';
-import { prefixed, secondLang, translate } from '@ologic/shared';
+import { prefixed, secondLang, translate, type Lang } from '@ologic/shared';
+import { escapeHtml } from './sanitize';
 import { registerCheck } from './check';
 import { CALENDAR_INTERVAL, createGoogleCalendar, registerGoogleCalendar } from './google-calendar';
 import { requestLang, stripLang, translateIssue } from './i18n';
 import { getSettings } from './render/context';
 
 const CSP = "default-src 'self'; img-src 'self' https: http: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+
+const errorPage = (lang: Lang, message: string) =>
+  `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(message)}</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem}</style></head><body><p role="alert">${escapeHtml(message)}</p><p><a href="/">${escapeHtml(translate(lang, 'Aller sur le site'))}</a></p></body></html>`;
 
 export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number; /** Appels aux fournisseurs de paiement. */ shopFetch?: typeof fetch; /** Appels aux fournisseurs d'IA. */ aiFetch?: typeof fetch }
 
@@ -79,11 +83,15 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     }
     if (err.code === 11000) return reply.code(409).send({ error: translate(lang, 'Cet identifiant ou cette adresse est déjà utilisé') });
     const status = err.statusCode ?? 500;
-    if (status >= 500 && !(err instanceof HttpError)) {
-      req.log.error(err);
-      return reply.code(status).send({ error: translate(lang, 'Erreur interne du serveur. Consultez le journal du serveur.') });
-    }
-    return reply.code(status).send({ error: err instanceof HttpError ? err.localized(lang) : err.message, details: err.details });
+    if (status >= 500) req.log.error(err);
+    // Un navigateur qui ouvre une page publique reçoit une page, pas du JSON.
+    const page = !req.url.startsWith('/api') && req.headers.accept?.includes('text/html');
+    const send = (body: { error: string; details?: unknown }) =>
+      page ? reply.code(status).type('text/html; charset=utf-8').header('cache-control', 'no-store').send(errorPage(lang, body.error)) : reply.code(status).send(body);
+    if (status >= 500 && !(err instanceof HttpError)) return send({ error: translate(lang, 'Erreur interne du serveur. Consultez le journal du serveur.') });
+    if (err instanceof HttpError) return send({ error: err.localized(lang), details: err.details });
+    // Les messages de Fastify et de ses modules sont en anglais : un visiteur n'a pas à les lire.
+    return send({ error: page ? translate(lang, 'La demande n’a pas pu être traitée.') : err.message, details: err.details });
   });
 
   await upgradeData(store);
@@ -95,7 +103,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   onLicense?.(license);
   app.addHook('onClose', () => license.stop());
   const mailer = await createMailService(store, sendMail);
-  const data = createDataService(store, env.allowedPrivateHosts);
+  const data = createDataService(store, env.allowedPrivateHosts, (message) => app.log.warn(message));
   const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl, license);
   registerPages(app, store, data);
   const activities = createActivities(store, env, mailer, app.log, license);

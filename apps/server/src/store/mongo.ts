@@ -1,5 +1,24 @@
+import { pipeline } from 'node:stream/promises';
 import { GridFSBucket, MongoClient, type Db } from 'mongodb';
-import { withCollections, type Bucket, type Collection, type Store } from './types';
+import { BUCKETS, withCollections, type Bucket, type Collection, type Store } from './types';
+
+/** Suffixe de la copie gardée pendant un remplacement. */
+const SPARE = '-remplacement';
+
+/** Un arrêt au milieu d'un remplacement peut ne laisser que la copie : le fichier est reconstruit sous son identifiant. */
+async function recover(db: Db, name: string): Promise<void> {
+  const b = new GridFSBucket(db, { bucketName: name });
+  for (const spare of await b.find({ _id: { $regex: `${SPARE}$` } as never }).toArray()) {
+    const id = String(spare._id).slice(0, -SPARE.length);
+    // Si l'original est là, la copie est un simple reste.
+    if (!(await b.find({ _id: id as never }).hasNext())) {
+      // Des morceaux de l'original, écrit à moitié, bloqueraient la réécriture.
+      await db.collection(`${name}.chunks`).deleteMany({ files_id: id as never });
+      await pipeline(b.openDownloadStream(spare._id), b.openUploadStreamWithId(id as never, spare.filename, { metadata: spare.metadata }));
+    }
+    await b.delete(spare._id);
+  }
+}
 
 /** Les méthodes du pilote utilisées par le CMS ont la forme décrite dans `types.ts`. */
 const bucket = (db: Db, name: string): Bucket => {
@@ -26,7 +45,7 @@ const bucket = (db: Db, name: string): Bucket => {
     replace: async (id, content, metadata) => {
       const [file] = await b.find({ _id: id as never }).toArray();
       if (!file) throw new Error(`Fichier introuvable : ${id}`);
-      const spare = `${id}-remplacement`;
+      const spare = `${id}${SPARE}`;
       await b.delete(spare as never).catch(() => undefined);
       await write(spare, file.filename, content, metadata ?? file.metadata);
       await b.delete(id as never);
@@ -54,6 +73,7 @@ export async function openMongo(uri: string, dbName?: string): Promise<Store> {
     variants: bucket(db, 'variants'),
     shopFiles: bucket(db, 'shopFiles'),
   });
+  await Promise.all(BUCKETS.map((name) => recover(db, name)));
   await Promise.all([
     db.collection('users').createIndex({ email: 1 }, { unique: true }),
     db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),

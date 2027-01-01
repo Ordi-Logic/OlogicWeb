@@ -48,27 +48,45 @@ function collectionQuery(type: ContentType, binding: Binding): Filter {
   return { typeId: type._id, status: 'published', ...(conditions.length ? { $and: conditions } : {}) };
 }
 
-export function createDataService(store: Store, allowedPrivateHosts: string[]) {
+/** Attente accordée au rafraîchissement avant de servir les données précédentes. */
+const STALE_WAIT = 500;
+/** Après un échec, la source n'est pas rappelée pendant ce délai. */
+export const FAILURE_PAUSE = 30_000;
+
+export function createDataService(store: Store, allowedPrivateHosts: string[], warn: (message: string) => void = () => undefined) {
   const cache = new Map<string, { at: number; data: unknown }>();
   const pending = new Map<string, Promise<unknown>>();
+  const failures = new Map<string, { at: number; error: unknown }>();
 
   const load = (source: DataSource): Promise<unknown> => {
     const key = `${source._id}:${source.updatedAt}`;
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < source.cacheSeconds * 1000) return Promise.resolve(hit.data);
+    const failed = failures.get(key);
+    if (failed && Date.now() - failed.at < FAILURE_PAUSE) return hit ? Promise.resolve(hit.data) : Promise.reject(failed.error);
     let job = pending.get(key);
     if (!job) {
       job = fetchJson(source, allowedPrivateHosts)
-        .then((data) => {
-          for (const k of cache.keys()) if (k.startsWith(`${source._id}:`)) cache.delete(k);
-          cache.set(key, { at: Date.now(), data });
-          return data;
-        })
+        .then(
+          (data) => {
+            for (const map of [cache, failures]) for (const k of map.keys()) if (k.startsWith(`${source._id}:`)) map.delete(k);
+            cache.set(key, { at: Date.now(), data });
+            return data;
+          },
+          (error: unknown) => {
+            failures.set(key, { at: Date.now(), error });
+            warn(`Source d’API « ${source.name} » indisponible : ${error instanceof Error ? error.message : String(error)}`);
+            throw error;
+          },
+        )
         .finally(() => pending.delete(key));
       pending.set(key, job);
     }
-    // Panne passagère de l'API : mieux vaut des données un peu anciennes que rien.
-    return hit ? job.catch(() => hit.data) : job;
+    if (!hit) return job;
+    // API lente ou en panne : mieux vaut des données un peu anciennes que faire attendre la page.
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<unknown>((resolve) => (timer = setTimeout(resolve, STALE_WAIT, hit.data)));
+    return Promise.race([job.catch(() => hit.data), late]).finally(() => clearTimeout(timer));
   };
 
   const listItems = (data: unknown, source: Pick<DataSource, 'itemsPath'>): Row[] => {

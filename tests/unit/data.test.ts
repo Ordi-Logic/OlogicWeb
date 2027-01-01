@@ -1,8 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { zBinding } from '@ologic/shared';
-import { applyFilters, fieldPaths, getPath } from '../../apps/server/src/data/bindings';
+import { applyFilters, createDataService, FAILURE_PAUSE, fieldPaths, getPath } from '../../apps/server/src/data/bindings';
 import { fetchJson, isPublicAddress } from '../../apps/server/src/data/fetchJson';
 import { cleanHtml } from '../../apps/server/src/sanitize';
 
@@ -59,4 +59,50 @@ it('nettoie le HTML', () => {
   const out = cleanHtml('<p onclick="x">a<script>alert(1)</script><a href="javascript:x">b</a><img src=x onerror=y><iframe></iframe><a href="/ok" target="_blank">c</a></p>');
   expect(out).not.toMatch(/script|onclick|onerror|iframe/);
   expect(out).toContain('rel="noopener noreferrer"');
+});
+
+describe('source d’API lente ou en panne', () => {
+  let mode: 'ok' | 'slow' | 'down' = 'ok';
+  let calls = 0;
+  let api: Server;
+  let url = '';
+  beforeAll(async () => {
+    api = createServer((_req, res) => {
+      calls++;
+      if (mode === 'down') return res.writeHead(500).end();
+      setTimeout(() => res.end(JSON.stringify({ data: [{ nom: `appel ${calls}` }] })), mode === 'slow' ? 1500 : 0);
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    url = `http://127.0.0.1:${(api.address() as AddressInfo).port}/`;
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+    api.close();
+  });
+
+  it('sert les données précédentes sans attendre, et ne rappelle pas tout de suite après un échec', async () => {
+    const source = { _id: 's1', name: 'Essai', url, headers: [], itemsPath: 'data', cacheSeconds: 0, updatedAt: '1' };
+    const warnings: string[] = [];
+    const service = createDataService({ dataSources: { findOne: async () => source } } as never, ['127.0.0.1'], (m) => warnings.push(m));
+    const block = { id: 'b', type: 'accordion', binding: zBinding.parse({ kind: 'api', sourceId: 's1', map: { question: 'nom' } }) };
+    const titles = async () => (await service.resolveAll([block])).b!.map((r) => r.question);
+
+    expect(await titles()).toEqual(['appel 1']);
+    mode = 'slow';
+    const start = Date.now();
+    expect(await titles()).toEqual(['appel 1']);
+    expect(Date.now() - start).toBeLessThan(1200);
+    await new Promise((r) => setTimeout(r, 1200));
+
+    mode = 'down';
+    expect(await titles()).toEqual(['appel 2']);
+    expect(await titles()).toEqual(['appel 2']);
+    expect(calls).toBe(3);
+    expect(warnings).toHaveLength(1);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + FAILURE_PAUSE + 1);
+    await titles();
+    expect(calls).toBe(4);
+  });
 });

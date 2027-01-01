@@ -1,7 +1,7 @@
 import type { Role } from '../../packages/shared/src';
 import { resolve } from 'node:path';
 import type { InjectOptions } from 'fastify';
-import { buildApp } from '../../apps/server/src/app';
+import { buildApp, type AppOptions } from '../../apps/server/src/app';
 import type { SendMail } from '../../apps/server/src/mail';
 import type { LicenseOptions } from '../../apps/server/src/license';
 import type { FetchRelease } from '../../apps/server/src/update';
@@ -12,12 +12,12 @@ import { tempStorage } from '../storage';
 const root = resolve(import.meta.dirname, '../..');
 export const PASSWORD = 'motdepasse-test';
 
-export async function startApp(extraEnv: Record<string, string> = {}, setup = true, fetchRelease?: FetchRelease, sendMail?: SendMail, license: LicenseOptions = { publicKey: '' }, shopFetch?: typeof fetch, aiFetch?: typeof fetch) {
+export async function startApp(extraEnv: Record<string, string> = {}, setup = true, fetchRelease?: FetchRelease, sendMail?: SendMail, license: LicenseOptions = { publicKey: '' }, shopFetch?: typeof fetch, aiFetch?: typeof fetch, logger?: AppOptions['logger']) {
   const storage = await tempStorage();
   const env = readEnv({ ...storage.env, ...extraEnv });
   const store = await openStore(env);
   let token = '';
-  const app = await buildApp(store, { env, fetchRelease, sendMail, mailInterval: 0, license, shopFetch, aiFetch, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
+  const app = await buildApp(store, { env, logger, fetchRelease, sendMail, mailInterval: 0, license, shopFetch, aiFetch, publicDir: resolve(root, 'apps/server/public'), adminDir: resolve(root, 'inexistant'), announceSetup: (t) => (token = t) });
 
   const as = (cookie: string) => async (method: InjectOptions['method'], url: string, payload?: unknown) => {
     const res = await app.inject({ method, url, payload: payload as InjectOptions['payload'], headers: cookie ? { cookie } : {} });

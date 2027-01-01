@@ -30,8 +30,9 @@ export interface PollVoteDoc { _id: string; pollId: string; values: Record<strin
 /**
  * `token` et `reminderToken` : empreintes des liens d'annulation envoyés par courriel; `lang` : langue des courriels.
  * `confirmedAt` : montée de la liste d'attente. `remindedFor` : date de l'activité dont le rappel est parti.
+ * `reminderRetry` : essais ratés du rappel de cette date.
  */
-export type RegistrationDoc = Registration & { token?: string; reminderToken?: string; confirmedAt?: string; remindedFor?: string; lang: Lang };
+export type RegistrationDoc = Registration & { token?: string; reminderToken?: string; confirmedAt?: string; remindedFor?: string; reminderRetry?: { date: string; count: number; at: string }; lang: Lang };
 
 /** Envoi groupé avec sa liste d'adresses, figée à sa création. */
 export type MailingDoc = Omit<Mailing, 'total'> & { recipients: { email: string; lang: Lang }[] };

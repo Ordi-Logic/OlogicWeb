@@ -238,7 +238,16 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
       return showProduct(req, reply, found, loc, { text, error: true });
     };
     if (!shop.open()) return refuse(403, t('La boutique ne prend pas de commandes pour le moment.'));
-    const { values, uploads } = await readForm(req);
+    let form: Awaited<ReturnType<typeof readForm>>;
+    try {
+      form = await readForm(req);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === 'FST_REQ_FILE_TOO_LARGE') return refuse(413, t('Fichier trop volumineux (maximum 15 Mo)'));
+      if (code === 'FST_FILES_LIMIT') return refuse(413, t('Trop de fichiers.'));
+      throw e;
+    }
+    const { values, uploads } = form;
     const p = localProduct(found, second);
     const variantId = p.variants.length ? str(values.variant) : '';
     if (p.variants.length && !p.variants.some((v) => v.id === variantId)) return refuse(400, t('Choisissez une option.'));

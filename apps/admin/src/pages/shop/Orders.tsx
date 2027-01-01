@@ -37,7 +37,7 @@ export function Orders() {
             {shown.map((o) => (
               <li key={o._id}>
                 <span><Link to={`/boutique/commandes/${o._id}`}>{tr('Commande n° {n}', { n: o.number })}</Link> <small>{o.customer.name} · {fmtDate(o.createdAt)}</small></span>
-                <span>{money(o.totals.total, o.currency)} <span className={tone(o.status)}>{statusLabel(o.status)}</span></span>
+                <span>{o.extraPayments && <span className="tag tag-warn">{tr('Paiement en double')}</span>} {money(o.totals.total, o.currency)} <span className={tone(o.status)}>{statusLabel(o.status)}</span></span>
               </li>
             ))}
           </ul>
@@ -70,6 +70,11 @@ function OrderView({ order: o }: { order: Order }) {
       </PageHead>
       <p><span className={tone(o.status)}>{statusLabel(o.status)}</span></p>
       {o.stockWarning && <p className="hint" role="alert">{tr('Payée après son annulation : le stock n’a pas pu être réservé. Vérifiez la disponibilité des articles.')}</p>}
+      {o.extraPayments?.map((p) => (
+        <p key={p.captureId} className="hint" role="alert">
+          {tr('Autre paiement de {amount} reçu le {date} (référence {reference}) alors que la commande était déjà payée. Vérifiez chez le fournisseur et remboursez le trop-perçu.', { amount: money(p.amount, p.currency), date: fmtDate(p.at), reference: p.captureId })}
+        </p>
+      ))}
       <div className="split">
         <div>
           <ul className="list">

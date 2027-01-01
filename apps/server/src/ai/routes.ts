@@ -187,10 +187,10 @@ export function registerAi(app: FastifyInstance, store: Store, env: Env, aiFetch
       system: systemPrompt(settings.siteName, settings.language, req.user!.roles, now.slice(0, 10)),
       messages: [], entries: [], created: [], pending: null, createdAt: now, updatedAt: now,
     };
-    // La place est faite avant d'ajouter : les plus anciennes partent.
-    const old = await store.aiChats.find({ userId: req.user!._id }, { projection: { _id: 1 } }).sort({ updatedAt: -1 }).skip(MAX_CHATS - 1).toArray();
-    for (const c of old) await store.aiChats.deleteOne({ _id: c._id });
     await converse(req, reply, chat, async (s) => {
+      // La place est faite une fois la configuration vérifiée : les plus anciennes partent.
+      const old = await store.aiChats.find({ userId: req.user!._id }, { projection: { _id: 1 } }).sort({ updatedAt: -1 }).skip(MAX_CHATS - 1).toArray();
+      for (const c of old) await store.aiChats.deleteOne({ _id: c._id });
       await store.aiChats.insertOne(chat);
       await ask(s, message);
     });

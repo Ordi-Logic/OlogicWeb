@@ -28,6 +28,9 @@ const REMINDER_HOUR = 8;
 /** Après autant d'échecs de suite, les rappels attendent : une panne SMTP n'en fait pas perdre davantage. */
 const MAX_FAILURES = 5;
 const FAILURE_PAUSE = 15 * 60_000;
+/** Un rappel non parti est retenté à ce rythme, puis abandonné. */
+const RETRY_DELAY = 3600_000;
+const MAX_ATTEMPTS = 6;
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 const view = ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt, attended, attendedAt, attendedBy, walkIn }: RegistrationDoc): Registration => ({ _id, activityId, name, email, phone, note, persons, answers, userId, status, createdAt, attended, attendedAt, attendedBy, walkIn });
@@ -92,9 +95,9 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
     const waiting = await store.registrations.find({ activityId, status: 'waiting' }).sort({ createdAt: 1 }).toArray();
     for (const next of waiting) {
       if (!(await fits(activity, next.persons ?? 1))) continue;
-      // L'ancien lien d'annulation est remplacé : seul son empreinte était gardée.
+      // Seules les empreintes sont gardées : l'ancien lien d'annulation le reste aussi, au cas où l'avis ne partirait pas.
       const { token, hash } = newToken();
-      await store.registrations.updateOne({ _id: next._id }, { $set: { status: 'confirmed', token: hash, confirmedAt: new Date().toISOString() } });
+      await store.registrations.updateOne({ _id: next._id }, { $set: { status: 'confirmed', token: hash, reminderToken: next.token, confirmedAt: new Date().toISOString() } });
       notice(activity, next.email, next.lang, 'confirmed', token, next.persons, true);
     }
   }
@@ -103,14 +106,15 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
   let pausedUntil = 0;
 
   /** La prochaine inscription à rappeler. Rien pour qui s'est inscrit, ou a obtenu sa place, une fois la période commencée. */
-  async function nextReminder(today: string, timeZone: string) {
+  async function nextReminder(today: string, timeZone: string, now: Date) {
     const upcoming = await store.activities.find({ reminderDays: { $gt: 0 }, date: { $gte: today } }).sort({ date: 1 }).toArray();
     for (const activity of upcoming) {
       if (activity.google?.removed) continue;
       const opens = addDays(activity.date, -activity.reminderDays);
       if (today < opens) continue;
       const found = await store.registrations.find({ activityId: activity._id, status: 'confirmed', remindedFor: { $ne: activity.date } }).sort({ createdAt: 1 }).toArray();
-      const registration = found.find((r) => r.email && dayIn(timeZone, new Date(r.confirmedAt ?? r.createdAt)) < opens);
+      const waiting = (r: RegistrationDoc) => r.reminderRetry?.date === activity.date && r.reminderRetry.at > now.toISOString();
+      const registration = found.find((r) => r.email && !waiting(r) && dayIn(timeZone, new Date(r.confirmedAt ?? r.createdAt)) < opens);
       if (registration) return { activity, registration };
     }
     return null;
@@ -122,7 +126,7 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
     const { timeZone } = await getSettings(store);
     const hour = Number(new Intl.DateTimeFormat('en-CA', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone || undefined }).format(now));
     if (hour < REMINDER_HOUR) return false;
-    const due = await nextReminder(dayIn(timeZone, now), timeZone);
+    const due = await nextReminder(dayIn(timeZone, now), timeZone, now);
     if (!due) return false;
     const { activity, registration } = due;
     const { token, hash } = newToken();
@@ -150,6 +154,9 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
       failures = 0;
     } catch (e) {
       log.warn(e, 'Rappel d’activité non envoyé');
+      const count = (claimed.reminderRetry?.date === activity.date ? claimed.reminderRetry.count : 0) + 1;
+      if (count < MAX_ATTEMPTS)
+        await store.registrations.updateOne({ _id: claimed._id }, { $set: { remindedFor: '', reminderRetry: { date: activity.date, count, at: new Date(now.getTime() + RETRY_DELAY).toISOString() } } });
       if (++failures >= MAX_FAILURES) {
         failures = 0;
         pausedUntil = now.getTime() + FAILURE_PAUSE;

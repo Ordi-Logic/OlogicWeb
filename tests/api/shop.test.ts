@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { solves } from '../../apps/server/src/captcha';
 import { openFiles } from '../../apps/server/src/store';
 import { migrate } from '../../apps/server/src/store/migrate';
@@ -308,6 +308,34 @@ describe('paiements en ligne', () => {
     const paid = await getOrder(o._id);
     expect(paid.status).toBe('paid');
     expect(paid.history.map((h: { status: string }) => h.status)).toEqual(['pending', 'paid']);
+  });
+
+  it('garde la trace d’un second paiement d’une commande payée, une seule fois', async () => {
+    const { b, path, order: o } = await order(await product(), { payment: 'stripe' });
+    const id = String((await b('GET', `${path}/payer`)).headers.location).split('/').at(-1)!;
+    await notify(completed(id, { payment_intent: 'pi_1' }));
+    await notify(completed(id, { payment_intent: 'pi_1' }));
+    expect((await getOrder(o._id)).extraPayments).toBeUndefined();
+    const again = completed(id, { payment_intent: 'pi_2', amount_total: 500 });
+    expect((await t.admin('PUT', '/api/shop/settings', { ...(await t.admin('GET', '/api/shop/settings')).body, notifyEmail: 'vente@exemple.test' })).status).toBe(200);
+    mails.length = 0;
+    await Promise.all([notify(again), notify(again)]);
+    await vi.waitFor(() => expect(mails).toHaveLength(1));
+    expect(mails[0]).toMatchObject({ to: 'vente@exemple.test', subject: expect.stringContaining('Paiement en double') });
+    expect(mails[0]!.text).toContain('pi_2');
+    expect(mails[0]!.text).toContain(`/admin/boutique/commandes/${o._id}`);
+    const paid = await getOrder(o._id);
+    expect(paid.extraPayments).toEqual([{ at: expect.any(String), captureId: 'pi_2', amount: 500, currency: 'CAD' }]);
+    expect(paid).toMatchObject({ status: 'paid', payment: { captureId: 'pi_1' } });
+    expect(paid.history).toHaveLength(2);
+  });
+
+  it('signale un paiement en ligne reçu après un encaissement noté à la main', async () => {
+    const { b, path, order: o } = await order(await product(), { payment: 'stripe' });
+    const id = String((await b('GET', `${path}/payer`)).headers.location).split('/').at(-1)!;
+    await t.admin('POST', `/api/orders/${o._id}/status`, { status: 'paid' });
+    await notify(completed(id, { payment_intent: 'pi_3' }));
+    expect((await getOrder(o._id)).extraPayments).toMatchObject([{ captureId: 'pi_3' }]);
   });
 
   it('encaisse une commande PayPal approuvée au retour du client', async () => {

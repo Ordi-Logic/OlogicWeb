@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createActivities } from '../../apps/server/src/activities';
 import { readEnv } from '../../apps/server/src/env';
@@ -82,6 +83,35 @@ describe('rappels d’activité', () => {
     expect(await activities.remind(at('2030-06-08T09:10'))).toBe(false);
     expect(await activities.remind(at('2030-06-08T09:16'))).toBe(true);
     expect(sent).toHaveLength(1);
+  });
+
+  it('retente un rappel non parti une heure plus tard, un nombre limité de fois', async () => {
+    const { _id } = await create({ date: '2030-06-10', reminderDays: 2 });
+    await register(_id, 'a@exemple.test');
+    const activities = queue();
+    down = true;
+    expect(await activities.remind(at('2030-06-08T09:00'))).toBe(true);
+    down = false;
+    expect(await activities.remind(at('2030-06-08T09:30'))).toBe(false);
+    expect(await activities.remind(at('2030-06-08T10:00'))).toBe(true);
+    expect(sent.map((m) => m.to)).toEqual(['a@exemple.test']);
+
+    await register(_id, 'b@exemple.test');
+    down = true;
+    let attempts = 0;
+    for (let hour = 8; hour < 24; hour++) if (await activities.remind(at(`2030-06-09T${String(hour).padStart(2, '0')}:00`))) attempts++;
+    expect(attempts).toBe(6);
+  });
+
+  it('garde bon l’ancien lien d’une personne promue de la liste d’attente', async () => {
+    const { _id } = await create({ capacity: 1 });
+    await register(_id, 'a@exemple.test');
+    const old = 'jeton-attente';
+    await register(_id, 'b@exemple.test', { status: 'waiting', token: createHash('sha256').update(old).digest('hex') });
+    down = true;
+    const activities = queue();
+    expect(await activities.cancel('a@exemple.test')).toBe(true);
+    expect(await activities.byToken(old)).toMatchObject({ email: 'b@exemple.test', status: 'confirmed' });
   });
 
   it('refuse un délai non prévu', async () => {

@@ -4,6 +4,7 @@ import { createBackups } from './backup';
 import type { License } from './license';
 import { openStore } from './store';
 import { readEnv } from './env';
+import { shutdown } from './shutdown';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -31,7 +32,7 @@ try {
   license?.start();
   if (env.telemetry) console.log(`Annonce quotidienne à ${env.licenseServerUrl} (« Licence » ou TELEMETRY=false pour la couper)`);
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
-    process.once(signal, () => void app.close().then(() => backups.stop()).then(() => store.close()).then(() => process.exit(0)));
+    process.once(signal, () => void shutdown({ app, backups, store }, console.error).then((clean) => process.exit(clean ? 0 : 1)));
 } catch (e) {
   console.error(`Démarrage impossible : ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);

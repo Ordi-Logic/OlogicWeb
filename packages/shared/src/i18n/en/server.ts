@@ -466,4 +466,8 @@ export const server = {
   "Cet export demande le rôle « Administrateur »": "This export requires the “Administrator” role",
   "Cet export n’est pas permis à votre rôle": "Your role does not allow this export",
   "Choisissez au moins un rôle": "Choose at least one role",
+  "Les médias dépassent 200 Mo : exportez sans les médias, ou faites une copie complète du serveur (BACKUP_DIR).": "Media files exceed 200 MB: export without media, or make a full copy of the server (BACKUP_DIR).",
+  "Trop de fichiers.": "Too many files.",
+  "La demande n’a pas pu être traitée.": "The request could not be processed.",
+  "L'import a échoué et l'état précédent n'a pas pu être rétabli. Restaurez la dernière sauvegarde dans « Import et export ». Cause : {reason}": "The import failed and the previous state could not be restored. Restore the latest backup in “Import and export”. Cause: {reason}",
 };

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { FORMAT, FORMAT_VERSION, newId, TRANSFER_COLLECTIONS, zExport, zId, zSettings, type ContentType, type DataSource, type ExportFile, type ImportPreview, type Lang, type Page, type TransferCollection } from '@ologic/shared';
+import { FORMAT, FORMAT_VERSION, newId, TRANSFER_COLLECTIONS, zExport, zId, zSettings, type ContentType, type DataSource, type ExportFile, type ImportPreview, type Lang, type Page, type Settings, type TransferCollection } from '@ologic/shared';
 import type { Filter, Store } from '../store';
 import { HttpError, notFound } from '../errors';
 import { keepSecrets, maskSource, normalize } from '../normalize';
@@ -11,6 +11,8 @@ import { readFile, saveMedia, sniffFile } from '../routes/media';
 
 type AnyDoc = { _id: string } & Record<string, unknown>;
 const KEEP_BACKUPS = 20;
+/** Les médias voyagent en base64 dans le fichier : au-delà, il dépasserait ce que l'import accepte. */
+const MAX_EXPORT_MEDIA = 200 * 1024 * 1024;
 const col = (store: Store, name: TransferCollection) => store.collection<AnyDoc>(name);
 
 async function docsOf(store: Store, name: TransferCollection, filter: Filter = {}): Promise<AnyDoc[]> {
@@ -59,6 +61,7 @@ export async function exportData(store: Store, scope: 'site' | TransferCollectio
   if (withMedia) {
     const used = new Set([...JSON.stringify(data).matchAll(/\/media\/([A-Za-z0-9-]+)\//g)].map((m) => m[1]));
     const files = await store.media.find(scope === 'site' ? {} : { _id: { $in: [...used] } }).toArray();
+    if (files.reduce((n, f) => n + f.length, 0) > MAX_EXPORT_MEDIA) throw new HttpError(413, 'Les médias dépassent 200 Mo : exportez sans les médias, ou faites une copie complète du serveur (BACKUP_DIR).');
     data.media = [];
     const folders = new Map((await store.mediaFolders.find().toArray()).map((f) => [f._id, f.name]));
     for (const f of files) (data.media as unknown[]).push({ _id: String(f._id), filename: f.filename, contentType: String(f.metadata?.contentType ?? ''), data: (await readFile(store.media, String(f._id))).toString('base64'), folder: folders.get(String(f.metadata?.folder)) });
@@ -74,13 +77,16 @@ interface Plan {
 }
 const label = (d: AnyDoc) => String(d.name ?? d.title ?? (d.draft as { title?: string } | undefined)?.title ?? d._id);
 
-/** Valide tout le fichier et le compare au site, sans rien écrire. */
-export async function planImport(store: Store, input: unknown): Promise<Plan> {
+/**
+ * Valide tout le fichier et le compare au site, sans rien écrire. `trusted` : une sauvegarde faite par le CMS; un
+ * document que les règles actuelles refusent est alors repris tel quel, pour que le retour en arrière reste possible.
+ */
+export async function planImport(store: Store, input: unknown, { trusted = false } = {}): Promise<Plan> {
   const file = zExport.parse(input);
   const docs: Plan['docs'] = new Map();
   const conflicts = new Set<string>();
   const preview: ImportPreview = { scope: file.scope, exportedAt: file.exportedAt, media: file.data.media?.length ?? 0, settings: Boolean(file.data.settings), collections: [] };
-  if (file.data.settings) zSettings.parse(file.data.settings);
+  if (file.data.settings && !trusted) zSettings.parse(file.data.settings);
   for (const m of file.data.media ?? []) {
     zId.parse(m._id);
     if (!sniffFile(Buffer.from(m.data.slice(0, 64), 'base64'), m.filename)) throw new HttpError(400, "« {filename} » n'est pas un fichier accepté", undefined, { filename: m.filename });
@@ -96,6 +102,10 @@ export async function planImport(store: Store, input: unknown): Promise<Plan> {
       try {
         list.push((await normalize(name, d, lookup)) as unknown as AnyDoc);
       } catch (e) {
+        if (trusted) {
+          list.push(d as AnyDoc);
+          continue;
+        }
         if (e instanceof HttpError) throw e;
         throw new HttpError(400, 'Import impossible : {name}, élément {n} ({label}) invalide', (e as { issues?: unknown }).issues, { name, n: i + 1, label: label(d as AnyDoc) });
       }
@@ -172,7 +182,8 @@ async function write(store: Store, plan: Plan, o: ImportOptions) {
     }
   }
   if (plan.file.data.settings && (o.mode === 'replace' || o.onConflict === 'overwrite')) {
-    const s = zSettings.parse(plan.file.data.settings);
+    // Déjà validés par `planImport`, sauf ceux d'une sauvegarde reprise telle quelle.
+    const s = (zSettings.safeParse(plan.file.data.settings).data ?? plan.file.data.settings) as Settings;
     await store.settings.replaceOne({ _id: 'site' }, s, { upsert: true });
   }
   await upgradeData(store);
@@ -205,8 +216,17 @@ export async function runImport(store: Store, plan: Plan, o: ImportOptions, reas
   try {
     await write(store, plan, o);
   } catch (e) {
-    await write(store, await planImport(store, await readBackup(store, backupId)), { mode: 'replace', onConflict: 'overwrite' });
-    throw new HttpError(500, "L'import a échoué et l'état précédent a été rétabli : {reason}", undefined, (_t, lang) => ({ reason: e instanceof HttpError ? e.localized(lang) : e instanceof Error ? e.message : '' }));
+    const params = (_t: unknown, lang: Lang) => ({ reason: e instanceof HttpError ? e.localized(lang) : e instanceof Error ? e.message : '' });
+    try {
+      await write(store, await planImport(store, await readBackup(store, backupId), { trusted: true }), { mode: 'replace', onConflict: 'overwrite' });
+    } catch (rollback) {
+      const failed = new HttpError(500, "L'import a échoué et l'état précédent n'a pas pu être rétabli. Restaurez la dernière sauvegarde dans « Import et export ». Cause : {reason}", { backupId }, params);
+      failed.cause = new AggregateError([e, rollback], `Import puis retour en arrière impossibles (sauvegarde ${backupId})`);
+      throw failed;
+    }
+    const failed = new HttpError(500, "L'import a échoué et l'état précédent a été rétabli : {reason}", undefined, params);
+    failed.cause = e;
+    throw failed;
   }
   return backupId;
 }

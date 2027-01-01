@@ -282,15 +282,27 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     await mailer.send({ ...memberMail(siteName, order.customer.email, subject!, `${text}\n`), ...(attached && { attachments: [attached] }) });
   }
 
-  async function notifySeller(order: OrderDoc) {
+  /** Courriel à l'adresse de notification de la boutique, dans la langue du site, avec le lien vers la commande. */
+  async function tellSeller(order: OrderDoc, write: (t: T, lang: Lang) => [subject: string, text: string]) {
     const [site, shop] = await Promise.all([getSettings(store), settings()]);
     if (!mailer.send || !shop.notifyEmail) return;
     const lang: Lang = site.language.startsWith('en') ? 'en' : 'fr';
-    const t = createT(lang);
+    const [subject, text] = write(createT(lang), lang);
     const url = env.publicUrl ? `\n\n${env.publicUrl}/admin/boutique/commandes/${order._id}` : '';
-    await mailer.send(memberMail(site.siteName, shop.notifyEmail, t('Nouvelle commande n° {n}', { n: order.number }),
-      `${order.customer.name} <${order.customer.email}>\n${t(order.status === 'paid' ? 'Payée' : 'En attente de paiement')} · ${order.payment.label}\n\n${summary(t, order, lang)}${url}\n`));
+    await mailer.send(memberMail(site.siteName, shop.notifyEmail, subject, `${text}${url}\n`));
   }
+
+  const notifySeller = (order: OrderDoc) =>
+    tellSeller(order, (t, lang) => [
+      t('Nouvelle commande n° {n}', { n: order.number }),
+      `${order.customer.name} <${order.customer.email}>\n${t(order.status === 'paid' ? 'Payée' : 'En attente de paiement')} · ${order.payment.label}\n\n${summary(t, order, lang)}`,
+    ]);
+
+  const alertSeller = (order: OrderDoc, captureId: string, amount: number, currency: string) =>
+    tellSeller(order, (t, lang) => [
+      t('Paiement en double : commande n° {n}', { n: order.number }),
+      `${order.customer.name} <${order.customer.email}>\n${order.payment.label}\n\n${t('Autre paiement de {amount} reçu (référence {reference}) alors que la commande était déjà payée. Vérifiez chez le fournisseur et remboursez le trop-perçu.', { amount: formatMoney(amount, currency, lang), reference: captureId })}`,
+    ]);
 
   /** Sans attendre l'envoi : la commande est enregistrée. */
   const quietly = (task: Promise<unknown>) => void task.catch((e: unknown) => log.warn(e, 'Courriel de commande non envoyé'));
@@ -305,6 +317,11 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
   async function checkout(cartToken: string | undefined, input: CheckoutInput, lang: Lang): Promise<{ order: OrderDoc; token: string }> {
     if (!license.has('shop')) throw new HttpError(403, 'La boutique ne prend pas de commandes pour le moment.');
     await sweep().catch((e: unknown) => log.warn(e, 'Boutique'));
+    // Dans la file du panier : un ajout en cours ne doit pas recréer le panier une fois commandé.
+    return lock(() => place(cartToken, input, lang));
+  }
+
+  async function place(cartToken: string | undefined, input: CheckoutInput, lang: Lang): Promise<{ order: OrderDoc; token: string }> {
     const cart = await cartOf(cartToken);
     const current = await view(cart, lang);
     if (!cart || !current.items.length) throw new HttpError(409, 'Votre panier est vide.');
@@ -510,6 +527,17 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
     return null;
   }
 
+  /** Note sur la commande un paiement autre que celui qui l'a réglée. Le même avis répété n'est noté qu'une fois. */
+  const noteExtra = (id: string, payment: Payment) =>
+    lock(async () => {
+      const order = await store.orders.findOne({ _id: id });
+      const { captureId, amount = 0, currency = order?.currency ?? '' } = payment;
+      if (!order || !captureId || order.payment.captureId === captureId || order.extraPayments?.some((p) => p.captureId === captureId)) return;
+      await store.orders.updateOne({ _id: id }, { $set: { extraPayments: [...(order.extraPayments ?? []), { at: new Date().toISOString(), captureId, amount, currency }] } });
+      log.warn({ order: order.number, captureId, amount, currency }, 'Paiement reçu pour une commande déjà payée : à vérifier chez le fournisseur');
+      quietly(alertSeller(order, captureId, amount, currency));
+    });
+
   /** Applique ce que dit le fournisseur. Le montant et la devise doivent être ceux de la commande. */
   async function apply(order: OrderDoc, payment: Payment, reference?: string): Promise<void> {
     if (payment.state === 'processing') {
@@ -517,11 +545,13 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       return;
     }
     if (payment.state !== 'paid') return;
-    if (payment.amount !== order.totals.total || payment.currency !== order.currency) {
-      log.warn({ order: order.number, amount: payment.amount, currency: payment.currency }, 'Paiement d’un montant différent de la commande : non enregistré');
-      return;
-    }
-    await markPaid(order._id, '', { ...(reference && { reference }), ...(payment.captureId && { captureId: payment.captureId }) });
+    const expected = payment.amount === order.totals.total && payment.currency === order.currency;
+    const current = expected
+      ? await markPaid(order._id, '', { ...(reference && { reference }), ...(payment.captureId && { captureId: payment.captureId }) })
+      : await store.orders.findOne({ _id: order._id });
+    if (!current) return;
+    if (current.status !== 'pending' && current.status !== 'cancelled') await noteExtra(current._id, payment);
+    else if (!expected) log.warn({ order: order.number, amount: payment.amount, currency: payment.currency }, 'Paiement d’un montant différent de la commande : non enregistré');
   }
 
   /** Relit le paiement chez le fournisseur, et encaisse une commande PayPal approuvée. */
