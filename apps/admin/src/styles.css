@@ -330,6 +330,7 @@ button.media-tile:hover { border-color: var(--grid); }
 .rich-tools button:hover { background: var(--field); }
 .rich-tools [aria-pressed='true'] { background: var(--action); color: var(--on-action); }
 .rich-tools .rich-vars { width: auto; height: 29px; min-height: 0; margin-left: auto; padding: 0 4px; font-size: 0.83rem; }
+.var-input .rich-vars { display: block; width: auto; height: 29px; min-height: 0; margin: 4px 0 0 auto; padding: 0 4px; font-size: 0.83rem; }
 .rich-body { min-height: 110px; max-height: 60vh; overflow-y: auto; padding: 10px 12px; }
 .split .rich-body { min-height: 380px; }
 .split .block-body .rich-body { min-height: 140px; }

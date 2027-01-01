@@ -7,14 +7,11 @@ import { MediaPicker } from './MediaPicker';
 import { LinkInput } from './LinkInput';
 import { AiAssist } from './AiAssist';
 import { Button, Modal } from '../ui';
-import { BUILTIN_VARS, isSafeHref, type Settings } from '@ologic/shared';
-import { useApi } from '../api';
-import { useEditor as useDocument } from '../editor/store';
+import { isSafeHref } from '@ologic/shared';
 import { tr } from '../i18n';
+import { VariableSelect } from './VariableSelect';
 
 export function RichText({ value, onChange, label, images, variables, readOnly }: { value: string; onChange: (html: string) => void; label: string; images?: boolean; variables?: boolean; readOnly?: boolean }) {
-  const settings = useApi<Settings>('settings', Boolean(variables));
-  const fields = useDocument((s) => s.template?.fields);
   const last = useRef(value);
   const change = useRef(onChange);
   useEffect(() => { change.current = onChange; });
@@ -63,14 +60,7 @@ export function RichText({ value, onChange, label, images, variables, readOnly }
           {tool(tr('Rétablir'), <Redo2 size={15} />, () => chain().redo().run())}
           <AiAssist actions={['write', 'rephrase', 'fix', 'shorten']} text={() => (editor.isEmpty ? '' : editor.getHTML())}
             onResult={({ text }, action) => { if (action === 'write') chain().insertContent(text ?? '').run(); else editor.chain().focus().setContent(text ?? '', { emitUpdate: true }).run(); }} />
-          {variables && (
-            <select className="rich-vars" aria-label={tr('Insérer une variable')} value="" onChange={(e) => chain().insertContent(`{{${e.target.value}}}`).run()}>
-              <option value="" disabled>{tr('{{ }} Variable')}</option>
-              {fields?.length ? <optgroup label={tr('Champs du modèle')}>{fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</optgroup> : null}
-              {Object.entries(BUILTIN_VARS).filter(([name]) => !fields?.some((f) => f.key === name)).map(([name, text]) => <option key={name} value={name}>{tr(text)}</option>)}
-              {settings.data?.variables?.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
-            </select>
-          )}
+          {variables && <VariableSelect onInsert={(text) => chain().insertContent(text).run()} />}
         </div>
       )}
       <EditorContent editor={editor} />
