@@ -45,7 +45,7 @@ test('variables et bloc réservé aux personnes connectées', async ({ admin, re
   await admin.locator('[data-type="paragraph"]').click();
   const text = admin.getByRole('textbox', { name: 'Texte', exact: true });
   await text.fill('Bienvenue sur ');
-  await admin.getByRole('combobox', { name: 'Insérer une variable' }).selectOption('page');
+  await admin.getByRole('toolbar', { name: 'Mise en forme' }).getByRole('combobox', { name: 'Insérer une variable' }).selectOption('page');
   await expect(text).toHaveText('Bienvenue sur {{page}}');
   await expect(canvas.getByText('Bienvenue sur Club')).toBeVisible();
 
