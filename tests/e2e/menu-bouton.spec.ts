@@ -50,6 +50,9 @@ test('bouton menu : écrans où il apparaît et position', async ({ admin, ready
     }
   }
 
+  // L'icône seule, sans encadré.
+  await expect(button).toHaveCSS('border-top-width', '0px');
+
   // Replié sur grand écran : tout est empilé dans la page, comme sur mobile.
   for (const [slug, width] of [['toujours', 1280], ['tablette', 800]] as const) {
     await open(slug, width);
