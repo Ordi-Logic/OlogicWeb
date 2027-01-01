@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MailSettings, SmtpConfig } from '@ologic/shared';
 import { api, useAction, useApi } from '../api';
 import { Button, confirmAction, Loader, NumberField, SelectField, showError, TextField, toast } from '../ui';
@@ -31,13 +31,20 @@ function MailForm({ settings: { config, source } }: { settings: MailSettings }) 
   const saved: SmtpConfig = config ? { ...config, password: '' } : EMPTY;
   const [d, setD] = useState(saved);
   const key = JSON.stringify(saved);
-  useEffect(() => setD(JSON.parse(key) as SmtpConfig), [key]);
+  // Ce sur quoi repose la saisie : la configuration relue, ou ce qui vient d'être envoyé.
+  const synced = useRef(key);
+  // Une saisie faite pendant l'enregistrement n'est pas remplacée.
+  useEffect(() => {
+    const before = synced.current;
+    synced.current = key;
+    setD((x) => (JSON.stringify({ ...x, password: '' }) === before ? (JSON.parse(key) as SmtpConfig) : x));
+  }, [key]);
   const save = useAction((c: SmtpConfig) => api.put('/api/mail/config', c), 'mail');
   const remove = useAction(() => api.del('/api/mail/config'), 'mail');
   const test = useAction(() => api.post<{ to: string }>('/api/mail/test'));
   const changed = d.password !== '' || JSON.stringify(d) !== key;
   const provider = PROVIDERS.find((p) => p.host === d.host);
-  const set = (patch: Partial<SmtpConfig>) => setD({ ...d, ...patch });
+  const set = (patch: Partial<SmtpConfig>) => setD((x) => ({ ...x, ...patch }));
   const choose = (value: string) => {
     const p = PROVIDERS.find((x) => x.value === value);
     set(p ? { host: p.host, port: 587, security: 'starttls', user: p.user ?? d.user } : { host: '' });
@@ -55,7 +62,7 @@ function MailForm({ settings: { config, source } }: { settings: MailSettings }) 
       <TextField label={tr('Adresse d’expédition')} type="email" help={tr('Autorisée par votre fournisseur.')} value={d.from} onChange={(from) => set({ from })} />
       <TextField label={tr('Nom de l’expéditeur')} value={d.fromName} onChange={(fromName) => set({ fromName })} />
       <div className="row">
-        <Button variant="primary" busy={save.isPending} disabled={!changed} onClick={() => save.mutate(d, { onSuccess: () => { set({ password: '' }); toast(tr('Serveur d’envoi enregistré')); }, onError: showError })}>{tr('Appliquer')}</Button>
+        <Button variant="primary" busy={save.isPending} disabled={!changed} onClick={() => { synced.current = JSON.stringify({ ...d, password: '' }); save.mutate(d, { onSuccess: () => { setD((x) => (x.password === d.password ? { ...x, password: '' } : x)); toast(tr('Serveur d’envoi enregistré')); }, onError: (e) => { synced.current = key; showError(e); } }); }}>{tr('Appliquer')}</Button>
         <Button busy={test.isPending} disabled={!source || changed} onClick={() => test.mutate(undefined, { onSuccess: (r) => toast(tr('Courriel d’essai envoyé à {to}', { to: r.to })), onError: showError })}>{tr('Envoyer un essai à mon adresse')}</Button>
         {config && <Button variant="ghost" busy={remove.isPending} onClick={async () => { if (await confirmAction({ title: tr('Retirer ce serveur d’envoi?'), text: tr('La configuration et son mot de passe seront effacés. Les réglages de .env, s’il y en a, reprendront.'), action: tr('Retirer'), danger: true })) remove.mutate(undefined, { onError: showError }); }}>{tr('Retirer')}</Button>}
       </div>

@@ -57,6 +57,9 @@ function Conversation({ onClose }: { onClose: () => void }) {
     setLive({ entries: added, text: '' });
     setChat((c) => c && { ...c, pending: null });
     let id = chat?._id;
+    const before = chat;
+    // La demande revient dans le champ si la conversation ne la montre pas.
+    const restore = () => setInput((i) => i || (added[0]?.type === 'user' ? added[0].text : ''));
     let acted = false;
     const onEvent = (e: AiEvent) => {
       if (e.type === 'chat') id = e.id;
@@ -75,12 +78,14 @@ function Conversation({ onClose }: { onClose: () => void }) {
     } catch (e) {
       if (!controller.signal.aborted) {
         showError(e);
-        if (!id) setInput((i) => i || (added[0]?.type === 'user' ? added[0].text : ''));
       }
-      if (id) {
+      if (!id) restore();
+      else {
         // Le serveur finit d'enregistrer ce qui était commencé.
         await new Promise((r) => setTimeout(r, 500));
-        setChat(await api.get<AiChatView>(`/api/ai/chats/${id}`).catch(() => null));
+        const fresh = await api.get<AiChatView>(`/api/ai/chats/${id}`).catch(() => null);
+        setChat(fresh ?? before);
+        if (!fresh) restore();
       }
     } finally {
       setLive(null);

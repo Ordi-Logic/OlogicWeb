@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import type { AttendanceActivity, AttendancePerson, AttendanceSheet } from '@ologic/shared';
 import { api, queryClient, useAction, useApi } from '../api';
-import { Button, confirmAction, Empty, Loader, NumberField, PageHead, showError, TextField, toast } from '../ui';
+import { Button, confirmAction, Empty, Loader, NumberField, PageHead, showError, Stale, TextField, toast } from '../ui';
 import { ProNotice } from '../components/ProNotice';
 import { locale, tr } from '../i18n';
 
@@ -21,6 +21,7 @@ export function Attendance() {
     <div className="door">
       <PageHead title={tr('Présences')} />
       <ProNotice feature="activities-pro" />
+      <Stale query={list} />
       <Loader query={list}>
         {() => list.data!.length ? (
           <ul className="list">
@@ -36,9 +37,9 @@ const changed = () => Promise.all(['attendance', 'activities', 'registrations'].
 
 function PersonCard({ activity, person: p }: { activity: string; person: AttendancePerson }) {
   const path = `/api/attendance/${activity}/${p._id}`;
-  const attend = useAction((attended: number) => api.put(path, { attended }), 'attendance');
+  const attend = useAction((change: { attended: number } | { add: number }) => api.put<AttendancePerson>(path, change), 'attendance');
   const remove = useAction(() => api.del(path), 'attendance', 'activities', 'registrations');
-  const send = (attended: number) => attend.mutate(attended, { onSuccess: () => { toast(attended ? tr('Présence notée') : tr('Présence annulée')); void changed(); }, onError: showError });
+  const send = (change: { attended: number } | { add: number }) => attend.mutate(change, { onSuccess: (now) => { toast(now.attended ? tr('Présence notée') : tr('Présence annulée')); void changed(); }, onError: showError });
   return (
     <section className="card door-order" aria-label={p.name}>
       <h2>{p.name}</h2>
@@ -49,9 +50,9 @@ function PersonCard({ activity, person: p }: { activity: string; person: Attenda
         {p.walkIn && <span className="tag">{tr('Sur place')}</span>}
       </p>
       <div className="door-actions">
-        {p.attended < p.persons && <Button variant="primary" busy={attend.isPending} onClick={() => send(p.persons)}>{p.persons > 1 ? tr('Tous présents ({n})', { n: p.persons }) : tr('Marquer présent')}</Button>}
-        {p.persons > 1 && p.attended < p.persons && <Button busy={attend.isPending} onClick={() => send(p.attended + 1)}>{tr('Une personne')}</Button>}
-        {p.attended > 0 && !p.walkIn && <Button variant="ghost" busy={attend.isPending} onClick={() => send(p.attended - 1)}>{tr('Annuler une présence')}</Button>}
+        {p.attended < p.persons && <Button variant="primary" busy={attend.isPending} onClick={() => send({ attended: p.persons })}>{p.persons > 1 ? tr('Tous présents ({n})', { n: p.persons }) : tr('Marquer présent')}</Button>}
+        {p.persons > 1 && p.attended < p.persons && <Button busy={attend.isPending} onClick={() => send({ add: 1 })}>{tr('Une personne')}</Button>}
+        {p.attended > 0 && !p.walkIn && <Button variant="ghost" busy={attend.isPending} onClick={() => send({ add: -1 })}>{tr('Annuler une présence')}</Button>}
         {p.walkIn && <Button variant="ghost" busy={remove.isPending} onClick={async () => { if (await confirmAction({ title: tr('Retirer « {name} »?', { name: p.name }), text: tr('Cet ajout sur place sera effacé.'), action: tr('Retirer'), danger: true })) remove.mutate(undefined, { onError: showError }); }}>{tr('Retirer')}</Button>}
       </div>
     </section>
@@ -90,6 +91,7 @@ export function AttendanceDetail() {
     <div className="door">
       <PageHead title={sheet.data?.activity.title ?? tr('Présences')}><Link className="btn" to="/presences">{tr('Toutes les activités')}</Link></PageHead>
       <ProNotice feature="activities-pro" />
+      <Stale query={sheet} />
       <Loader query={sheet}>
         {() => {
           const { activity, people, started } = sheet.data!;

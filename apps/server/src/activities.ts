@@ -12,7 +12,11 @@ import { memberMail, type Mailer } from './mail';
 import { getSettings } from './render/context';
 import type { RegistrationDoc, Store } from './store';
 
-const zAttended = z.object({ attended: z.number().int().min(0, 'Nombre de personnes invalide').max(50, 'Nombre de personnes invalide') });
+// Un total, ou un écart : à plusieurs portes, « une personne de plus » ne doit pas dépendre d'un écran périmé.
+const zAttended = z.union([
+  z.object({ attended: z.number().int().min(0, 'Nombre de personnes invalide').max(50, 'Nombre de personnes invalide') }),
+  z.object({ add: z.number().int().min(-50).max(50) }),
+], 'Nombre de personnes invalide');
 const zWalkIn = z.object({
   name: z.string().trim().min(1, 'Nom requis').max(200),
   email: z.union([z.literal(''), zEmail]).default(''),
@@ -218,11 +222,13 @@ export function createActivities(store: Store, env: Env, mailer: Mailer, log: Fa
       token ? ((await store.registrations.findOne({ token: digest(token) })) ?? store.registrations.findOne({ reminderToken: digest(token) })) : null,
 
     /** Note combien de personnes sont venues. Une personne en attente qui se présente est admise. */
-    attend(activityId: string, id: string, attended: number, by: string): Promise<AttendancePerson> {
+    attend(activityId: string, id: string, change: { attended: number } | { add: number }, by: string): Promise<AttendancePerson> {
       return lock(async () => {
         const found = await store.registrations.findOne({ _id: id, activityId });
         if (!found) throw notFound('Inscription');
-        if (attended > (found.persons ?? 1)) throw new HttpError(400, 'Nombre de personnes invalide');
+        const persons = found.persons ?? 1;
+        const attended = 'add' in change ? Math.min(persons, Math.max(0, (found.attended ?? 0) + change.add)) : change.attended;
+        if (attended > persons) throw new HttpError(400, 'Nombre de personnes invalide');
         const next = await store.registrations.findOneAndUpdate(
           { _id: id },
           { $set: { attended, attendedAt: new Date().toISOString(), attendedBy: by, ...(attended > 0 && { status: 'confirmed' as const }) } },
@@ -334,7 +340,7 @@ export function registerActivities(app: FastifyInstance, store: Store, activitie
     return activities.walkIn(activity, who, req.user!.name, headerLang(req));
   });
   app.put<{ Params: { id: string; registration: string } }>('/api/attendance/:id/:registration', attendance, async (req) =>
-    activities.attend(req.params.id, req.params.registration, zAttended.parse(req.body).attended, req.user!.name));
+    activities.attend(req.params.id, req.params.registration, zAttended.parse(req.body), req.user!.name));
   // Une erreur à la porte : seul un ajout sur place s'efface ici.
   app.delete<{ Params: { id: string; registration: string } }>('/api/attendance/:id/:registration', attendance, async (req) => {
     const found = await store.registrations.findOne({ _id: req.params.registration, activityId: req.params.id, walkIn: true });

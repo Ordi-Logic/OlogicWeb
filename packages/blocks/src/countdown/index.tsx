@@ -5,7 +5,7 @@ import { day, formatDate, formatTime, localHref, Placeholder } from '../util';
 
 /** Millisecondes depuis 1970 d'un jour et d'une heure lus dans le fuseau du site. */
 export function instantIn(date: string, time: string, timeZone?: string): number {
-  const wall = Date.parse(`${date}T${/^\d{2}:\d{2}$/.test(time) ? time : '00:00'}:00Z`);
+  const wall = Date.parse(`${date}T${/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '00:00'}:00Z`);
   const format = new Intl.DateTimeFormat('en-US', { timeZone: timeZone || undefined, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
   const offset = (at: number) => {
     const p = Object.fromEntries(format.formatToParts(at).map((x) => [x.type, Number(x.value)]));

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { tr } from '../i18n';
+import { local } from '../storage';
 
 export const PANELS = {
   sidebar: { label: tr('Largeur du menu'), initial: 232, min: 200, max: 420 },
@@ -14,13 +15,13 @@ const storageKey = (panel: Panel) => `ologic-largeur-${panel}`;
 /** Largeur mémorisée dans le navigateur; sans enregistrement, la largeur par défaut de la feuille de style s'applique. */
 export function usePanelWidth(panel: Panel) {
   const [width, setWidth] = useState<number | null>(() => {
-    const saved = Number(localStorage.getItem(storageKey(panel)));
+    const saved = Number(local.get(storageKey(panel)));
     return saved ? clamp(panel, saved) : null;
   });
   const change = (value: number | null) => {
     const next = value === null ? null : clamp(panel, value);
-    if (next === null) localStorage.removeItem(storageKey(panel));
-    else localStorage.setItem(storageKey(panel), String(next));
+    if (next === null) local.remove(storageKey(panel));
+    else local.set(storageKey(panel), String(next));
     setWidth(next);
   };
   return [width, change] as const;

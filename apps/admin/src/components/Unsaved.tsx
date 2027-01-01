@@ -65,6 +65,17 @@ export function useUnsaved(dirty: boolean, save?: () => void) {
   }, []);
 }
 
+/**
+ * Fenêtre de saisie : confirmation avant de perdre ce qui a changé depuis son ouverture. `forget` sert avant de
+ * changer de page après une création.
+ */
+export function useFormDialog(value: unknown, onClose: () => void, save: () => void) {
+  const [initial] = useState(() => JSON.stringify(value));
+  const dirty = JSON.stringify(value) !== initial;
+  const forget = useUnsaved(dirty, save);
+  return { close: () => void discard(dirty, onClose), forget };
+}
+
 /** Monté une seule fois : le routeur n'accepte qu'un bloqueur à la fois. */
 export function UnsavedGuard() {
   const blocker = useBlocker(useCallback(({ currentLocation, nextLocation }: { currentLocation: { pathname: string }; nextLocation: { pathname: string } }) => currentLocation.pathname !== nextLocation.pathname && anyUnsaved(), []));

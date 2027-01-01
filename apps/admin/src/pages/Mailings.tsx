@@ -17,6 +17,7 @@ function Compose() {
   const [text, setText] = useState('');
   const [to, setTo] = useState('members');
   const [count, setCount] = useState<number | null>(null);
+  const [countError, setCountError] = useState('');
   const audience: MailingAudience = to === 'members' ? { type: 'members' } : { type: 'activity', activityId: to };
   const message = () => ({ subject, text, audience });
   const ready = Boolean(mail.data?.configured && mail.data.links);
@@ -24,9 +25,10 @@ function Compose() {
   useEffect(() => {
     let current = true;
     setCount(null);
+    setCountError('');
     api.post<{ count: number }>('/api/mailings/recipients', to === 'members' ? { type: 'members' } : { type: 'activity', activityId: to })
       .then((r) => current && setCount(r.count))
-      .catch(showError);
+      .catch((e: Error) => current && setCountError(e.message));
     return () => { current = false; };
   }, [to]);
 
@@ -47,7 +49,9 @@ function Compose() {
       <h2>{tr('Nouveau message')}</h2>
       {mail.data && !ready && <p className="hint">{tr('Envoi impossible : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
       <SelectField label={tr('Destinataires')} value={to} options={[{ value: 'members', label: tr('Tous les membres actifs') }, ...(activities.data ?? []).map((a) => ({ value: a._id, label: tr('Inscrits : {name}', { name: `${a.title} (${a.date})` }) }))]} onChange={setTo} />
-      <p className="hint">{count === null ? tr('Chargement…') : tr('{n} destinataires', { n: count })}</p>
+      {countError
+        ? <p className="error" role="alert">{countError}</p>
+        : <p className="hint">{count === null ? tr('Chargement…') : tr('{n} destinataires', { n: count })}</p>}
       {published.length > 0 && <SelectField label={tr('Reprendre un article')} value="" options={[{ value: '', label: tr('Choisir…') }, ...published.map((p) => ({ value: p._id, label: p.title }))]} onChange={(id) => void fill(id)} />}
       <TextField label={tr('Objet')} value={subject} maxLength={200} onChange={setSubject} />
       <TextArea label={tr('Message')} rows={10} value={text} help={tr('Texte simple. La signature et le lien de désabonnement sont ajoutés.')} onChange={setText} />

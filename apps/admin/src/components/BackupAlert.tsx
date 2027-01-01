@@ -5,6 +5,7 @@ import type { FullBackupStatus } from '@ologic/shared';
 import { api, useCan } from '../api';
 import { Button, fmtDate } from '../ui';
 import { tr } from '../i18n';
+import { local } from '../storage';
 
 const HIDDEN = 'ologic-sans-copie';
 
@@ -12,7 +13,7 @@ const HIDDEN = 'ologic-sans-copie';
 export function BackupAlert() {
   const admin = useCan('admin');
   const { data } = useQuery({ queryKey: ['full-backup'], queryFn: () => api.get<FullBackupStatus>('/api/full-backup'), enabled: admin, refetchInterval: 5 * 60_000 });
-  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN) === '1');
+  const [hidden, setHidden] = useState(() => local.get(HIDDEN) === '1');
   if (!data) return null;
   if (data.problem)
     return (
@@ -28,7 +29,7 @@ export function BackupAlert() {
   return (
     <div className="banner backup-alert">
       <span>{tr('Aucune copie complète automatique n’est configurée.')} <Link to="/transfert">{tr('En savoir plus')}</Link></span>
-      <Button variant="ghost" onClick={() => { localStorage.setItem(HIDDEN, '1'); setHidden(true); }}>{tr('Masquer')}</Button>
+      <Button variant="ghost" onClick={() => { local.set(HIDDEN, '1'); setHidden(true); }}>{tr('Masquer')}</Button>
     </div>
   );
 }

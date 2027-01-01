@@ -5,7 +5,7 @@ import { CURRENCIES, LANG_NAMES, msg, newId, SHOP_LAYOUTS, type Lang, type PaySe
 import { api, useAction, useApi, useCan } from '../../api';
 import { Button, confirmAction, Loader, NumberField, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../../ui';
 import { useSecondLang } from '../../components/Translations';
-import { useUnsaved } from '../../components/Unsaved';
+import { saveFailed, useDraft, useUnsaved } from '../../components/Unsaved';
 import { ImageInput } from '../../components/MediaPicker';
 import { ProNotice } from '../../components/ProNotice';
 import { tr } from '../../i18n';
@@ -50,16 +50,16 @@ function Panel({ id, tab, children }: { id: Tab; tab: Tab; children: ReactNode }
 }
 
 function Settings({ settings, providers }: { settings: Shop; providers: ReactNode }) {
-  const [d, setD] = useState(settings);
-  const [base, setBase] = useState(settings);
+  const { d, setD, dirty, saved, reload } = useDraft(settings);
   const canEdit = useCan('boutique');
   const second = useSecondLang();
   const save = useAction((s: Shop) => api.put<Shop>('/api/shop/settings', s), 'shop');
-  const submit = () => {
+  const submit = (updatedAt = d.updatedAt) => {
     if (!canEdit || save.isPending) return;
-    save.mutate(d, { onSuccess: (s) => { setD(s); setBase(s); toast(tr('Réglages enregistrés')); }, onError: showError });
+    const sent = d;
+    save.mutate({ ...sent, updatedAt }, { onSuccess: (s) => { saved(s, sent); toast(tr('Réglages enregistrés')); }, onError: (e) => void saveFailed(e, submit, () => api.get<Shop>('/api/shop/settings').then(reload)) });
   };
-  useUnsaved(JSON.stringify(d) !== JSON.stringify(base), submit);
+  useUnsaved(dirty, () => submit());
   const patch = <K extends 'shippingMethods' | 'taxes' | 'offlineMethods'>(key: K, id: string, value: Partial<Shop[K][number]>) => setD({ ...d, [key]: d[key].map((x) => (x.id === id ? { ...x, ...value } : x)) });
   const drop = (key: 'shippingMethods' | 'taxes' | 'offlineMethods', id: string, label: string) => (
     <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Retirer {label}', { label })} onClick={() => setD({ ...d, [key]: d[key].filter((x) => x.id !== id) })} />
@@ -226,7 +226,7 @@ function Settings({ settings, providers }: { settings: Shop; providers: ReactNod
           )}
         </fieldset>
       </Panel>
-      {canEdit && <Button variant="primary" busy={save.isPending} onClick={submit}>{tr('Enregistrer')}</Button>}
+      {canEdit && <Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button>}
     </>
   );
 }
