@@ -71,6 +71,14 @@ describe('inscription d’un visiteur', () => {
     expect((await signup(await create({ date: day(-2) }), 'a@exemple.test')).status).toBe(409);
   });
 
+  it('n’annonce la fermeture que si le dernier jour d’inscription est passé', async () => {
+    const page = async (values: Record<string, unknown>) => (await t.anon('GET', `/activite/${await create({ capacity: 5, ...values })}`)).body as string;
+    const none = await page({ open: false });
+    expect(none).not.toContain('Les inscriptions sont fermées.');
+    expect(none).not.toContain('Places disponibles');
+    expect(await page({ deadline: day(-2) })).toContain('Les inscriptions sont fermées.');
+  });
+
   it('annule par le lien reçu, après confirmation, et promeut la personne suivante', async () => {
     const id = await create({ capacity: 1 });
     await signup(id, 'a@exemple.test');

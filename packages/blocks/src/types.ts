@@ -39,6 +39,8 @@ export type CategoryRef = Pick<Category, '_id' | 'name' | 'slug' | 'parentId' | 
 export type ActivitySummary = Pick<Activity, '_id' | 'title' | 'date' | 'endDate' | 'time' | 'place' | 'description' | 'access' | 'category' | 'deadline'> & {
   categoryLabel: string;
   signup: boolean;
+  /** Des inscriptions étaient offertes, mais leur dernier jour est passé. */
+  expired: boolean;
   full: boolean;
   /** Places restantes; null : illimitées. Connues seulement quand les inscriptions sont ouvertes. */
   places: number | null;

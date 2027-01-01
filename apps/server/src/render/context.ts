@@ -58,7 +58,7 @@ async function activitiesFor(store: Store, second: Lang | null, today: string): 
       const signup = signupOpen(a, today);
       const places = signup && a.capacity > 0 ? Math.max(0, a.capacity - headCount(await store.registrations.find({ activityId: _id, status: 'confirmed' }, { projection: { persons: 1 } }).toArray())) : null;
       // Les activités enregistrées avant les catégories n'en ont pas.
-      return { _id, title, date, endDate, time, place, description, access: a.access, deadline: a.deadline, category: a.category ?? '', categoryLabel: category ?? '', signup, full: places === 0, places };
+      return { _id, title, date, endDate, time, place, description, access: a.access, deadline: a.deadline, category: a.category ?? '', categoryLabel: category ?? '', signup, expired: a.open && !signup, full: places === 0, places };
     }),
   );
 }

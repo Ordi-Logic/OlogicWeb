@@ -37,7 +37,7 @@ export function SignupForm({ activity: a, ctx, blockId }: { activity: ActivitySu
         <p><a href={action}>{t('Gérer mon inscription')}<span className="ol-sr-only"> : {a.title}</span></a></p>
       </>
     );
-  if (!a.signup) return <p>{t('Les inscriptions sont fermées.')}</p>;
+  if (!a.signup) return a.expired ? <p>{t('Les inscriptions sont fermées.')}</p> : null;
   const submit = <button type="submit" className="ol-button ol-button-solid">{a.full ? t('Rejoindre la liste d’attente') : t('S’inscrire')}</button>;
   const details = <SignupDetails t={t} id={blockId} max={state?.maxPersons ?? 1} capacity={state?.capacity ?? 0} fields={state?.fields ?? []} phone={state?.phone} />;
   if (ctx.viewer)

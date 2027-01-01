@@ -345,7 +345,7 @@ describe('compte à rebours', () => {
   });
   it('choisit la prochaine activité', () => {
     vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
-    const activity = (id: string, date: string) => ({ _id: id, title: `Activité ${id}`, date, endDate: '', time: '10:00', place: 'Local', description: '', signup: true, full: false, access: 'public' as const, category: '', categoryLabel: '', deadline: '', places: null });
+    const activity = (id: string, date: string) => ({ _id: id, title: `Activité ${id}`, date, endDate: '', time: '10:00', place: 'Local', description: '', signup: true, expired: false, full: false, access: 'public' as const, category: '', categoryLabel: '', deadline: '', places: null });
     const activities = [activity('loin', '2026-09-01'), activity('proche', '2026-07-01'), activity('passee', '2026-06-15')];
     const out = html('countdown', { source: 'activity', buttonLabel: 'S’inscrire' }, { activities, timeZone: 'UTC' });
     expect(out).toContain('<a href="/activite/proche">Activité proche</a>');
@@ -378,7 +378,7 @@ describe('commanditaires et chronologie', () => {
   });
 });
 
-const activite = (id: string, date: string, more: Partial<NonNullable<RenderContext['activities']>[number]> = {}) => ({ _id: id, title: `Titre ${id}`, date, endDate: '', time: '', place: '', description: '', access: 'public' as const, category: '', categoryLabel: '', deadline: '', signup: true, full: false, places: null, ...more });
+const activite = (id: string, date: string, more: Partial<NonNullable<RenderContext['activities']>[number]> = {}) => ({ _id: id, title: `Titre ${id}`, date, endDate: '', time: '', place: '', description: '', access: 'public' as const, category: '', categoryLabel: '', deadline: '', signup: true, expired: false, full: false, places: null, ...more });
 const titres = (out: string) => [...out.matchAll(/Titre (\w+)<\/a><\/h[34]>/g)].map((m) => m[1]);
 
 describe('agenda des activités : filtres et présentations', () => {
@@ -461,6 +461,12 @@ describe('bloc activité', () => {
     expect(show({ choice: 'chosen', activityId: 'inconnue' })).toBe('<p>Aucune activité à venir.</p>');
     expect(show({ choice: 'chosen' }, { mode: 'edit' })).toContain('ol-placeholder');
     expect(show({ category: 'Autre' })).toBe('<p>Aucune activité à venir.</p>');
+  });
+  it('n’annonce la fermeture que si le dernier jour d’inscription est passé', () => {
+    const closed = (expired: boolean) => show({ format: 'form' }, { activities: [activite('x', '2026-07-01', { signup: false, expired })] });
+    expect(closed(true)).toContain('Les inscriptions sont fermées.');
+    expect(closed(false)).not.toContain('Les inscriptions sont fermées.');
+    expect(closed(false)).not.toContain('<form');
   });
   it('a un format bannière et un format compact', () => {
     expect(show({ format: 'banner' })).toContain('ol-activity-banner');

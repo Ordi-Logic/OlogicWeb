@@ -86,7 +86,8 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
         </>
       );
     } else if (cancelled) form = null;
-    else if (!open) form = <p>{t('Les inscriptions sont fermées.')}</p>;
+    // Sans inscription, rien à annoncer : le message est réservé au dernier jour passé.
+    else if (!open) form = a.open ? <p>{t('Les inscriptions sont fermées.')}</p> : null;
     else if (user)
       form = (
         <form className="ol-member" method="post" action={action}>
@@ -116,7 +117,7 @@ export function registerSignup(app: FastifyInstance, { store, env, activities, v
         </p>
         {a.description && <p className="ol-events-text">{a.description}</p>}
         {cancelled && <p className="ol-form-status" role="status" data-state="error">{t('Cette activité est annulée.')}</p>}
-        {a.capacity > 0 && !over && !cancelled && <p>{full ? t('Complet') : t('Places disponibles : {n}', { n: a.capacity - taken })}</p>}
+        {a.open && a.capacity > 0 && !over && !cancelled && <p>{full ? t('Complet') : t('Places disponibles : {n}', { n: a.capacity - taken })}</p>}
         {a.deadline && open && <p>{t('Inscription jusqu’au {date}', { date: formatDate(a.deadline, language) })}</p>}
         {note && <p className="ol-form-status" role={note.error ? 'alert' : 'status'} data-state={note.error ? 'error' : 'ok'}>{note.text}</p>}
         {form}
