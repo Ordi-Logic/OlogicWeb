@@ -145,7 +145,7 @@ function ActivityForm({ activity }: { activity: Activity }) {
           <NumberField label={tr('Personnes par inscription (maximum)')} min={1} max={50} value={d.maxPersons ?? 1} help={tr('Au-delà de 1, le formulaire demande le nombre de personnes.')} onChange={(maxPersons) => setD({ ...d, maxPersons })} />
           <TextField label={tr('Dernier jour pour s’inscrire')} type="date" value={d.deadline} help={tr('Vide : le jour de l’activité.')} onChange={(deadline) => setD({ ...d, deadline })} />
           <SelectField label={tr('Rappel par courriel')} value={String(d.reminderDays ?? 0)} options={[{ value: '0', label: tr('Aucun') }, { value: '1', label: tr('La veille') }, { value: '2', label: tr('2 jours avant') }, { value: '7', label: tr('7 jours avant') }]} onChange={(days) => setD({ ...d, reminderDays: Number(days) as Activity['reminderDays'] })} />
-          {mail.data && !(mail.data.configured && mail.data.links) && <p className="hint">{tr('Aucun courriel (confirmation ou rappel) ne sera envoyé : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
+          {mail.data && !(mail.data.configured && mail.data.links) && <p className="hint">{tr('Aucun courriel (confirmation ou rappel) ne sera envoyé : il faut un serveur SMTP et l’adresse publique du site (« Réglages »).')}</p>}
         </div>
       </fieldset>
       {repeating && <RepeatDialog activity={d} onClose={() => setRepeating(false)} />}

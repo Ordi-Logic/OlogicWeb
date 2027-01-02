@@ -488,7 +488,7 @@ export const server = {
   "Inscription des visiteurs à l’infolettre (Pro)": "Visitor newsletter sign-up (Pro)",
   "Recevez nos nouvelles par courriel.": "Get our news by email.",
   "M’abonner": "Subscribe",
-  "Masqué sur le site : il faut la licence Pro, un serveur SMTP et PUBLIC_URL": "Hidden on the site: a Pro licence, an SMTP server and PUBLIC_URL are required",
+  "Masqué sur le site : il faut la licence Pro, un serveur SMTP et l’adresse publique du site": "Hidden on the site: a Pro licence, an SMTP server and the public site address are required",
   "Consultez vos courriels pour confirmer votre abonnement.": "Check your email to confirm your subscription.",
   "Pour recevoir l’infolettre de {site}, confirmez votre abonnement :": "To receive the {site} newsletter, confirm your subscription:",
   "Confirmez votre abonnement": "Confirm your subscription",
@@ -499,7 +499,7 @@ export const server = {
   "Trop d’abonnements attendent une confirmation. Réessayez plus tard.": "Too many subscriptions are awaiting confirmation. Please try again later.",
   "Vous recevez ce message parce que vous êtes abonné à l’infolettre de {site}.": "You are receiving this message because you subscribed to the {site} newsletter.",
   "Les abonnés se gèrent dans Courriels": "Subscribers are managed in Emails",
-  "Il faut un serveur SMTP (« Réglages ») et PUBLIC_URL pour envoyer des courriels.": "An SMTP server (“Settings”) and PUBLIC_URL are required to send emails.",
+  "Il faut un serveur SMTP et l’adresse publique du site (« Réglages ») pour envoyer des courriels.": "An SMTP server and the public site address (“Settings”) are required to send emails.",
   "Abonné depuis": "Subscriber since",
   "Langue": "Language",
 };

@@ -1,4 +1,5 @@
 // Fréquentation, sans témoins ni adresses IP : des compteurs par jour, par page et par site de provenance.
+import type { Env } from './env';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { dayIn, type StatsReport } from '@ologic/shared';
@@ -17,10 +18,10 @@ const ROBOTS = /bot|crawl|spider|slurp|curl|wget|python|http-?client|headless|mo
 /** Le jour situé `n` jours avant `day` (AAAA-MM-JJ). */
 const before = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
 
-export function registerStats(app: FastifyInstance, store: Store, publicUrl: string) {
+export function registerStats(app: FastifyInstance, store: Store, env: Pick<Env, 'publicUrl'>) {
   let pending = new Map<string, StatDoc>();
   let writing: Promise<void> = Promise.resolve();
-  const own = publicUrl ? new URL(publicUrl).host : '';
+  const own = () => (env.publicUrl ? new URL(env.publicUrl).host : '');
 
   function add(day: string, kind: StatDoc['kind'], key: string) {
     const _id = `${day}|${kind}|${key}`;
@@ -51,7 +52,7 @@ export function registerStats(app: FastifyInstance, store: Store, publicUrl: str
     const referer = req.headers.referer;
     const from = referer && URL.canParse(referer) ? new URL(referer).host : '';
     // Une visite commence quand on arrive sans provenance ou depuis un autre site.
-    if (from && (from === req.host || from === own)) return;
+    if (from && (from === req.host || from === own())) return;
     add(day, 'visits', '');
     if (from) add(day, 'source', from.slice(0, 100));
   }

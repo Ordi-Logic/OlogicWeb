@@ -1,3 +1,4 @@
+import type { Env } from '../env';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { proRequired, type License } from '../license';
 import type { FastifyInstance } from 'fastify';
@@ -23,7 +24,7 @@ const limit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 const RESET_MINUTES = 60;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, mailer: Mailer, publicUrl: string, license: Pick<License, 'has' | 'setTelemetry'>) {
+export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, mailer: Mailer, env: Pick<Env, 'publicUrl'>, license: Pick<License, 'has' | 'setTelemetry'>) {
   /** Sans le Pro, les comptes membres existants restent, mais aucun ne s'ajoute. */
   const assertMembers = () => {
     if (!license.has('members')) throw proRequired();
@@ -104,7 +105,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
   app.get('/api/auth/me', { config: { access: 'public' } }, async (req) => ({ user: req.user && publicUser(req.user) }));
 
   /* ---------- Mot de passe oublié (administration) ---------- */
-  const canReset = () => Boolean(mailer.send && publicUrl);
+  const canReset = () => Boolean(mailer.send && env.publicUrl);
   const byReset = (token: string) => store.users.findOne({ 'adminReset.hash': digest(token), 'adminReset.expiresAt': { $gt: new Date().toISOString() } });
 
   app.get('/api/auth/forgot', { config: { access: 'public' } }, async () => ({ available: canReset() }));
@@ -122,7 +123,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
         .then(([{ siteName }, site]) => {
           const t = createT(user.language ?? site);
           // Le jeton est après « # » : il n'est envoyé ni au serveur ni dans ses journaux à l'ouverture.
-          return mailer.send?.(memberMail(siteName, user.email, t('Nouveau mot de passe'), `${t('Pour choisir un nouveau mot de passe :')}\n${publicUrl}/admin/reinitialiser#${token}\n\n${t("Ce lien est valable {n} minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message.", { n: RESET_MINUTES })}\n`));
+          return mailer.send?.(memberMail(siteName, user.email, t('Nouveau mot de passe'), `${t('Pour choisir un nouveau mot de passe :')}\n${env.publicUrl}/admin/reinitialiser#${token}\n\n${t("Ce lien est valable {n} minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message.", { n: RESET_MINUTES })}\n`));
         })
         .catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
     }
@@ -235,7 +236,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
     if (send) {
       const { siteName } = await getSettings(store);
       const t = createT(user.language ?? (await siteLang(store)));
-      const link = publicUrl ? `\n${t('Connexion : {url}', { url: `${publicUrl}/espace-membre/connexion` })}\n` : '';
+      const link = env.publicUrl ? `\n${t('Connexion : {url}', { url: `${env.publicUrl}/espace-membre/connexion` })}\n` : '';
       void send(memberMail(siteName, user.email, t('Compte approuvé'), `${t('Votre compte est approuvé : vous pouvez vous connecter.')}\n${link}`)).catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
     }
     return publicUser(user);

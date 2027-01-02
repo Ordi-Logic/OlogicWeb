@@ -146,7 +146,7 @@ export function registerMailings(app: FastifyInstance, store: Store, env: Env, m
   const admin = { config: { access: 'admin' as const } };
   const pro = { config: { access: 'admin' as const, feature: 'mailings' as const } };
   const assertReady = () => {
-    if (!mailings.ready()) throw new HttpError(409, 'Il faut un serveur SMTP (« Réglages ») et PUBLIC_URL pour envoyer des courriels.');
+    if (!mailings.ready()) throw new HttpError(409, 'Il faut un serveur SMTP et l’adresse publique du site (« Réglages ») pour envoyer des courriels.');
   };
   async function activityTitle(audience: z.output<typeof zAudience>) {
     if (audience.type !== 'activity') return undefined;

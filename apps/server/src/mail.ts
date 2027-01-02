@@ -88,9 +88,9 @@ export function submissionMail(form: Form, values: Record<string, unknown>, { to
 
 export const memberMail = (siteName: string, to: string, subject: string, text: string): Mail => ({ to, subject: `[${siteName}] ${subject}`, text });
 
-export function registerMail(app: FastifyInstance, mailer: Mailer, publicUrl: string) {
+export function registerMail(app: FastifyInstance, mailer: Mailer, env: Pick<Env, 'publicUrl'>) {
   const admin = { config: { access: 'admin' as const } };
-  app.get('/api/mail', { config: { access: ANY_MODULE } }, async () => ({ configured: mailer.send !== null, links: publicUrl !== '' }));
+  app.get('/api/mail', { config: { access: ANY_MODULE } }, async () => ({ configured: mailer.send !== null, links: env.publicUrl !== '' }));
 
   app.get('/api/mail/config', admin, async () => mailer.settings());
   app.put('/api/mail/config', admin, async (req) => {

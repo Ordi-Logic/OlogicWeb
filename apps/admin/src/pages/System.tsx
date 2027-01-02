@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ANY_MODULE, BUILTIN_VARS, hasRole, ROLE_LABELS, type FullBackupStatus, type ImportPreview, type LicenseStatus, type PublicUser, type Role, type Settings, type UpdateStatus, LANG_NAMES, mainLang, otherLang } from '@ologic/shared';
 import { api, useAction, useApi, useCan, useUser, type PageSummary } from '../api';
 import { GoogleCalendarCard } from '../components/GoogleCalendarCard';
-import { MailCard } from '../components/MailCard';
+import { MailCard, PublicUrlCard } from '../components/MailCard';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { AiCard } from '../components/AiCard';
@@ -179,7 +179,7 @@ function Members({ settings, disabled, onChange }: { settings: Settings; disable
       <p>{tr('Les membres se connectent sur')} <a href="/espace-membre/connexion" target="_blank" rel="noreferrer">/espace-membre/connexion</a> {tr('et voient le contenu réservé.')}</p>
       <Toggle label={tr('Inscription libre')} checked={settings.registration} onChange={onChange} />
       <p className="hint">{tr('Un administrateur approuve chaque compte dans « Utilisateurs ». Avec l\'envoi de courriels, le visiteur confirme d\'abord son adresse.')}</p>
-      {mail.data && !(mail.data.configured && mail.data.links) && <p role="alert">{tr('Sans serveur d’envoi (onglet « Courriels et agenda ») ou sans PUBLIC_URL dans')} <code>.env</code>{tr(', les adresses des inscrits ne sont pas vérifiées et « Mot de passe oublié » reste fermé.')}</p>}
+      {mail.data && !(mail.data.configured && mail.data.links) && <p role="alert">{tr('Sans serveur d’envoi ni adresse publique du site (onglet « Courriels et agenda »), les adresses des inscrits ne sont pas vérifiées et « Mot de passe oublié » reste fermé.')}</p>}
     </fieldset>
   );
 }
@@ -291,7 +291,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
       <div role="tabpanel" hidden={shown !== 'variables'}>
         <Variables key={`variables-${rev}`} settings={d} disabled={!admin} onChange={(patch) => setD({ ...d, ...patch })} />
       </div>
-      {admin && <div role="tabpanel" hidden={shown !== 'connexions'}><MailCard /><GoogleCalendarCard /></div>}
+      {admin && <div role="tabpanel" hidden={shown !== 'connexions'}><PublicUrlCard /><MailCard /><GoogleCalendarCard /></div>}
       {admin && <div role="tabpanel" hidden={shown !== 'mises-a-jour'}><Updates /></div>}
     </>
   );

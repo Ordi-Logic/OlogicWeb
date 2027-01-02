@@ -488,7 +488,9 @@ Sans Pro, la boutique ne prend plus de commandes; les produits et les commandes 
 
 Un administrateur configure le serveur dans « Réglages » : un serveur SMTP, ou un fournisseur (Mailgun, SendGrid, Brevo, Postmark, Gmail) par son service SMTP. Le changement s'applique sans redémarrage, et « Envoyer un essai » le vérifie. `SMTP_URL` et `MAIL_FROM` dans `.env` restent utilisables ; la configuration de l'administration les remplace tant qu'elle existe.
 
-Le mot de passe SMTP est enregistré **en clair** dans le stockage (et donc dans les copies complètes). L'administration ne le réaffiche pas, et il n'est ni dans les exports, ni dans les sauvegardes internes, ni dans « Base de données ». Les liens envoyés aux membres demandent toujours `PUBLIC_URL`.
+Le mot de passe SMTP est enregistré **en clair** dans le stockage (et donc dans les copies complètes). L'administration ne le réaffiche pas, et il n'est ni dans les exports, ni dans les sauvegardes internes, ni dans « Base de données ». Les liens envoyés aux membres demandent toujours l’adresse publique du site.
+
+**Adresse publique.** Elle se saisit dans « Réglages » → « Courriels et agenda », ou par `PUBLIC_URL` dans `.env`; celle de l’administration a priorité et s’applique sans redémarrage. Partout où ce document demande `PUBLIC_URL`, l’une ou l’autre convient.
 
 ## Assistant IA
 

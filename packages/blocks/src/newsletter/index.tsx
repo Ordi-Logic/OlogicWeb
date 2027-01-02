@@ -25,7 +25,7 @@ export const newsletter = defineBlock({
     const action = localHref(ctx, '/courriels/abonnement');
     return (
       <>
-        {!ctx.canSubscribe && <Placeholder ctx={ctx} text={msg('Masqué sur le site : il faut la licence Pro, un serveur SMTP et PUBLIC_URL')} />}
+        {!ctx.canSubscribe && <Placeholder ctx={ctx} text={msg('Masqué sur le site : il faut la licence Pro, un serveur SMTP et l’adresse publique du site')} />}
         <div className="ol-newsletter">
           {props.title && <p className="ol-newsletter-title">{props.title}</p>}
           {props.text && <p>{props.text}</p>}

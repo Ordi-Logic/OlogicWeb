@@ -107,7 +107,7 @@ export const shop = {
   "Courriel avisé des commandes": "Email notified of orders",
   "Les clés seront effacées et ce mode de paiement ne sera plus offert.": "The keys will be erased and this payment method will no longer be offered.",
   "Clés effacées": "Keys erased",
-  "Les paiements en ligne restent désactivés tant que PUBLIC_URL n’est pas réglée sur le serveur.": "Online payments stay disabled until PUBLIC_URL is set on the server.",
+  "Les paiements en ligne restent désactivés tant que l’adresse publique du site n’est pas indiquée dans « Réglages ».": "Online payments stay disabled until the public site address is set in “Settings”.",
   "Mode essai": "Test mode",
   "Mode réel": "Live mode",
   "Webhook à créer chez Stripe : {url} (événements checkout.session.completed, async_payment_succeeded et async_payment_failed).": "Webhook to create in Stripe: {url} (events checkout.session.completed, async_payment_succeeded and async_payment_failed).",

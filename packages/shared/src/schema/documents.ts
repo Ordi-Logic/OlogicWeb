@@ -668,6 +668,12 @@ export const zSmtp = z
     fromName: z.string().trim().max(100).default(''),
   });
 export type SmtpConfig = z.infer<typeof zSmtp>;
+/** Adresse publique saisie dans l'administration, sans chemin; vide : celle de `.env`. */
+export const zPublicUrl = z.object({
+  url: z.string().trim().max(300)
+    .refine((v) => !v || /^https?:\/\/[^\s/?#@\\]+\/?$/i.test(v) && URL.canParse(v), 'Adresse invalide (ex. : https://www.exemple.com)')
+    .transform((v) => (v ? new URL(v).origin : '')),
+});
 /** Ce que l'administration reçoit : jamais le mot de passe. */
 export interface MailSettings { source: 'interface' | 'env' | null; config: (Omit<SmtpConfig, 'password'> & { hasPassword: boolean }) | null }
 

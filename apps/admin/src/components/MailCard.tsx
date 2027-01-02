@@ -16,6 +16,34 @@ const PROVIDERS: { value: string; label: string; host: string; user?: string; he
 const SECURITY = [{ value: 'starttls', label: tr('STARTTLS (port 587)') }, { value: 'tls', label: tr('TLS (port 465)') }, { value: 'none', label: tr('Aucun chiffrement (réseau local)') }];
 const EMPTY: SmtpConfig = { host: '', port: 587, security: 'starttls', user: '', password: '', from: '', fromName: '' };
 
+export function PublicUrlCard() {
+  const address = useApi<{ url: string; fallback: string }>('mail/public-url');
+  return (
+    <section className="card narrow">
+      <h2>{tr('Adresse publique du site')}</h2>
+      <p>{tr('L’adresse que vos visiteurs saisissent pour voir le site. Les liens envoyés par courriel et les paiements en ligne en ont besoin.')}</p>
+      <Loader query={address}>{() => <PublicUrlForm {...address.data!} />}</Loader>
+    </section>
+  );
+}
+
+function PublicUrlForm({ url, fallback }: { url: string; fallback: string }) {
+  const [d, setD] = useState(url);
+  // L'adresse revient normalisée (sans « / » final).
+  useEffect(() => setD(url), [url]);
+  const save = useAction((next: string) => api.put('/api/mail/public-url', { url: next }), 'mail', 'shop');
+  return (
+    <>
+      {!url && fallback && <p className="hint">{tr('Adresse en vigueur, tirée du fichier')} <code>.env</code> : {fallback}</p>}
+      <TextField label={tr('Adresse du site')} type="url" placeholder={fallback || window.location.origin} help={tr('Exemple : https://www.exemple.com')} value={d} onChange={setD} />
+      <div className="row">
+        <Button variant="primary" busy={save.isPending} disabled={d.trim() === url} onClick={() => save.mutate(d, { onSuccess: () => toast(tr('Adresse enregistrée')), onError: showError })}>{tr('Appliquer')}</Button>
+        {!url && !fallback && <Button variant="ghost" onClick={() => setD(window.location.origin)}>{tr('Utiliser l’adresse actuelle')}</Button>}
+      </div>
+    </>
+  );
+}
+
 export function MailCard() {
   const settings = useApi<MailSettings>('mail/config');
   return (

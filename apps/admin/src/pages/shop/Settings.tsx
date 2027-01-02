@@ -247,7 +247,7 @@ function Providers({ pay }: { pay: PaySettings }) {
   const hook = (name: string) => `${pay.publicUrl || 'https://votre-site'}/boutique/webhook/${name}`;
   return (
     <>
-      {!pay.publicUrl && <p className="hint" role="alert">{tr('Les paiements en ligne restent désactivés tant que PUBLIC_URL n’est pas réglée sur le serveur.')}</p>}
+      {!pay.publicUrl && <p className="hint" role="alert">{tr('Les paiements en ligne restent désactivés tant que l’adresse publique du site n’est pas indiquée dans « Réglages ».')}</p>}
       <section className="card">
         <h2>Stripe {pay.stripe.configured && <span className={pay.stripe.test ? 'tag tag-warn' : 'tag tag-ok'}>{pay.stripe.test ? tr('Mode essai') : tr('Mode réel')}</span>}</h2>
         <p>{tr('Webhook à créer chez Stripe : {url} (événements checkout.session.completed, async_payment_succeeded et async_payment_failed).', { url: hook('stripe') })}</p>

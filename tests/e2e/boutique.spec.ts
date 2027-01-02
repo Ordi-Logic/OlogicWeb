@@ -44,6 +44,14 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await admin.getByLabel('Statut').selectOption('published');
   await admin.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(admin.getByText('Produit enregistré')).toBeVisible();
+
+  // Masquée au tableau de bord, la liste reste dans « Produits ».
+  await admin.goto(`${ready.url}/admin/`);
+  const setup = admin.getByRole('heading', { name: 'Mise en route de la boutique' });
+  await setup.locator('..').getByRole('button', { name: 'Masquer cette liste' }).click();
+  await expect(setup).toHaveCount(0);
+  await admin.goto(`${ready.url}/admin/boutique/produits`);
+  await expect(setup).toBeVisible();
   await admin.screenshot({ path: process.env.PRODUCT_SHOT || 'test-results/produit.png', fullPage: true });
 
   const context = await browser.newContext({ locale: 'fr-CA' });

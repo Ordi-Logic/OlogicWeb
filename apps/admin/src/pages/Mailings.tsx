@@ -82,7 +82,7 @@ function Compose() {
   return (
     <section className="card">
       <h2>{tr('Nouveau message')}</h2>
-      {mail.data && !ready && <p className="hint">{tr('Envoi impossible : il faut un serveur SMTP (« Réglages ») et PUBLIC_URL.')}</p>}
+      {mail.data && !ready && <p className="hint">{tr('Envoi impossible : il faut un serveur SMTP et l’adresse publique du site (« Réglages »).')}</p>}
       <SelectField label={tr('Destinataires')} value={to} options={[{ value: 'members', label: tr('Tous les membres actifs') }, { value: 'subscribers', label: tr('Abonnés à l’infolettre') }, ...(activities.data ?? []).map((a) => ({ value: a._id, label: tr('Inscrits : {name}', { name: `${a.title} (${a.date})` }) }))]} onChange={setTo} />
       {countError
         ? <p className="error" role="alert">{countError}</p>

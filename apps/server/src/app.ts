@@ -27,6 +27,7 @@ import { HttpError } from './errors';
 import { createImages } from './images';
 import { createLicense, registerLicense, type License, type LicenseOptions } from './license';
 import { createMailer, createMailService, registerMail, type SendMail } from './mail';
+import { createPublicUrl, registerPublicUrl } from './public-url';
 import { registerPublic } from './render/routes';
 import { registerBrowser } from './routes/browser';
 import { registerMedia } from './routes/media';
@@ -54,7 +55,11 @@ const errorPage = (lang: Lang, message: string) =>
 
 export interface AppOptions { env: Env; publicDir: string; adminDir: string; logger?: FastifyServerOptions['logger']; announceSetup?: (token: string) => void; fetchRelease?: FetchRelease; sendMail?: SendMail | null; backups?: Backups; license?: LicenseOptions; /** Reçoit le service de licence, pour que le serveur lance l'annonce. */ onLicense?: (license: License) => void; /** Délai entre deux courriels groupés; 0 : file arrêtée. */ mailInterval?: number; /** Appels aux fournisseurs de paiement. */ shopFetch?: typeof fetch; /** Appels aux fournisseurs d'IA. */ aiFetch?: typeof fetch; /** Appels à Nominatim, pour la carte des activités. */ geoFetch?: typeof fetch }
 
-export async function buildApp(store: Store, { env, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(env), backups = createBackups(store, env), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense, shopFetch = fetch, aiFetch, geoFetch = fetch }: AppOptions) {
+export async function buildApp(store: Store, { env: fileEnv, publicDir, adminDir, logger = false, announceSetup = () => undefined, fetchRelease = githubRelease, sendMail = createMailer(fileEnv), backups = createBackups(store, fileEnv), mailInterval = MAIL_INTERVAL, license: licenseOptions, onLicense, shopFetch = fetch, aiFetch, geoFetch = fetch }: AppOptions) {
+  // `env.publicUrl` suit l'adresse saisie dans « Réglages », sans redémarrage.
+  const address = await createPublicUrl(store, fileEnv.publicUrl);
+  const env: Env = { ...fileEnv };
+  Object.defineProperty(env, 'publicUrl', { get: () => address.url });
   const app = Fastify({ logger, trustProxy: env.trustProxy, rewriteUrl: stripLang, routerOptions: { maxParamLength: 300 } });
 
   await app.register(cookie);
@@ -107,7 +112,7 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   app.addHook('onClose', () => license.stop());
   const mailer = await createMailService(store, sendMail);
   const data = createDataService(store, env.allowedPrivateHosts, (message) => app.log.warn(message));
-  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env.publicUrl, license);
+  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env, license);
   // Le bloc « Infolettre » ne paraît que si un abonnement peut aboutir.
   registerPages(app, store, data, () => Boolean(mailer.send && env.publicUrl) && license.has('mailings'));
   const activities = createActivities(store, env, mailer, app.log, license);
@@ -138,7 +143,8 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
   registerCheck(app, store);
   registerTransfer(app, store);
   registerUpdate(app, fetchRelease);
-  registerMail(app, mailer, env.publicUrl);
+  registerMail(app, mailer, env);
+  registerPublicUrl(app, address);
   registerBackups(app, backups);
   backups.onCheck(createBackupAlert(store, env, mailer, app.log));
   const mailings = createMailings(store, env, mailer, app.log, () => activities.remind(), license);
@@ -157,6 +163,6 @@ export async function buildApp(store: Store, { env, publicDir, adminDir, logger 
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env.publicUrl), activities, mailings, polls, license, shop, createGeocoder(store, env, geoFetch, app.log));
+  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env), activities, mailings, polls, license, shop, createGeocoder(store, env, geoFetch, app.log));
   return app;
 }
