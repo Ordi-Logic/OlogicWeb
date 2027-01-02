@@ -6,6 +6,7 @@ import { useApi, useCan, useUser, type PageSummary } from '../api';
 import { Button, PageHead } from '../ui';
 import { tr } from '../i18n';
 import { local } from '../storage';
+import { ShopSetup } from './shop/Setup';
 
 const HIDDEN = 'ol-admin-start-hidden';
 
@@ -71,6 +72,7 @@ export function Dashboard() {
         <Task to="/menus" icon={ListTree} title={tr('Organiser le menu du site')} text={tr('Les liens que suivent les visiteurs.')} />
         {admin && s?.activeThemeId && <Task to={`/themes/${s.activeThemeId}`} icon={Palette} title={tr('Changer les couleurs')} text={tr('Couleurs et polices de tout le site.')} />}
       </div>
+      <ShopSetup />
       {s && <GettingStarted settings={s} />}
     </>
   );

@@ -11,6 +11,7 @@ import { saveFailed, useDraft, useUnsaved } from '../../components/Unsaved';
 import { ProNotice, useLocked } from '../../components/ProNotice';
 import { tr } from '../../i18n';
 import { MoneyField, useMoney } from './common';
+import { ShopSetup } from './Setup';
 
 type Stock = Record<string, number>;
 
@@ -37,6 +38,7 @@ export function Products() {
         {canEdit && <Button variant="primary" icon={<Plus size={16} />} busy={create.isPending} disabled={locked} onClick={() => create.mutate(undefined, { onSuccess: (p) => navigate(`/boutique/produits/${p._id}`), onError: showError })}>{tr('Nouveau produit')}</Button>}
       </PageHead>
       <ProNotice feature="shop" />
+      <ShopSetup always />
       <Loader query={list}>
         {() => list.data!.length ? (
           <ul className="list">

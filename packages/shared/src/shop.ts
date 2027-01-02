@@ -7,6 +7,8 @@ import { zFormFields, zFieldTexts, type FieldValues } from './schema/documents';
 export const MAX_PRICE = 100_000_000;
 export const zCents = z.number('Montant invalide').int('Montant invalide').min(0, 'Montant invalide').max(MAX_PRICE, 'Montant trop élevé');
 const zDay = z.union([z.literal(''), z.iso.date('Date invalide')]).default('');
+/** Adresse d'une page du site (`/conditions`) ou adresse complète. */
+const zLink = z.string().trim().max(500).regex(/^(?:$|https?:\/\/\S+$|\/(?!\/)\S*$)/, 'Adresse invalide').default('');
 const unique = <V>(list: V[], key: (v: V) => string) => new Set(list.map(key)).size === list.length;
 
 /* ---------- Produits ---------- */
@@ -175,6 +177,9 @@ export const zShopSettings = z.object({
   offlineMethods: z.array(zOfflineMethod).max(6).default([]),
   notifyEmail: z.union([z.literal(''), z.string().trim().pipe(z.email('Adresse courriel invalide'))]).default(''),
   business: zBusiness.prefault({}),
+  /** Pages à accepter avant de commander; vides : aucune case à cocher. */
+  termsUrl: zLink,
+  privacyUrl: zLink,
   /** Dernier enregistrement : refuse d'écraser ce qu'une autre personne a changé entre-temps. */
   updatedAt: z.string().max(40).optional(),
   translations: z
@@ -324,6 +329,8 @@ export interface OrderLine extends PricedLine {
 export type PayMethod = 'stripe' | 'paypal' | 'square' | 'offline';
 /** Commande vue par l'administration, sans les empreintes de ses liens. */
 export interface Order {
+  /** Date à laquelle les conditions ont été acceptées, s'il y en avait. */
+  termsAcceptedAt?: string;
   _id: string;
   number: number;
   status: OrderStatus;

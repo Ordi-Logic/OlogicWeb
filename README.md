@@ -451,7 +451,7 @@ Limites : les images de la médiathèque restent accessibles à qui connaît leu
 
 Fonction Pro. Dans l'administration, sous « Boutique » :
 
-1. **Réglages de la boutique** : modes de livraison (un ramassage ne demande aucune adresse), seuil de livraison gratuite, taxes (nom, taux, numéro d'inscription), modes de paiement hors ligne avec leurs instructions, devise et courriel avisé des commandes. L'onglet « Facturation » reçoit les coordonnées et le logo de l'entreprise.
+1. **Réglages de la boutique** : modes de livraison (un ramassage ne demande aucune adresse), seuil de livraison gratuite, taxes (nom, taux, numéro d'inscription), modes de paiement hors ligne avec leurs instructions, devise, courriel avisé des commandes et, au besoin, les adresses de vos conditions de vente et de votre politique de confidentialité (la personne doit alors les accepter avant de commander). Tant qu'il manque quelque chose pour vendre, une liste de mise en route l'indique au tableau de bord et dans « Produits », avec le nombre de commandes à traiter. L'onglet « Facturation » reçoit les coordonnées et le logo de l'entreprise.
 2. **Produits** : images, prix, variantes, stock, questions de personnalisation et fichiers demandés au client, et le coûtant (du produit ou de chaque variante) pour le calcul du profit. Seuls les produits « En vente » sont visibles.
 3. **Codes promo** : pourcentage ou montant, période, achat minimum et nombre d'utilisations.
 4. **Commandes** : statuts, numéro de suivi, fichiers joints et export CSV.
@@ -467,6 +467,8 @@ Fonction Pro. Dans l'administration, sous « Boutique » :
 **Remise à la porte.** Cochez « Suivre la remise » dans la fiche d'un produit ; les commandes déjà passées comptent aussi. L'écran `/admin/porte`, pensé pour le téléphone, cherche par nom, courriel ou numéro de commande et note ce qui est remis, en tout ou en partie. La page de suivi du client affiche un code QR qui ouvre sa commande (connexion requise). Une commande impayée peut être encaissée puis remise. Donnez aux bénévoles le rôle « Remise à la porte ». L'écran demande une connexion Internet.
 
 Le catalogue est à l'adresse `/boutique` (une page publiée à cette adresse le remplace) et le bloc « Produits » l'affiche dans n'importe quelle page. Sous « Réglages de la boutique », on choisit la présentation du catalogue (cartes ou liste), le nombre de produits par page et si les visiteurs peuvent les changer. Dans un menu, la destination « Boutique » mène au catalogue; dans le bloc « Menu », « Icône du panier » affiche le nombre d'articles. Les courriels demandent l'[envoi de courriels](#envoi-de-courriels); leur lien de suivi demande `PUBLIC_URL`. Un visiteur sans compte a besoin de JavaScript pour commander.
+
+Le panier affiche la livraison, les taxes et le total avant la commande, et refuse de dépasser le stock suivi. Les produits en vente sont trouvés par la recherche du site, figurent au plan du site avec le catalogue, et leur fiche porte des données structurées (prix et disponibilité) pour les moteurs de recherche. La liste des commandes se cherche par numéro, nom ou courriel.
 
 ### Paiements en ligne
 

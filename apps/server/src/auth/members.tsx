@@ -26,7 +26,7 @@ const digest = (token: string) => createHash('sha256').update(token).digest('hex
 export const safePath = (v: unknown, fallback: string) => (typeof v === 'string' && /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : fallback);
 
 /** `head` : ce qu'une page publique, référencée par les moteurs de recherche, précise sur elle-même. */
-export type SendView = (req: FastifyRequest, reply: FastifyReply, title: string, children: ReactNode, head?: { noindex?: boolean; description?: string; image?: string; canonical?: string }) => Promise<FastifyReply>;
+export type SendView = (req: FastifyRequest, reply: FastifyReply, title: string, children: ReactNode, head?: { noindex?: boolean; description?: string; image?: string; canonical?: string; jsonLd?: object }) => Promise<FastifyReply>;
 
 const Field = ({ label, name, type = 'text', value, autoComplete, help, required = true }: { label: string; name: string; type?: string; value?: string; autoComplete?: string; help?: string; required?: boolean }) => (
   <div className="ol-field">

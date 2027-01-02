@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import { Field, formatDate, ProductGrid, productImage, type RenderContext } from '@ologic/blocks';
-import { createT, formatMoney, localProduct, localShopSettings, MAX_PRICE, ORDER_STATUS, PER_PAGE_CHOICES, prefixed, secondLang, SHOP_LAYOUTS, stockKey, validateSubmission, zAddress, zEmail, zPhone, type FieldValues, type Product, type ShopLayout, type T } from '@ologic/shared';
+import { createT, formatMoney, localProduct, localShopSettings, MAX_PRICE, ORDER_STATUS, PER_PAGE_CHOICES, prefixed, priceOrder, secondLang, SHOP_LAYOUTS, stockKey, validateSubmission, zAddress, zEmail, zPhone, type FieldValues, type Product, type ShopLayout, type T } from '@ologic/shared';
 import type { SendView } from '../auth/members';
 import { sessionUser } from '../auth/plugin';
 import { checkCaptcha, newChallenge } from '../captcha';
@@ -33,6 +33,7 @@ const zCheckout = z.object({
   note: z.string().trim().max(1000, 'Note trop longue').default(''),
   shipping: z.string().max(64).default(''),
   payment: z.string().max(80).default(''),
+  terms: z.string().max(10).default(''),
 });
 
 export function registerShopPages(app: FastifyInstance, { store, env, shop, view, context, page, missing }: {
@@ -187,11 +188,27 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
               <small>{f.help || t('Image ou PDF, 15 Mo au maximum.')}</small>
             </div>
           ))}
-          {!donation && <div className="ol-field"><label htmlFor="p-qty">{t('Quantité')}</label><input id="p-qty" name="qty" type="number" min={1} max={Math.min(MAX_QTY, p.variants.length ? MAX_QTY : remaining)} defaultValue={1} required /></div>}
+          {!donation && <div className="ol-field"><label htmlFor="p-qty">{t('Quantité')}</label><input id="p-qty" name="qty" type="number" min={1} max={Math.min(MAX_QTY, remaining)} defaultValue={1} required /></div>}
           <button type="submit" className="ol-button ol-button-solid">{donation ? t('Faire un don') : t('Ajouter au panier')}</button>
         </form>
       );
     }
+    const site = env.publicUrl || `${req.protocol}://${req.host}`;
+    const address = site + at(req, `/boutique/produit/${p.slug}`);
+    const prices = (p.variants.length ? p.variants.map((v) => v.price) : [p.price]).map((c) => c / 100);
+    const jsonLd = p.kind === 'don' ? undefined : {
+      '@context': 'https://schema.org', '@type': 'Product', name: p.name,
+      ...(p.description && { description: p.description.slice(0, 5000) }),
+      ...(p.images.length > 0 && { image: p.images.map((src) => new URL(productImage(src, 960), site).href) }),
+      offers: {
+        ...(new Set(prices).size > 1
+          ? { '@type': 'AggregateOffer', lowPrice: Math.min(...prices).toFixed(2), highPrice: Math.max(...prices).toFixed(2), offerCount: prices.length }
+          : { '@type': 'Offer', price: prices[0]!.toFixed(2) }),
+        priceCurrency: settings.currency,
+        availability: `https://schema.org/${remaining ? 'InStock' : 'OutOfStock'}`,
+        url: address,
+      },
+    };
     return view(req, reply, p.name, (
       <>
         {p.images.length > 0 && <div className="ol-product-images">{p.images.map((src, i) => <img key={i} src={productImage(src, i ? 480 : 960)} alt={i ? '' : p.name} />)}</div>}
@@ -202,7 +219,7 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
         {cartLink(req, t)}
         <p><a href={at(req, '/boutique')}>{t('Retour à la boutique')}</a></p>
       </>
-    ), { noindex: false, description: p.description.slice(0, 200), image: p.images[0], canonical: (env.publicUrl || `${req.protocol}://${req.host}`) + at(req, `/boutique/produit/${p.slug}`) });
+    ), { noindex: false, description: p.description.slice(0, 200), image: p.images[0], canonical: address, jsonLd });
   }
 
   type BySlug = { Params: { slug: string } };
@@ -296,7 +313,24 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
       ));
     const user = await sessionUser(store, req);
     const methods = await shop.methods(settings);
-    const freeShipping = settings.freeShippingFrom > 0 && subtotal - discount >= settings.freeShippingFrom;
+    // Le même calcul qu'à la commande, pour chaque mode de livraison.
+    const quote = (shipping: number) => priceOrder(current.priced, { promo: promoProblem ? null : promo, shipping, freeShippingFrom: settings.freeShippingFrom, taxes: settings.taxes });
+    const shippingChoices = needsShipping ? settings.shippingMethods.map((m) => ({ ...m, totals: quote(m.price) })) : [];
+    const totalsTable = (totals: ReturnType<typeof quote>, method?: string, index?: number) => (
+      <table key={index ?? 'total'} className={index === undefined ? 'ol-totals' : `ol-totals ol-totals-${index}`}>
+        <tbody>
+          <tr><td>{t('Sous-total')}</td><td>{money(totals.subtotal)}</td></tr>
+          {totals.discount > 0 && <tr><td>{t('Rabais')}</td><td>-{money(totals.discount)}</td></tr>}
+          {method && <tr><td>{method}</td><td>{totals.shipping ? money(totals.shipping) : t('Gratuite')}</td></tr>}
+          {totals.taxes.map((x) => <tr key={x.name}><td>{x.name} ({x.rate.toLocaleString(language)} %)</td><td>{money(x.amount)}</td></tr>)}
+          <tr><th>{t('Total')}</th><th>{money(totals.total)}</th></tr>
+        </tbody>
+      </table>
+    );
+    const terms = [
+      ...(settings.termsUrl ? [{ href: settings.termsUrl, label: t('les conditions de vente et de retour') }] : []),
+      ...(settings.privacyUrl ? [{ href: settings.privacyUrl, label: t('la politique de confidentialité') }] : []),
+    ];
     const blocked = !shop.open() ? t('La boutique ne prend pas de commandes pour le moment.')
       : needsShipping && !settings.shippingMethods.length ? t('La boutique n’a pas encore de mode de livraison.')
         : !methods.length && subtotal - discount > 0 ? t('La boutique n’a pas encore de mode de paiement.') : '';
@@ -304,19 +338,20 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     return view(req, reply, title, (
       <>
         {note && <Note {...note} />}
-        {items.map(({ line, product, variant, unitPrice }) => (
+        {items.map(({ line, product, variant, unitPrice, left }) => (
           <div className="ol-cart-line" key={line.id}>
             {product?.images[0] && <img src={productImage(product.images[0], 480)} alt="" />}
             <div>
               <p><strong>{product?.name ?? t('Article qui n’est plus en vente')}</strong>{variant && ` — ${variant.name}`}</p>
               {product && product.fields.filter((f) => line.answers[f.name] !== undefined && line.answers[f.name] !== '').map((f) => <p className="ol-meta" key={f.id}>{f.label} : {answerText(t, line.answers[f.name]!)}</p>)}
               {line.files.map((f) => <p className="ol-meta" key={f.fileId}>{t('Fichier : {name}', { name: f.name })}</p>)}
+              {left !== null && line.qty > left && <p className="ol-form-status" data-state="error">{t('Il n’en reste que {n} en stock.', { n: left })}</p>}
               {product && (product.kind === 'don' ? <p><strong>{money(unitPrice)}</strong></p> : <p>{money(unitPrice)} × {line.qty} = <strong>{money(unitPrice * line.qty)}</strong></p>)}
             </div>
             {line.amount === undefined && (
               <form method="post" action={action}>
                 <input type="hidden" name="line" value={line.id} />
-                <label>{t('Quantité')} <input name="qty" type="number" min={1} max={MAX_QTY} defaultValue={line.qty} required /></label>
+                <label>{t('Quantité')} <input name="qty" type="number" min={1} max={Math.max(1, Math.min(MAX_QTY, left ?? MAX_QTY))} defaultValue={line.qty} required /></label>
                 <button type="submit" className="ol-button ol-button-outline">{t('Modifier')}</button>
               </form>
             )}
@@ -332,15 +367,8 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
           <button type="submit" className="ol-button ol-button-outline">{t('Appliquer')}</button>
         </form>
         {promoProblem && <Note text={t(promoProblem)} error />}
-        <table className="ol-totals">
-          <tbody>
-            <tr><td>{t('Sous-total')}</td><td>{money(subtotal)}</td></tr>
-            {discount > 0 && <tr><td>{t('Rabais')}</td><td>-{money(discount)}</td></tr>}
-          </tbody>
-        </table>
-        {(needsShipping || settings.taxes.length > 0) && <p className="ol-meta">{t('La livraison et les taxes sont calculées à la commande, avant le paiement.')}</p>}
         <h2>{t('Commander')}</h2>
-        {blocked ? <p>{blocked}</p> : (
+        {blocked ? <>{totalsTable(quote(0))}<p>{blocked}</p></> : (
           <form className={user ? 'ol-member' : 'ol-form'} method="post" action={at(req, '/boutique/commander')} data-captcha={user ? undefined : at(req, '/boutique/panier/captcha')}>
             {!user && <div className="ol-hp" aria-hidden="true"><label>{t('Ne pas remplir')} <input type="text" name="_site_web" tabIndex={-1} autoComplete="off" /></label></div>}
             <div className="ol-field"><label htmlFor="c-name">{t('Nom')}</label><input id="c-name" name="name" autoComplete="name" maxLength={200} defaultValue={user?.name} required /></div>
@@ -350,8 +378,8 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
               <>
                 <fieldset className="ol-field">
                   <legend>{t('Livraison')}</legend>
-                  {settings.shippingMethods.map((m, i) => (
-                    <label key={m.id} className="ol-check"><input type="radio" name="shipping" value={m.id} required defaultChecked={i === 0} /> {m.label} — {freeShipping || !m.price ? t('Gratuite') : money(m.price)}</label>
+                  {shippingChoices.map((m, i) => (
+                    <label key={m.id} className="ol-check"><input type="radio" name="shipping" value={m.id} data-ship={i} required defaultChecked={i === 0} /> {m.label} — {m.totals.shipping ? money(m.totals.shipping) : t('Gratuite')}</label>
                   ))}
                 </fieldset>
                 {settings.shippingMethods.some((m) => m.needsAddress) && (
@@ -375,6 +403,14 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
               </fieldset>
             )}
             <div className="ol-field"><label htmlFor="c-note">{t('Note (facultative)')}</label><textarea id="c-note" name="note" rows={3} maxLength={1000} /></div>
+            <div className="ol-field ol-summary">
+              {shippingChoices.length ? shippingChoices.map((m, i) => totalsTable(m.totals, m.label, i)) : totalsTable(quote(0))}
+            </div>
+            {terms.length > 0 && (
+              <label className="ol-field ol-check">
+                <input type="checkbox" name="terms" required /> <span>{t('J’accepte')} {terms.map((x, i) => <span key={x.href + i}>{i > 0 && ` ${t('et')} `}<a href={x.href.startsWith('/') ? at(req, x.href) : x.href} target="_blank" rel="noreferrer">{x.label}</a></span>)}.</span>
+              </label>
+            )}
             {!user && <p className="ol-field ol-nojs">{t('Ce formulaire nécessite JavaScript.')}</p>}
             {!user && <p className="ol-form-status" role="status"></p>}
             <button type="submit" className="ol-button ol-button-solid">{t('Passer la commande')}</button>
@@ -391,7 +427,14 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     const b = body(req);
     if (typeof b.promo === 'string') await shop.setPromo(cookie(req), b.promo);
     const qty = Number(b.qty);
-    if (typeof b.line === 'string' && Number.isInteger(qty) && qty >= 0) await shop.setQty(cookie(req), b.line, qty);
+    try {
+      if (typeof b.line === 'string' && Number.isInteger(qty) && qty >= 0) await shop.setQty(cookie(req), b.line, qty);
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+      const loc = await locale(req);
+      reply.code(e.statusCode);
+      return showCart(req, reply, loc, { text: e.localized(loc.lang), error: true });
+    }
     return reply.redirect(at(req, '/boutique/panier'), 303);
   });
 
@@ -414,6 +457,8 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     const parsed = zCheckout.safeParse(b);
     if (!parsed.success) return refuse(400, translateIssue(lang, parsed.error.issues[0]!.message));
     const settings = await shop.settings();
+    const mustAccept = Boolean(settings.termsUrl || settings.privacyUrl);
+    if (mustAccept && !parsed.data.terms) return refuse(400, t('Acceptez les conditions pour passer la commande.'));
     let address = null;
     if (settings.shippingMethods.find((m) => m.id === parsed.data.shipping)?.needsAddress) {
       const read = zAddress.safeParse(b);
@@ -423,7 +468,8 @@ export function registerShopPages(app: FastifyInstance, { store, env, shop, view
     }
     if (!user && !(await checkCaptcha(store, CHECKOUT, b._captcha))) return refuse(400, t('La vérification anti-robot a échoué. Réessayez.'));
     try {
-      const { token } = await shop.checkout(cookie(req), { ...parsed.data, address, ...(user && { userId: user._id }) }, lang);
+      const { terms, ...input } = parsed.data;
+      const { token } = await shop.checkout(cookie(req), { ...input, address, ...(mustAccept && terms && { acceptedTerms: true }), ...(user && { userId: user._id }) }, lang);
       reply.clearCookie(CART_COOKIE, { path: '/' });
       const to = at(req, `/boutique/commande/${token}`);
       return wantsJson(req) ? { redirect: to } : reply.redirect(to, 303);

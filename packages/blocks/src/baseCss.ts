@@ -307,6 +307,9 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-product-images{display:flex;flex-wrap:wrap;gap:var(--space)}.ol-product-images img{flex:1 1 9rem;max-width:100%;min-width:0;border-radius:var(--radius)}.ol-product-images img:first-child{flex-basis:100%}
 .ol-cart-line{display:flex;flex-wrap:wrap;gap:var(--space);align-items:flex-start;padding:var(--space) 0;border-block-end:1px solid var(--border)}.ol-cart-line img{width:5rem;aspect-ratio:1;object-fit:cover;border-radius:var(--radius)}.ol-cart-line>div{flex:1 1 12rem}.ol-cart-line p{margin:0}.ol-cart-line form{display:flex;gap:.5em;align-items:center}.ol-cart-line input{width:5rem;font:inherit;padding:.4em}
 .ol-totals{margin-inline-start:auto;max-width:22rem}.ol-totals th{text-align:start}.ol-totals :is(td,th):last-child{text-align:end}.ol-text-pre{white-space:pre-line}
+/* Un tableau par mode de livraison : seul celui du mode coché reste. */
+@supports selector(:has(*)){.ol-summary [class*="ol-totals-"]{display:none}
+${Array.from({ length: 20 }, (_, i) => `form:has([data-ship="${i}"]:checked) .ol-totals-${i}`).join(',')}{display:table}}
 .ol-shop-message{margin-block:var(--space)}
 .ol-shop-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space);margin-block:var(--space)}.ol-shop-views,.ol-shop-sizes{display:flex;flex-wrap:wrap;align-items:center}.ol-shop-sizes{gap:.4em}
 .ol-shop-bar a{display:inline-flex;align-items:center;justify-content:center;gap:.4em;min-width:2.75rem;min-height:2.75rem;padding:0 .9em;color:var(--text);text-decoration:none;border:1px solid var(--border)}.ol-shop-bar a[aria-current]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}

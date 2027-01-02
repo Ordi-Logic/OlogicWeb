@@ -658,3 +658,73 @@ describe('remise à la porte', () => {
     expect((await door('PUT', '/api/auth/language', { language: 'en' })).status).toBe(200);
   });
 });
+
+describe('avant de commander', () => {
+  it('le panier montre pour chaque mode de livraison le total que la commande retiendra', async () => {
+    await settings();
+    const p = await product();
+    const b = member();
+    await add(b, p);
+    const cart = (await b('GET', '/boutique/panier')).body;
+    // 20,00 + 10,00 de poste + 5 % de TPS, puis le ramassage.
+    expect(cart).toMatch(/ol-totals-0.*?Poste.*?10,00.*?31,50.*?ol-totals-1.*?Ramassage.*?Gratuite.*?21,00/s);
+    await checkout(b, { shipping: 'ramasse' });
+    expect((await t.admin('GET', '/api/orders')).body[0].totals.total).toBe(2100);
+  });
+
+  it('exige l’acceptation des conditions quand une page est indiquée', async () => {
+    await settings({ termsUrl: '/conditions' });
+    const b = member();
+    await add(b, await product());
+    expect((await b('GET', '/boutique/panier')).body).toContain('href="/conditions"');
+    const refused = await checkout(b);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toContain('Acceptez les conditions');
+    expect((await checkout(b, { terms: 'on' })).statusCode).toBe(303);
+    expect((await t.admin('GET', '/api/orders')).body[0].termsAcceptedAt).toBeTruthy();
+    await settings();
+  });
+
+  it('refuse une adresse de conditions qui n’est pas une page ou un lien web', async () => {
+    expect((await t.admin('PUT', '/api/shop/settings', { termsUrl: 'javascript:alert(1)' })).status).toBe(400);
+  });
+});
+
+describe('stock au panier', () => {
+  it('regroupe les ajouts identiques et refuse de dépasser le stock', async () => {
+    await settings();
+    const p = await product({}, 3);
+    const b = member();
+    expect((await add(b, p, { qty: '2' })).statusCode).toBe(303);
+    const over = await add(b, p, { qty: '2' });
+    expect(over.statusCode).toBe(409);
+    expect(over.body).toContain('Il n’en reste que 3 en stock.');
+    expect((await add(b, p)).statusCode).toBe(303);
+    const cart = (await b('GET', '/boutique/panier')).body;
+    expect(cart.match(/name="line"/g)).toHaveLength(2); // une seule ligne : « Modifier » et « Retirer »
+    const line = cart.match(/name="line" value="([^"]+)"/)![1]!;
+    expect((await b('POST', '/boutique/panier', { line, qty: '4' })).statusCode).toBe(409);
+    // Le stock a baissé depuis : réduire reste permis.
+    await t.admin('PUT', '/api/shop/stock', { productId: p._id, quantity: 1 });
+    expect((await b('POST', '/boutique/panier', { line, qty: '2' })).statusCode).toBe(303);
+  });
+});
+
+describe('trouver les produits', () => {
+  it('la recherche du site trouve un produit en vente, pas un brouillon', async () => {
+    await product({ name: 'Chandelle à la cire', slug: 'chandelle' });
+    await product({ name: 'Chandelle secrète', slug: 'secrete', status: 'draft' });
+    const found = (await browser()('GET', '/recherche?q=chandelle')).body;
+    expect(found).toContain('/boutique/produit/chandelle');
+    expect(found).not.toContain('/boutique/produit/secrete');
+  });
+
+  it('le catalogue est au plan du site et la fiche a ses données structurées, sans balise injectée', async () => {
+    await product({ name: 'Sac </script><b>', slug: 'sac', price: 1250 });
+    expect((await browser()('GET', '/sitemap.xml')).body).toContain('<loc>https://site.test/boutique</loc>');
+    const page = (await browser()('GET', '/boutique/produit/sac')).body;
+    const json = page.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]!;
+    expect(json).not.toContain('<');
+    expect(JSON.parse(json)).toMatchObject({ '@type': 'Product', name: 'Sac </script><b>', offers: { price: '12.50', priceCurrency: 'CAD', availability: 'https://schema.org/InStock' } });
+  });
+});

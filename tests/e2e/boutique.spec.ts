@@ -9,6 +9,8 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await admin.goto(`${ready.url}/admin/boutique/reglages`);
   await admin.getByRole('tab', { name: 'Livraison' }).click();
   await admin.getByRole('button', { name: 'Ramassage' }).click();
+  await admin.getByRole('button', { name: 'Livraison', exact: true }).click();
+  await admin.getByRole('tabpanel', { name: 'Livraison' }).getByLabel('Frais').last().fill('10');
   await admin.getByRole('tab', { name: 'Paiements' }).click();
   await admin.getByRole('button', { name: 'Ajouter un mode' }).click();
   await admin.getByLabel('Instructions').fill('Virement à boutique@test.ca');
@@ -21,6 +23,7 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await expect(admin.getByText('Réglages enregistrés')).toBeVisible();
 
   await admin.goto(`${ready.url}/admin/boutique/produits`);
+  await expect(admin.getByRole('heading', { name: 'Mise en route de la boutique' })).toBeVisible();
   await admin.getByRole('button', { name: 'Nouveau produit' }).click();
   await admin.getByLabel('Nom', { exact: true }).fill('Planche gravée');
   await admin.getByLabel('Adresse', { exact: true }).fill('planche-gravee');
@@ -53,6 +56,14 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   await expect(visitor.getByText('Texte à graver : Chez Zoé')).toBeVisible();
   await expect(visitor.getByText('Fichier : logo.png')).toBeVisible();
 
+  // Le total suit le mode de livraison coché.
+  const total = visitor.getByRole('row', { name: /^Total/ });
+  await expect(total).toHaveCount(1);
+  await expect(total).toContainText('23,00');
+  await visitor.getByRole('radio', { name: /Poste/ }).check();
+  await expect(total).toContainText('34,49');
+  await visitor.getByRole('radio', { name: /Ramassage/ }).check();
+  await expect(total).toContainText('23,00');
   await visitor.getByLabel('Nom').fill('Zoé');
   await visitor.getByLabel('Courriel').fill('zoe@test.ca');
   await visitor.getByRole('button', { name: 'Passer la commande' }).click();
@@ -64,6 +75,9 @@ test('boutique : produit personnalisé, commande payée hors ligne', async ({ ad
   const orderUrl = visitor.url();
 
   await admin.goto(`${ready.url}/admin/boutique/commandes`);
+  await admin.getByLabel('Rechercher : nom, courriel ou n°').fill('personne');
+  await expect(admin.getByText('Aucune commande trouvée.')).toBeVisible();
+  await admin.getByLabel('Rechercher : nom, courriel ou n°').fill('zoe 1001');
   await admin.getByRole('link', { name: 'Commande n° 1001' }).click();
   await expect(admin.getByRole('link', { name: 'logo.png' })).toBeVisible();
   await admin.getByRole('button', { name: 'Marquer payée' }).click();

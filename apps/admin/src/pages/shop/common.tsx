@@ -27,6 +27,9 @@ export function MoneyField({ label, value, onChange, help }: { label: string; va
   );
 }
 
+/** Sans casse ni accents, pour les recherches. */
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export function useMoney() {
   const settings = useApi<ShopSettings>('shop/settings');
   return (cents: number, currency: string = settings.data?.currency ?? 'CAD') => formatMoney(cents, currency, locale);

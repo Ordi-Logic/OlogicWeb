@@ -80,6 +80,8 @@ function Settings({ settings, providers }: { settings: Shop; providers: ReactNod
             <h2>{tr('Général')}</h2>
             <SelectField label={tr('Devise')} value={d.currency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={(currency) => setD({ ...d, currency: currency as Shop['currency'] })} />
             <TextField label={tr('Courriel avisé des commandes')} type="email" value={d.notifyEmail} onChange={(notifyEmail) => setD({ ...d, notifyEmail })} />
+            <TextField label={tr('Conditions de vente et de retour (adresse)')} help={tr('Une page du site, par exemple /conditions. La personne devra l’accepter avant de commander. Vide : aucune case à cocher.')} maxLength={500} value={d.termsUrl} onChange={(termsUrl) => setD({ ...d, termsUrl })} />
+            <TextField label={tr('Politique de confidentialité (adresse)')} maxLength={500} value={d.privacyUrl} onChange={(privacyUrl) => setD({ ...d, privacyUrl })} />
           </section>
         </fieldset>
       </Panel>

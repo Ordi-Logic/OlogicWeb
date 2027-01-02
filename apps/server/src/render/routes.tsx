@@ -236,6 +236,8 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       store.categories.find().toArray(),
     ]);
     const products = await store.products.find({ status: 'published' }, { projection: { slug: 1 } }).toArray();
+    // Une page publiée à l'adresse « boutique » est déjà traitée avec les pages.
+    const catalogue = products.length > 0 && !(await store.pages.findOne({ kind: 'page', slug: 'boutique', published: { $ne: null } }));
     const urls = (second ? [null, second] : [null]).flatMap((lang) => {
       const own = <D extends { lang?: Lang }>(docs: D[]) => docs.filter((d) => (d.lang ?? null) === lang);
       // Une catégorie sans article publié n'a rien à montrer aux moteurs de recherche.
@@ -245,6 +247,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
         ...own(pages).map((p) => ((p.translationOf ?? p._id) === settings.homePageId ? '/' : `/${p.slug}`)),
         ...own(posts).map((p) => `/articles/${p.slug}`),
         ...listed.map((c) => `/categories/${c.slug}`),
+        ...(catalogue ? ['/boutique'] : []),
         ...products.map((p) => `/boutique/produit/${p.slug}`),
       ].map((path) => prefixed(lang ? `/${lang}` : '', path));
     });

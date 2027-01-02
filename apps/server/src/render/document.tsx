@@ -19,7 +19,9 @@ interface DocumentArgs {
   extra?: Pick<Content, 'layout' | 'css'>[];
   head: { title: string; description?: string; image?: string; noindex?: boolean; canonical?: string; type?: string;
     /** Flux de la page, en plus de celui du site. */
-    feed?: { title: string; href: string } };
+    feed?: { title: string; href: string };
+    /** Données structurées pour les moteurs de recherche. */
+    jsonLd?: object };
   notice?: string;
   /** Mention « Propulsé par OlogicWeb » de l'édition Community. */
   mention?: boolean;
@@ -83,6 +85,8 @@ function documentHtml({ settings, theme, ctx, header, footer, left, right, conte
           {[{ title: settings.siteName, href: `${ctx.base}/rss.xml` }, ...(head.feed ? [head.feed] : [])].map((f) => <link key={f.href} rel="alternate" type="application/rss+xml" title={f.title} href={f.href} />)}
           {settings.favicon && <link rel="icon" href={settings.favicon} />}
           <style dangerouslySetInnerHTML={{ __html: css }} />
+          {/* `<` est échappé : un texte saisi ne peut pas fermer la balise. */}
+          {head.jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(head.jsonLd).replace(/</g, '\\u003c') }} />}
           <script src="/assets/site.js" />
         </head>
         <body>

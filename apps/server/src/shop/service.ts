@@ -1,7 +1,8 @@
 // Boutique : panier, commande, stock, paiements et courriels.
+import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
-import {
+import { type PricedLine,
   createT, dayIn, formatMoney, localProduct, localShopSettings, MAX_PRICE, newId, ORDER_NEXT, prefixed, priceOrder, promoBase, promoProblem, secondLang, stockKey, zShopSettings,
   type Address, type FieldValues, type HandoutOrder, type Lang, type Msg, type Order, type OrderLine, type OrderStatus, type PayMethod, type Product, type ProductVariant,
   type Promo, type ShopSettings, type T,
@@ -48,9 +49,10 @@ export const orderView = (doc: OrderDoc): Order => {
 };
 
 export interface Upload { requestId: string; name: string; content: Buffer }
-export interface CartItem { line: CartLine; product: Product | null; variant: ProductVariant | null; unitPrice: number }
-export interface CartView { items: CartItem[]; settings: ShopSettings; subtotal: number; discount: number; promo: Promo | null; promoProblem: Msg | null; needsShipping: boolean }
-export interface CheckoutInput { name: string; email: string; phone: string; note: string; shipping: string; address: Address | null; payment: string; userId?: string }
+/** `left` : quantité que cette ligne peut atteindre d'après le stock; `null` si le stock n'est pas suivi. */
+export interface CartItem { line: CartLine; product: Product | null; variant: ProductVariant | null; unitPrice: number; left: number | null }
+export interface CartView { items: CartItem[]; settings: ShopSettings; subtotal: number; discount: number; promo: Promo | null; promoProblem: Msg | null; needsShipping: boolean; priced: PricedLine[] }
+export interface CheckoutInput { name: string; email: string; phone: string; note: string; shipping: string; address: Address | null; payment: string; userId?: string; acceptedTerms?: boolean }
 export interface Method { value: string; label: string }
 
 /** Images et PDF seulement, d'après leur contenu. */
@@ -73,6 +75,20 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
   };
   const lock = createLock();
 
+  /** Stock restant d'un produit ou d'une variante; `null` s'il n'est pas suivi. */
+  async function available(product: Product, variantId: string): Promise<number | null> {
+    const tracked = product.variants.length ? product.variants.find((v) => v.id === variantId)?.trackStock : product.trackStock;
+    if (!tracked) return null;
+    return (await store.shopStock.findOne({ _id: stockKey(product._id, variantId) }))?.quantity ?? 0;
+  }
+  const inCart = (cart: CartDoc, productId: string, variantId: string, except?: CartLine) =>
+    cart.lines.reduce((n, l) => n + (l !== except && l.productId === productId && l.variantId === variantId ? l.qty : 0), 0);
+  /** Le stock est vérifié dès le panier; la commande le réserve pour de bon. */
+  async function checkStock(product: Product, variantId: string, wanted: number) {
+    const left = await available(product, variantId);
+    if (left !== null && wanted > left) throw new HttpError(409, 'Il n’en reste que {n} en stock.', undefined, { n: left });
+  }
+
   /** Ajoute une ligne au panier, créé au besoin. Rend le jeton du témoin. */
   function add(token: string | undefined, line: { product: Product; variantId: string; qty: number; answers: FieldValues; amount?: number }, uploads: Upload[]) {
     return lock(async () => {
@@ -81,6 +97,15 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       const found = await cartOf(token);
       const next = found ? token! : newToken();
       const cart = found ?? { _id: digest(next), lines: [], promo: '', expiresAt: 0 };
+      // Le même article, avec les mêmes réponses et sans fichier, grossit sa ligne.
+      const same = donation || uploads.length ? undefined : cart.lines.find((l) => l.productId === line.product._id && l.variantId === line.variantId && !l.files.length
+        && isDeepStrictEqual(l.answers, line.answers) && l.qty + line.qty <= MAX_QTY);
+      if (!donation) await checkStock(line.product, line.variantId, inCart(cart, line.product._id, line.variantId) + line.qty);
+      if (same) {
+        same.qty += line.qty;
+        await saveCart(cart);
+        return next;
+      }
       if (cart.lines.length >= MAX_LINES) throw new HttpError(409, 'Le panier est plein.');
       if (cart.lines.flatMap((l) => l.files).length + uploads.length > MAX_CART_FILES) throw new HttpError(409, 'Trop de fichiers dans le panier.');
       const kinds = uploads.map((u) => {
@@ -116,8 +141,13 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       const cart = await cartOf(token);
       const line = cart?.lines.find((l) => l.id === lineId);
       if (!cart || !line) return;
-      if (qty > 0) line.qty = line.amount === undefined ? Math.min(qty, MAX_QTY) : 1;
-      else {
+      if (qty > 0) {
+        const wanted = line.amount === undefined ? Math.min(qty, MAX_QTY) : 1;
+        // Réduire reste toujours permis, même si le stock a baissé depuis.
+        const product = wanted > line.qty ? await store.products.findOne({ _id: line.productId }) : null;
+        if (product) await checkStock(product, line.variantId, inCart(cart, line.productId, line.variantId, line) + wanted);
+        line.qty = wanted;
+      } else {
         cart.lines = cart.lines.filter((l) => l !== line);
         await removeFiles(line.files);
       }
@@ -144,7 +174,8 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       const donation = product?.kind === 'don';
       // Un produit devenu un don (ou dont le minimum a monté) n'a plus de montant valable dans ce panier.
       const sold = product && (donation ? !line.variantId && validDonation(product, line.amount) : product.variants.length ? variant : !line.variantId);
-      items.push({ line, product: sold ? product : null, variant, unitPrice: !sold ? 0 : donation ? line.amount! : (variant?.price ?? product.price) });
+      const stock = sold && !donation ? await available(product, line.variantId) : null;
+      items.push({ line, product: sold ? product : null, variant, unitPrice: !sold ? 0 : donation ? line.amount! : (variant?.price ?? product.price), left: stock === null ? null : Math.max(0, stock - inCart(cart!, line.productId, line.variantId, line)) });
     }
     const priced = items.flatMap((i) => (i.product ? [{ unitPrice: i.unitPrice, qty: i.line.qty, taxable: i.product.taxable, shippable: i.product.shippable, donation: i.product.kind === 'don' }] : []));
     const subtotal = priceOrder(priced).subtotal;
@@ -158,6 +189,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
       promo,
       promoProblem: problem,
       needsShipping: priced.some((l) => l.shippable),
+      priced,
     };
   }
 
@@ -384,6 +416,7 @@ export function createShop(store: Store, env: Env, mailer: Mailer, log: FastifyB
         tracking: '',
         history: [{ at: now, status: free ? 'paid' : 'pending', by: '' }],
         createdAt: now,
+        ...(input.acceptedTerms && { termsAcceptedAt: now }),
         tokens: [digest(token)],
         lang,
         expiresAt: method === 'offline' ? 0 : Date.now() + PAY_WINDOW,

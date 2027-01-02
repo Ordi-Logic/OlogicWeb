@@ -60,7 +60,8 @@ describe('boutique', () => {
     const res = await ordered;
     expect(res.statusCode, res.body).toBe(303);
     expect(await t.store.carts.countDocuments()).toBe(0);
-    expect((await t.store.orders.findOne({}))!.lines).toHaveLength(2);
+    // Les deux ajouts identiques sont regroupés : la commande compte les deux.
+    expect((await t.store.orders.findOne({}))!.lines).toMatchObject([{ qty: 2 }]);
   });
 });
 

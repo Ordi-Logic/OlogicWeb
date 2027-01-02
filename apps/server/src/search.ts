@@ -1,7 +1,7 @@
-// Recherche du site : parcours des pages et des articles publiés, à chaque demande et sans index. Même code pour les deux modes de stockage.
+// Recherche du site : parcours des pages, des articles et des produits publiés, à chaque demande et sans index. Même code pour les deux modes de stockage.
 import sanitizeHtml from 'sanitize-html';
 import { currentLayout, expandLayout, fillPost, fillProps, fillVars, getBlock, type Vars } from '@ologic/blocks';
-import { dayIn, prefixed, type Block, type BlockTemplate, type Lang, type Layout } from '@ologic/shared';
+import { dayIn, localProduct, prefixed, type Block, type BlockTemplate, type Lang, type Layout } from '@ologic/shared';
 import { onlinePosts, publicContent, publicLayout } from './render/visibility';
 import type { Store } from './store';
 
@@ -86,9 +86,10 @@ export function excerptOf(text: string, terms: string[]): string {
 }
 
 async function candidates(store: Store, { vars, connected, homePageId, templates, language, timeZone, lang = null }: SearchOptions): Promise<Candidate[]> {
-  const [pages, posts] = await Promise.all([
+  const [pages, posts, products] = await Promise.all([
     store.pages.find({ kind: 'page', published: { $ne: null }, lang }).toArray(),
     store.posts.find({ ...onlinePosts({ timeZone }), lang }).toArray(),
+    store.products.find({ status: 'published' }).toArray(),
   ]);
   const base = lang ? `/${lang}` : '';
   const today = dayIn(timeZone);
@@ -107,7 +108,11 @@ async function candidates(store: Store, { vars, connected, homePageId, templates
     const body = `${htmlText(p.html)} ${layoutText(currentLayout(connected ? expanded : publicLayout(expanded), today), { ...vars, page: p.title })}`;
     return { title: p.title, href: prefixed(base, `/articles/${p.slug}`), text: `${p.excerpt} ${body}`, date: p.publishedAt ?? '' };
   });
-  return [...fromPages, ...fromPosts];
+  const fromProducts = products.map((found): Candidate => {
+    const p = localProduct(found, lang);
+    return { title: p.name, href: prefixed(base, `/boutique/produit/${p.slug}`), text: `${p.description} ${p.category}`, date: p.createdAt };
+  });
+  return [...fromPages, ...fromPosts, ...fromProducts];
 }
 
 export interface SearchOptions { lang?: Lang | null; templates?: BlockTemplate[]; timeZone: string; language: string; vars: Vars; connected: boolean; homePageId: string; page: number }

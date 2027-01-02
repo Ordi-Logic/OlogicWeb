@@ -7,10 +7,11 @@ import { showValue } from '../../components/FormFields';
 import { locale, tr } from '../../i18n';
 
 /** Plusieurs portes à la fois : la liste suit les remises des autres. */
+import { plain } from './common';
+
 const REFRESH = 10_000;
 const SHOWN = 50;
 
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const cancelled = (o: HandoutOrder) => o.status === 'cancelled' || o.status === 'refunded';
 const lineName = (l: HandoutLine) => (l.variantName ? `${l.name} — ${l.variantName}` : l.name);
 

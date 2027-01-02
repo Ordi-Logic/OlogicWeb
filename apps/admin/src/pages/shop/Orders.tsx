@@ -6,7 +6,7 @@ import { api, useAction, useApi, useCan } from '../../api';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, PageHead, SelectField, showError, TextField, toast } from '../../ui';
 import { showValue } from '../../components/FormFields';
 import { locale, tr } from '../../i18n';
-import { useMoney } from './common';
+import { plain, useMoney } from './common';
 
 const statusLabel = (s: OrderStatus) => tr(ORDER_STATUS[s]);
 const tone = (s: OrderStatus) => (s === 'pending' ? 'tag tag-warn' : s === 'cancelled' || s === 'refunded' ? 'tag' : 'tag tag-ok');
@@ -24,12 +24,15 @@ export function Orders() {
   const list = useApi<Order[]>('orders');
   const money = useMoney();
   const [status, setStatus] = useState('');
-  const shown = list.data?.filter((o) => !status || o.status === status) ?? [];
+  const [search, setSearch] = useState('');
+  const words = plain(search).split(/\s+/).filter(Boolean);
+  const shown = list.data?.filter((o) => (!status || o.status === status) && words.every((w) => plain(`${o.number} ${o.customer.name} ${o.customer.email}`).includes(w))) ?? [];
   return (
     <>
       <PageHead title={tr('Commandes')}>
         <Button icon={<Download size={15} />} onClick={() => download('/api/orders.csv')}>{tr('Exporter (CSV)')}</Button>
       </PageHead>
+      <TextField label={tr('Rechercher : nom, courriel ou n°')} type="search" value={search} onChange={setSearch} />
       <SelectField label={tr('Statut')} value={status} options={[{ value: '', label: tr('Tous') }, ...(Object.keys(ORDER_STATUS) as OrderStatus[]).map((s) => ({ value: s, label: statusLabel(s) }))]} onChange={setStatus} />
       <Loader query={list}>
         {() => shown.length ? (
@@ -41,7 +44,7 @@ export function Orders() {
               </li>
             ))}
           </ul>
-        ) : <Empty>{tr('Aucune commande.')}</Empty>}
+        ) : <Empty>{list.data!.length ? tr('Aucune commande trouvée.') : tr('Aucune commande.')}</Empty>}
       </Loader>
     </>
   );
@@ -103,6 +106,7 @@ function OrderView({ order: o }: { order: Order }) {
           <h2>{tr('Client')}</h2>
           <p>{o.customer.name}<br /><a href={`mailto:${o.customer.email}`}>{o.customer.email}</a>{o.customer.phone && <><br />{o.customer.phone}</>}</p>
           {o.address && <p style={{ whiteSpace: 'pre-line' }}>{[o.address.line1, o.address.line2, `${o.address.city} ${o.address.region} ${o.address.postal}`, o.address.country].filter(Boolean).join('\n')}</p>}
+          {o.termsAcceptedAt && <p className="hint">{tr('Conditions acceptées le {date}', { date: fmtDate(o.termsAcceptedAt) })}</p>}
           {o.note && <p style={{ whiteSpace: 'pre-line' }}><strong>{tr('Note')}</strong><br />{o.note}</p>}
           {o.shippingMethod && (
             <>
