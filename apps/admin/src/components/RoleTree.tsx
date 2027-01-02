@@ -12,7 +12,7 @@ const ROLE_HELP: Record<Role, string> = {
   membre: tr('Voit le contenu réservé du site. Aucun accès à l\'administration.'),
 };
 
-/** Les rôles en arbre : en cocher un coche et verrouille ceux qu'il inclut. */
+/** Les rôles en arbre, repliés sous le résumé du choix : en cocher un coche et verrouille ceux qu'il inclut. */
 export function RoleTree({ value, onChange }: { value: Role[]; onChange: (roles: Role[]) => void }) {
   const effective = effectiveRoles(value);
   const node = (role: Role) => {
@@ -33,7 +33,10 @@ export function RoleTree({ value, onChange }: { value: Role[]; onChange: (roles:
   return (
     <fieldset className="role-tree">
       <legend>{tr('Rôles')}</legend>
-      <ul>{node('admin')}{node('membre')}</ul>
+      <details>
+        <summary>{value.map((r) => tr(ROLE_LABELS[r])).join(', ') || tr('Aucun rôle')}</summary>
+        <ul>{node('admin')}{node('membre')}</ul>
+      </details>
     </fieldset>
   );
 }

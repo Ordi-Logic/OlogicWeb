@@ -1255,6 +1255,7 @@ export const admin = {
   "Bénévole : note les présences.": "Volunteer: records attendance.",
   "Inclus": "Included",
   "Rôles": "Roles",
+  "Aucun rôle": "No role",
   "{name}, {email}. Rôles : {n}.": "{name}, {email}. Roles: {n}.",
   "Tout le rôle « {role} »": "Everyone with the “{role}” role",
   "Format d’affichage": "Display format",

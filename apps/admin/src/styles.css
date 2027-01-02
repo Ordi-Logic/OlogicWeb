@@ -183,6 +183,9 @@ td a { font-weight: 550; }
 .checklist .row { margin-top: 6px; }
 .role-tree { border: 0; padding: 0; margin: 0 0 14px; }
 .role-tree legend { font-size: 0.88rem; font-weight: 550; padding: 0; margin-bottom: 4px; }
+.role-tree details { border: 1px solid var(--line); border-radius: 8px; }
+.role-tree summary { padding: 9px 12px; cursor: pointer; }
+.role-tree details > ul { padding: 10px 12px 4px; border-top: 1px solid var(--line); }
 .role-tree ul { list-style: none; margin: 0; padding: 0; }
 .role-tree ul ul { margin-left: 9px; padding-left: 16px; border-left: 1px solid var(--line); }
 .role-tree .hint { margin: 0 0 6px 24px; }
@@ -205,10 +208,10 @@ td a { font-weight: 550; }
 .step[data-done] svg { color: var(--ok); }
 
 /* Fenêtres et messages */
-.modal { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 16px; color: inherit; background: var(--paper); box-shadow: 0 24px 60px #0000004d; }
+.modal { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: hidden; padding: 0; border: 1px solid var(--line); border-radius: 16px; color: inherit; background: var(--paper); box-shadow: 0 24px 60px #0000004d; }
 .modal-wide { width: min(900px, calc(100vw - 32px)); }
 .modal::backdrop { background: #060a128c; backdrop-filter: blur(3px); }
-.modal-box { display: flex; flex-direction: column; max-height: calc(100vh - 48px); }
+.modal-box { display: flex; flex-direction: column; max-height: calc(100vh - 50px); }
 .modal-box > header { display: flex; justify-content: space-between; align-items: center; padding: 14px 12px 14px 20px; border-bottom: 1px solid var(--line); }
 .modal-body { padding: 20px; overflow-y: auto; }
 .modal-box > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
