@@ -1,2 +1,5 @@
 install.sh text eol=lf
 install.ps1 text eol=crlf
+deploy/windows/*.cmd text eol=crlf
+deploy/windows/*.iss text eol=crlf
+deploy/windows/*.ps1 text eol=crlf

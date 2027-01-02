@@ -59,6 +59,28 @@ npm start
 
 Au premier démarrage, la console affiche une adresse `/admin/setup` et un jeton. Ils servent à créer le premier administrateur et le contenu de départ. Le jeton change à chaque démarrage tant que l'installation n'est pas faite.
 
+### Installateur Windows
+
+Pour un serveur ou un poste Windows (x64, Windows 10 1809 ou Server 2019 au minimum), `OlogicWeb-Setup-x.y.z.exe`, joint aux Releases, installe tout sans rien télécharger ni compiler : Node.js, OlogicWeb et un service Windows « OlogicWeb » (compte SERVICE LOCAL), démarré avec la machine.
+
+L'assistant demande le port, le stockage (dossiers, SQLite ou MongoDB existant) et s'il faut ouvrir le pare-feu, puis affiche le jeton qui sert à créer le premier administrateur.
+
+| Emplacement | Contenu |
+|---|---|
+| `C:\Program Files\OlogicWeb` | Programme |
+| `C:\ProgramData\OlogicWeb` | `.env`, `data\`, `backups\`, `logs\` (réservé aux administrateurs) |
+
+- **Réglages** : modifiez `.env`, puis `Restart-Service OlogicWeb` (PowerShell en administrateur).
+- **Menu Démarrer** : administration, journaux, jeton d'installation, réinitialisation d'un mot de passe et sauvegarde.
+- **Mise à jour** : lancez le nouvel installateur. Il arrête le service, sauvegarde le site, remplace le programme et redémarre. Les données restent.
+- **Désinstallation** : retire le programme, le service et la règle de pare-feu, mais garde `ProgramData`.
+- **Installation par `install.ps1`** : l'installateur la détecte et propose de la remplacer en reprenant ses réglages et ses données.
+- **Installation silencieuse** : `/VERYSILENT /SUPPRESSMSGBOXES`, avec au besoin `/PORT=3000`, `/STORAGE=files|sqlite|mongo`, `/MONGOURI=…`, `/FIREWALL=1`, `/TELEMETRY=0`, `/IMPORT=1`.
+
+Les sauvegardes automatiques sont actives, sur le même disque : pour les mettre à l'abri, changez `BACKUP_DIR` et donnez à SERVICE LOCAL le droit de modifier ce dossier. Le site est servi en HTTP ; pour un site public, placez devant un proxy HTTPS (IIS, Caddy) et ajoutez `TRUST_PROXY=true`. L'installateur n'est pas encore signé : Windows SmartScreen affiche un avertissement.
+
+Pour le construire soi-même : `npm run package:windows`, puis compilez `deploy\windows\ologicweb.iss` avec [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 ou plus récent. Le workflow `.github/workflows/windows.yml` le fait à chaque Release.
+
 ## Stockage des données
 
 Le choix se fait dans `.env` :

@@ -1,0 +1,21 @@
+<!-- Service Windows, lancé par WinSW (OlogicWeb.exe). Le compte (SERVICE LOCAL) est réglé par l'installateur. -->
+<service>
+  <id>OlogicWeb</id>
+  <name>OlogicWeb</name>
+  <description>Serveur du site OlogicWeb.</description>
+  <executable>%BASE%\node.exe</executable>
+  <arguments>--env-file="%ProgramData%\OlogicWeb\.env" "%BASE%\apps\server\dist\server.js"</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <startmode>Automatic</startmode>
+  <!-- Le serveur se ferme en moins de 10 s (apps/server/src/shutdown.ts). -->
+  <stoptimeout>15 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <logpath>%ProgramData%\OlogicWeb\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>5120</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+</service>

@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "vite build apps/admin && node scripts/build-server.mjs",
+    "package:windows": "node scripts/package-windows.mjs",
     "start": "node --env-file-if-exists=.env apps/server/dist/server.js",
     "migrate": "node --env-file-if-exists=.env apps/server/dist/migrate.js",
     "reset-password": "node --env-file-if-exists=.env apps/server/dist/reset-password.js",
