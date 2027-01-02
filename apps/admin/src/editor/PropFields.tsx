@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { formatDate, type BlockDefinition, type BlockField, type ItemField } from '@ologic/blocks';
-import { categoryTree, type Activity, type Category, type Form, type Menu, type Poll } from '@ologic/shared';
+import { categoryTree, type Activity, type Category, type Form, type Menu, type Poll, newId } from '@ologic/shared';
 import { useApi } from '../api';
 import { ColorInput } from '../components/ColorInput';
 import { LinkInput } from '../components/LinkInput';
@@ -15,8 +15,8 @@ import { locale } from '../i18n';
 interface ImageItem { src: string; alt: string; caption: string; href: string }
 
 /** Une seule entrée dépliée à la fois : le panneau reste court. Son en-tête suffit à la reconnaître. */
-function FoldList<T>({ value, onChange, empty, label, add, moveLabels, summary, children }: {
-  value: T[]; onChange: (v: T[]) => void; empty: T; label: string; add: string;
+function FoldList<T>({ value, onChange, create, label, add, moveLabels, summary, children }: {
+  value: T[]; onChange: (v: T[]) => void; create: () => T; label: string; add: string;
   moveLabels: (n: number) => [up: string, down: string];
   summary: (item: T) => { image?: string; text?: string };
   children: (item: T, set: (patch: Partial<T>) => void) => ReactNode;
@@ -56,7 +56,7 @@ function FoldList<T>({ value, onChange, empty, label, add, moveLabels, summary, 
           </details>
         );
       })}
-      <Button icon={<Plus size={14} />} onClick={() => { setOpen(value.length); onChange([...value, { ...empty }]); }}>{add}</Button>
+      <Button icon={<Plus size={14} />} onClick={() => { setOpen(value.length); onChange([...value, create()]); }}>{add}</Button>
     </>
   );
 }
@@ -64,7 +64,7 @@ function FoldList<T>({ value, onChange, empty, label, add, moveLabels, summary, 
 function ImagesField({ value, onChange }: { value: ImageItem[]; onChange: (v: ImageItem[]) => void }) {
   return (
     <div className="stack">
-      <FoldList value={value} onChange={onChange} empty={{ src: '', alt: '', caption: '', href: '' }} label={tr('Image')} add={tr('Ajouter une image')}
+      <FoldList value={value} onChange={onChange} create={() => ({ src: '', alt: '', caption: '', href: '' })} label={tr('Image')} add={tr('Ajouter une image')}
         moveLabels={() => [tr('Monter l\'image'), tr('Descendre l\'image')]}
         summary={(img) => ({ image: img.src, text: img.alt || img.caption || img.src.split('/').pop() })}>
         {(img, set) => (
@@ -132,7 +132,7 @@ function ItemsField({ f, value, onChange }: { f: Extract<BlockField, { kind: 'it
   return (
     <div className="stack">
       {f.help && <p className="hint">{f.help}</p>}
-      <FoldList value={value} onChange={onChange} empty={f.empty} label={f.itemLabel} add={`${tr('Ajouter :')} ${name}`}
+      <FoldList value={value} onChange={onChange} create={(): Item => ({ ...f.empty, ...(f.idKey && { [f.idKey]: newId() }) })} label={f.itemLabel} add={`${tr('Ajouter :')} ${name}`}
         moveLabels={(n) => [tr('Monter : {name} {n}', { name, n }), tr('Descendre : {name} {n}', { name, n })]}
         summary={(item) => itemSummary(f.fields, item)}>
         {(item, set) => f.fields.map((sub) => <ItemInput key={sub.key} f={sub} value={item[sub.key] ?? ''} onChange={(v) => set({ [sub.key]: v })} />)}

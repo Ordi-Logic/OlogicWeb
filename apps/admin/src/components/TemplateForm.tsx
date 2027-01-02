@@ -1,6 +1,6 @@
 import { PencilLine, RefreshCw, Trash2 } from 'lucide-react';
 import { Guard, templateOf, templateProps } from '@ologic/blocks';
-import { allBlocks, readingOrder, type Block, type BlockTemplate, type TemplateContent, type TemplateField } from '@ologic/shared';
+import { allBlocks, displayOrder, type Block, type BlockTemplate, type TemplateContent, type TemplateField } from '@ologic/shared';
 import { useApi } from '../api';
 import { getBlock } from '../catalog';
 import { PropFields } from '../editor/PropFields';
@@ -25,7 +25,7 @@ export function TemplateForm({ fields, values, onChange }: { fields: TemplateFie
 function LocalBlocks({ content, readOnly, onChange }: { content: TemplateContent; readOnly?: boolean; onChange: (content: TemplateContent, key: string) => void }) {
   const update = (id: string, fn: (blocks: Block[]) => Block[], key: string) => onChange({ ...content, layout: { sections: content.layout.sections.map((s) => (s.blocks.some((b) => b.id === id) ? { ...s, blocks: fn(s.blocks) } : s)) } }, key);
   const several = allBlocks(content.layout).length > 1;
-  return content.layout.sections.flatMap((s) => readingOrder(s.blocks)).map((b) => {
+  return content.layout.sections.flatMap((s) => displayOrder(s.blocks)).map((b) => {
     const def = getBlock(b.type);
     if (!def) return null;
     return (

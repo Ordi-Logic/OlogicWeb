@@ -285,6 +285,17 @@ th[aria-sort=ascending]>.ol-table-sort::after{content:"↑";opacity:1}th[aria-so
 .ol-accordion details{border-bottom:1px solid var(--ol-accordion-line,var(--border))}.ol-accordion details:first-child{border-top:1px solid var(--ol-accordion-line,var(--border))}
 .ol-accordion summary{cursor:pointer;font-weight:600;padding:1em 0}
 .ol-accordion .ol-text{padding-bottom:1em}
+.ol-grid.ol-grid-tab{max-width:none;padding:0}
+.ol-tablist{display:none;flex-wrap:wrap;gap:.25em;border-bottom:1px solid var(--border);margin-bottom:var(--space)}
+.js .ol-tablist{display:flex}
+.ol-tablist button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:.6em 1em;cursor:pointer}
+.ol-tablist button:hover{color:var(--text)}
+.ol-tablist button[aria-selected=true]{color:var(--text);border-bottom-color:var(--primary)}
+.ol-tab-title{font-weight:700}
+.js .ol-tabset>[role=tabpanel]>.ol-tab-title{display:none}
+.js .ol-tabset>[role=tabpanel][data-off]{display:none}
+.ol-tabset>[role=tabpanel]+[role=tabpanel]{margin-top:var(--space)}
+.js .ol-tabset>[role=tabpanel]+[role=tabpanel]{margin-top:0}
 .ol-cards-outline .ol-card{background:transparent;border:var(--ol-card-border-width,1px) solid var(--ol-card-border-color,var(--border))}
 .ol-cards-center{text-align:center}
 .ol-card-text{white-space:pre-line}

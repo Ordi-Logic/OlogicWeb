@@ -1383,4 +1383,10 @@ export const admin = {
   "Mot de passe temporaire de {name}": "Temporary password for {name}",
   "Aucun courriel n’est parti. Transmettez ce mot de passe à {email} : il ne sera plus affiché.": "No email was sent. Give this password to {email}: it will not be shown again.",
   "Il est valable 7 jours et devra être remplacé à la première connexion.": "It is valid for 7 days and must be replaced at first sign-in.",
+  "Retirer l’onglet?": "Remove the tab?",
+  "Les blocs de cet onglet seront retirés avec lui.": "The blocks in this tab will be removed with it.",
+  "Onglet {n}": "Tab {n}",
+  "Blocs : {n}": "Blocks: {n}",
+  "Onglet vide : touchez « Ajouter » en bas": "Empty tab: tap “Add” at the bottom",
+  "Onglet vide : glissez un bloc ici": "Empty tab: drag a block here",
 };

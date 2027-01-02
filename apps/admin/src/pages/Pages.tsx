@@ -1,7 +1,7 @@
 import { Copy, Download, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { slugify, ZONE_KINDS, type Page, type Settings, type Template, type ZoneKind } from '@ologic/shared';
+import { childrenOf, slugify, ZONE_KINDS, type Page, type Settings, type Template, type ZoneKind } from '@ologic/shared';
 import { api, useAction, useApi, useCan, type PageSummary } from '../api';
 import { Button, confirmAction, download, Field, fmtDate, Loader, matches, Modal, PageHead, showError, TextField, toast } from '../ui';
 import { OtherVersion, useSecondLang } from '../components/Translations';
@@ -14,7 +14,7 @@ export function TemplateThumb({ t }: { t: Template }) {
     <span className="tpl-thumb" aria-hidden="true">
       {t.content.layout.sections.slice(0, 4).map((s) => (
         <span key={s.id} className="tpl-section">
-          {s.blocks.map((b) => <i key={b.id} data-type={b.type} style={{ gridColumn: `${b.layout.desktop.col}/span ${b.layout.desktop.span}`, gridRow: `${b.layout.desktop.row}/span ${b.layout.desktop.rowSpan}` }} />)}
+          {childrenOf(s.blocks).map((b) => <i key={b.id} data-type={b.type} style={{ gridColumn: `${b.layout.desktop.col}/span ${b.layout.desktop.span}`, gridRow: `${b.layout.desktop.row}/span ${b.layout.desktop.rowSpan}` }} />)}
         </span>
       ))}
     </span>

@@ -1,5 +1,5 @@
 import { memo, type HTMLAttributes, type ReactNode } from 'react';
-import { layoutCss, readingOrder, safeCss, msg, slugify, themeCss, zTokens, type Block, type Content, type Layout, type Section, type Theme } from '@ologic/shared';
+import { childrenOf, displayOrder, layoutCss, readingOrder, TABS_TYPE, safeCss, msg, slugify, themeCss, zTokens, type Block, type Content, type Layout, type Parent, type Section, type Theme } from '@ologic/shared';
 import { BASE_CSS } from './baseCss';
 import { Guard } from './guard';
 import { getBlock } from './registry';
@@ -13,13 +13,14 @@ type DivProps = HTMLAttributes<HTMLElement> & { [data: `data-${string}`]: string
 export interface EditorHooks {
   sectionProps: (s: Section) => DivProps;
   sectionExtra: (s: Section) => ReactNode;
-  gridProps: (s: Section) => DivProps;
-  gridExtra: (s: Section) => ReactNode;
+  /** `parent` : grille d'un onglet plutôt que celle de la section. */
+  gridProps: (s: Section, parent?: Parent) => DivProps;
+  gridExtra: (s: Section, parent?: Parent) => ReactNode;
   blockProps: (b: Block, s: Section) => DivProps;
   blockExtra: (b: Block, s: Section) => ReactNode;
 }
 
-export const BlockContent = memo(function BlockContent({ block, ctx }: { block: Block; ctx: RenderContext }) {
+export const BlockContent = memo(function BlockContent({ block, ctx, slot }: { block: Block; ctx: RenderContext; slot?: (tab: string) => ReactNode }) {
   const def = getBlock(block.type);
   if (!def) return <Placeholder ctx={ctx} text={msg('Type de bloc inconnu : {type}')} params={{ type: block.type }} />;
   if (block.type === 'modele') return block.inner ? <LayoutView layout={block.inner} ctx={ctx} /> : <Placeholder ctx={ctx} text={msg('Bloc modèle introuvable')} />;
@@ -27,23 +28,30 @@ export const BlockContent = memo(function BlockContent({ block, ctx }: { block: 
   const own = fillProps(def, { ...def.defaults, ...block.props }, { ...ctx.vars, page: ctx.title });
   const row = block.binding && !def.bindsList ? ctx.data[block.id]?.[0] : undefined;
   const props = !row ? own : def.applyRow ? def.applyRow(own, row) : { ...own, ...row };
-  return <>{def.render({ props, ctx, blockId: block.id, rows: block.binding ? (ctx.data[block.id] ?? []) : undefined })}</>;
+  return <>{def.render({ props, ctx, blockId: block.id, rows: block.binding ? (ctx.data[block.id] ?? []) : undefined, slot })}</>;
 });
 
 export function LayoutView({ layout, ctx, editor }: { layout: Layout; ctx: RenderContext; editor?: EditorHooks }) {
-  return layout.sections.map((s) => (
-    <section key={s.id} {...editor?.sectionProps(s)} className={`ol-section s-${s.id}`}>
-      <div {...editor?.gridProps(s)} className={`ol-grid ol-grid-${s.width}`}>
-        {readingOrder(s.blocks).map((b) => (
+  const grid = (s: Section, parent?: Parent): ReactNode => (
+    <div {...editor?.gridProps(s, parent)} className={`ol-grid ${parent ? 'ol-grid-tab' : `ol-grid-${s.width}`}`}>
+      {readingOrder(childrenOf(s.blocks, parent)).map((b) => {
+        const slot = b.type === TABS_TYPE ? (tab: string) => grid(s, { id: b.id, tab }) : undefined;
+        return (
           <div key={b.id} {...editor?.blockProps(b, s)} className={`ol-b ol-b-${b.type} b-${b.id}`}>
             {ctx.mode === 'edit' ? (
-              <Guard watch={[b, ctx]} fallback={<Placeholder ctx={ctx} text={msg('Ce bloc ne peut pas être affiché')} />}><BlockContent block={b} ctx={ctx} /></Guard>
-            ) : !ctx.omit?.has(b) && <BlockContent block={b} ctx={ctx} />}
+              // Le contenu des onglets vient de la section : il justifie aussi un nouvel essai.
+              <Guard watch={slot ? [b, ctx, s] : [b, ctx]} fallback={<Placeholder ctx={ctx} text={msg('Ce bloc ne peut pas être affiché')} />}><BlockContent block={b} ctx={ctx} slot={slot} /></Guard>
+            ) : !ctx.omit?.has(b) && <BlockContent block={b} ctx={ctx} slot={slot} />}
             {editor?.blockExtra(b, s)}
           </div>
-        ))}
-        {editor?.gridExtra(s)}
-      </div>
+        );
+      })}
+      {editor?.gridExtra(s, parent)}
+    </div>
+  );
+  return layout.sections.map((s) => (
+    <section key={s.id} {...editor?.sectionProps(s)} className={`ol-section s-${s.id}`}>
+      {grid(s)}
       {editor?.sectionExtra(s)}
     </section>
   ));
@@ -55,7 +63,7 @@ export function collectHeadings(layout: Layout, data: RenderContext['data'] = {}
   const out: Heading[] = [];
   const walk = (inside: Layout) => {
     for (const s of inside.sections)
-      for (const b of readingOrder(s.blocks)) {
+      for (const b of displayOrder(s.blocks)) {
         if (b.inner) walk(b.inner);
         if (b.type !== 'title' && b.type !== 'hero') continue;
         const text = String((b.binding && data[b.id]?.[0]?.text) || fillVars(String(b.props.text || ''), vars)).trim();

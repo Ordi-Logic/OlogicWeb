@@ -573,3 +573,45 @@ document.addEventListener('submit', async (e) => {
 addEventListener('pageshow', (e) => {
   if (e.persisted) document.querySelectorAll('.ol-form [type=submit]').forEach((b) => (b.disabled = false));
 });
+
+// Bloc Onglets : un seul panneau affiché à la fois, au clic, aux flèches du clavier ou par une ancre.
+const openTab = (tab) => {
+  for (const other of tab.parentElement.children) {
+    const selected = other === tab;
+    other.setAttribute('aria-selected', String(selected));
+    other.tabIndex = selected ? 0 : -1;
+    document.getElementById(other.getAttribute('aria-controls'))?.toggleAttribute('data-off', !selected);
+  }
+  // Ce qui se mesure (carrousel, carte) n'avait pas de taille tant que le panneau était caché.
+  window.dispatchEvent(new Event('resize'));
+};
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest?.('.ol-tablist > [role=tab]');
+  if (tab) openTab(tab);
+});
+document.addEventListener('keydown', (e) => {
+  const tab = e.target.closest?.('.ol-tablist > [role=tab]');
+  if (!tab) return;
+  const tabs = [...tab.parentElement.children];
+  const i = tabs.indexOf(tab);
+  const next = { ArrowLeft: tabs.at(i - 1), ArrowRight: tabs[(i + 1) % tabs.length], Home: tabs[0], End: tabs.at(-1) }[e.key];
+  if (!next) return;
+  e.preventDefault();
+  openTab(next);
+  next.focus();
+});
+// Une ancre (bloc Index, retour d'un formulaire) peut viser le contenu d'un onglet fermé.
+const revealAnchor = () => {
+  let target = null;
+  try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* ancre illisible */ }
+  let panel = target?.closest('[role=tabpanel][data-off]');
+  if (!panel) return;
+  for (; panel; panel = panel.parentElement.closest('[role=tabpanel][data-off]')) openTab(document.getElementById(panel.getAttribute('aria-labelledby')));
+  target.scrollIntoView();
+};
+document.addEventListener('DOMContentLoaded', revealAnchor);
+window.addEventListener('hashchange', revealAnchor);
+// Cliquer de nouveau le même lien ne change pas l'ancre.
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('a[href^="#"]')) setTimeout(revealAnchor);
+});

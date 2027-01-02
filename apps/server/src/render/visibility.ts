@@ -1,4 +1,4 @@
-import { allBlocks, dayIn, type Content, type Layout, type Page, type Settings } from '@ologic/shared';
+import { allBlocks, dayIn, dropOrphans, type Content, type Layout, type Page, type Settings } from '@ologic/shared';
 import type { Filter } from '../store/types';
 
 /** Les articles que le public peut lire aujourd'hui : publiés et dans leur fenêtre de mise en ligne. */
@@ -10,7 +10,7 @@ export function onlinePosts({ timeZone }: Pick<Settings, 'timeZone'>): Filter {
 
 /** Retire ce qui est réservé aux membres, avant tout calcul : rien n'en doit parvenir à un visiteur anonyme. */
 export const publicLayout = (layout: Layout): Layout => ({
-  sections: layout.sections.filter((s) => s.visibility !== 'members').map((s) => ({ ...s, blocks: s.blocks.filter((b) => b.visibility !== 'members').map((b) => (b.inner ? { ...b, inner: publicLayout(b.inner) } : b)) })),
+  sections: layout.sections.filter((s) => s.visibility !== 'members').map((s) => ({ ...s, blocks: dropOrphans(s.blocks.filter((b) => b.visibility !== 'members')).map((b) => (b.inner ? { ...b, inner: publicLayout(b.inner) } : b)) })),
 });
 export const publicContent = <C extends Content | null>(content: C): C => content && { ...content, layout: publicLayout(content.layout) };
 

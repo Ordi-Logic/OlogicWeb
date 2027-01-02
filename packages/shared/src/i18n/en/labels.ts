@@ -433,4 +433,11 @@ export const labels = {
   "Mois précédent": "Previous month",
   "Mois suivant": "Next month",
   "Rien ce mois-ci.": "Nothing this month.",
+  "Onglets": "Tabs",
+  "Des onglets, chacun avec ses propres blocs": "Tabs, each with its own blocks",
+  "Ajoutez des blocs dans chaque onglet.": "Add blocks inside each tab.",
+  "Onglet": "Tab",
+  "Ajoutez un onglet dans le panneau Contenu": "Add a tab in the Content panel",
+  "Premier onglet": "First tab",
+  "Deuxième onglet": "Second tab",
 };

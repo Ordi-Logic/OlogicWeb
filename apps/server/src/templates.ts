@@ -45,6 +45,11 @@ export function cloneContent(c: Content): Content {
     css = css.replace(new RegExp(`\\.${prefix}-${id}(?![\\w-])`, 'g'), `.${prefix}-${next}`);
     return next;
   };
-  const layout: Layout = { sections: c.layout.sections.map((s) => ({ ...s, id: remap(s.id, 's'), blocks: s.blocks.map((b) => ({ ...b, id: remap(b.id, 'b') })) })) };
+  const layout: Layout = {
+    sections: c.layout.sections.map((s) => {
+      const ids = new Map(s.blocks.map((b) => [b.id, remap(b.id, 'b')]));
+      return { ...s, id: remap(s.id, 's'), blocks: s.blocks.map((b) => ({ ...b, id: ids.get(b.id)!, ...(b.parent && { parent: { ...b.parent, id: ids.get(b.parent.id) ?? b.parent.id } }) })) };
+    }),
+  };
   return structuredClone({ ...c, css, layout });
 }

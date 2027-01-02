@@ -1,6 +1,6 @@
 import sanitizeHtml from 'sanitize-html';
 import { getBlock } from '@ologic/blocks';
-import { entryValuesSchema, isSafeHref, type ContentType, type Entry, type Layout, type TemplateContent } from '@ologic/shared';
+import { dropOrphans, entryValuesSchema, isSafeHref, type ContentType, type Entry, type Layout, type TemplateContent } from '@ologic/shared';
 import { HttpError } from './errors';
 
 const TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'a', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'hr', 'img', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'sub', 'sup'];
@@ -25,7 +25,8 @@ export function cleanLayout(layout: Layout): Layout {
   return {
     sections: layout.sections.map((s) => ({
       ...s,
-      blocks: s.blocks.map((b) => {
+      // Les onglets se lisent dans les propriétés validées.
+      blocks: dropOrphans(s.blocks.map((b) => {
         const def = getBlock(b.type);
         if (!def) throw new HttpError(400, 'Type de bloc inconnu : {type}', undefined, { type: b.type });
         const props = def.schema.parse(b.props) as Record<string, unknown>;
@@ -40,7 +41,7 @@ export function cleanLayout(layout: Layout): Layout {
         const known = new Set(def.bindable?.map((p) => p.key));
         const binding = b.binding && def.bindable ? { ...b.binding, map: Object.fromEntries(Object.entries(b.binding.map).filter(([k]) => known.has(k))) } : null;
         return { ...b, props, binding };
-      }),
+      })),
     })),
   };
 }

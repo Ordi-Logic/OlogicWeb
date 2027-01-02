@@ -11,6 +11,7 @@ html{scroll-behavior:auto}
 [data-section]:hover{outline-color:#0090bd66}
 [data-section][data-selected]{outline:2px solid #0090bd;outline-offset:-2px}
 [data-section]>.ol-grid{min-height:48px}
+.ol-grid-tab{min-height:64px}
 [data-block]{position:relative;cursor:grab;min-height:12px}
 [data-block]:hover{outline:1px solid #0090bd}
 [data-block][data-selected]{outline:2px solid #0090bd;outline-offset:1px;z-index:5}
@@ -21,6 +22,7 @@ html{scroll-behavior:auto}
 [data-section][data-hidden]>.ol-grid,[data-block][data-hidden]>:not(.ed-bar,.ed-h,.ed-tip){opacity:.35}
 [data-hidden]::after{content:'${tr('Masqué')}';position:absolute;top:0;left:0;z-index:20;padding:2px 6px;border-radius:0 0 4px 0;background:#0b2a38;color:#fff;font:500 11px/1.4 system-ui,sans-serif;pointer-events:none}
 [data-block] a,[data-block] button,[data-block] input,[data-block] select,[data-block] textarea{pointer-events:none}
+[data-block] button[data-tab]{pointer-events:auto}
 .ed-body[data-dragging] .ol-grid{background-image:repeating-linear-gradient(to right,#0090bd14 0 calc((100% - 11*var(--gap,24px))/12),transparent 0 calc((100% - 11*var(--gap,24px))/12 + var(--gap,24px)));background-origin:content-box;background-clip:content-box}
 .ol-placeholder,.ed-zone{display:flex;align-items:center;justify-content:center;min-height:64px;padding:12px;border:1px dashed #6a7a88;border-radius:4px;color:#4a5966;background:#ffffffb3;font:500 14px/1.4 system-ui,sans-serif;text-align:center}
 .ed-zone{width:100%;cursor:pointer}.ed-zone[data-target]{border:2px solid #0090bd;color:#00607e}

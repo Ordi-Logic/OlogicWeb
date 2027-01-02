@@ -3,6 +3,7 @@ export * from './schema/layout';
 export * from './schema/documents';
 export * from './schema/ai';
 export * from './grid';
+export * from './tabs';
 export * from './css';
 export * from './parts';
 export * from './transfer';

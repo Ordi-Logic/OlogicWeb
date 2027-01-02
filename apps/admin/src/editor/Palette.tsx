@@ -1,16 +1,16 @@
-import { Box, CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, Mail, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video, type LucideIcon } from 'lucide-react';
+import { Box, CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, Mail, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelsTopLeft, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video, type LucideIcon } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { BLOCKS, getBlock } from '../catalog';
-import { readingOrder, slugify, type BlockTemplate } from '@ologic/shared';
+import { childrenOf, readingOrder, slugify, TABS_TYPE, tabsOf, type Block, type BlockTemplate, type Parent, type Section } from '@ologic/shared';
 import { GRID_TEMPLATES } from '../catalog';
 import { useApi } from '../api';
 import { TextField } from '../ui';
-import { insertBlock, newSection } from './ops';
-import { edit, select, useEditor, type Drag } from './store';
+import { containerOf, insertBlock, newSection } from './ops';
+import { edit, openTab, select, useEditor, type Drag } from './store';
 import { tr, locale } from '../i18n';
 
-const ICONS: Record<string, LucideIcon> = { CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, Mail, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video };
+const ICONS: Record<string, LucideIcon> = { CalendarCheck, CalendarDays, ClipboardList, Database, FileDown, GalleryHorizontal, Handshake, Heading, Image, Languages, LayoutGrid, ListCollapse, ListTree, LogIn, Mail, MapPin, Megaphone, Menu, Milestone, Minus, Newspaper, PanelBottom, PanelsTopLeft, PanelTop, Pilcrow, Search, Share2, Table, Target, Timer, Video };
 
 const draggable = (drag: Drag, name: string) => ({
   draggable: true,
@@ -28,7 +28,7 @@ const PALETTE_BLOCKS = BLOCKS.filter((b) => b.type !== 'modele').sort((a, b) => 
 /** Familles de la palette. Un bloc absent de cette liste va dans la dernière, pour rester visible. */
 const GROUPS: [label: string, types: string[]][] = [
   [tr('Les plus utilisés'), ['title', 'paragraph', 'image', 'hero']],
-  [tr('Texte et mise en page'), ['cards', 'accordion', 'table', 'separator', 'index', 'footer']],
+  [tr('Texte et mise en page'), ['cards', 'accordion', 'tabs', 'table', 'separator', 'index', 'footer']],
   [tr('Médias'), ['carousel', 'video', 'downloads', 'map']],
   [tr('Activités'), ['events', 'activity', 'countdown', 'timeline']],
   [tr('Communauté'), ['form', 'poll', 'goal', 'sponsors', 'announcement', 'articles', 'products']],
@@ -43,12 +43,44 @@ function targetSection() {
   return target?.sectionId ?? (selection?.kind === 'section' ? selection.id : content.layout.sections.find((s) => s.blocks.some((b) => b.id === selection?.id))?.id) ?? null;
 }
 
+/** L'onglet visé par un clic dans la palette; un emplacement guide choisi est toujours dans la section. */
+function targetTab(type: string): Parent | undefined {
+  const { target, selection, content, openTabs } = useEditor.getState();
+  return target ? undefined : containerOf(content, selection?.kind === 'block' ? selection.id : undefined, type, openTabs);
+}
+
 function addBlock(type: string) {
   const { target, device } = useEditor.getState();
   const inSection = targetSection();
+  const parent = targetTab(type);
   let id = '';
-  edit((c) => void (id = insertBlock(c, inSection, type, device, target?.placement)));
+  edit((c) => void (id = insertBlock(c, inSection, type, device, target?.placement, parent)));
   select({ kind: 'block', id });
+}
+
+/** Les blocs d'une grille; un bloc Onglets montre le contenu de chacun. */
+function BlockTree({ section, parent, templates }: { section: Section; parent?: Parent; templates: BlockTemplate[] }) {
+  const selection = useEditor((s) => s.selection);
+  const name = (b: Block) => templates.find((t) => t._id === b.props.templateId)?.name ?? getBlock(b.type)?.label ?? b.type;
+  return (
+    <ol>
+      {readingOrder(childrenOf(section.blocks, parent)).map((b) => (
+        <li key={b.id}>
+          <button type="button" aria-current={selection?.id === b.id || undefined} onClick={() => select({ kind: 'block', id: b.id })}>{name(b)}{typeof b.props.text === 'string' && b.props.text && <small> {b.props.text}</small>}</button>
+          {b.type === TABS_TYPE && (
+            <ol>
+              {tabsOf(b).map((t, n) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => { openTab(b.id, t.id); select({ kind: 'block', id: b.id }); }}>{t.label || tr('Onglet {n}', { n: n + 1 })}</button>
+                  <BlockTree section={section} parent={{ id: b.id, tab: t.id }} templates={templates} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export function Palette() {
@@ -93,7 +125,7 @@ export function Palette() {
                 <h3>{tr('Blocs modèles')}</h3>
                 {models.map((t) => (
                   <button key={t._id} type="button" className="palette-item" title={t.description} data-template={t._id}
-                    onClick={() => useEditor.setState({ pending: { templateId: t._id, sectionId: targetSection(), placement: useEditor.getState().target?.placement } })}
+                    onClick={() => useEditor.setState({ pending: { templateId: t._id, sectionId: targetSection(), placement: useEditor.getState().target?.placement, parent: targetTab('modele') } })}
                     {...draggable({ kind: 'new', type: 'modele', span: 12, templateId: t._id }, t.name)}><Box size={18} />{t.name}</button>
                 ))}
                 {!templates.length && <p className="hint">{tr('Aucun pour l\'instant.')} <Link to="/blocs-modeles">{tr('Créer un bloc modèle')}</Link></p>}
@@ -125,7 +157,7 @@ export function Palette() {
             {content.layout.sections.map((s) => (
               <li key={s.id}>
                 <button type="button" aria-current={selection?.id === s.id || undefined} onClick={() => select({ kind: 'section', id: s.id })}>{s.name || tr('Section')}</button>
-                <ol>{readingOrder(s.blocks).map((b) => <li key={b.id}><button type="button" aria-current={selection?.id === b.id || undefined} onClick={() => select({ kind: 'block', id: b.id })}>{templates.find((t) => t._id === b.props.templateId)?.name ?? getBlock(b.type)?.label ?? b.type}{typeof b.props.text === 'string' && b.props.text && <small> {b.props.text}</small>}</button></li>)}</ol>
+                <BlockTree section={s} templates={templates} />
               </li>
             ))}
           </ol>

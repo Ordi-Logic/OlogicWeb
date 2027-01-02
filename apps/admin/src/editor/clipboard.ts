@@ -4,15 +4,16 @@ import { newId, zBlock, zSection, type Block, type Section } from '@ologic/share
 import { tr } from '../i18n';
 import { toast } from '../ui';
 
-export type Clip = { kind: 'block'; block: Block } | { kind: 'section'; section: Section };
+/** `children` : le contenu des onglets d'un bloc Onglets. */
+export type Clip = { kind: 'block'; block: Block; children?: Block[] } | { kind: 'section'; section: Section };
 
 const KEY = 'ologic-presse-papiers';
 
 /** Ce qui est lu dans le navigateur est revérifié : une version antérieure a pu y laisser autre chose. */
 function read(): Clip | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { kind?: string; block?: unknown; section?: unknown } | null;
-    if (raw?.kind === 'block') return { kind: 'block', block: zBlock.parse(raw.block) };
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { kind?: string; block?: unknown; children?: unknown[]; section?: unknown } | null;
+    if (raw?.kind === 'block') return { kind: 'block', block: zBlock.parse(raw.block), children: (raw.children ?? []).map((b) => zBlock.parse(b)) };
     if (raw?.kind === 'section') return { kind: 'section', section: zSection.parse(raw.section) };
   } catch {
     // Illisible : comme vide.
@@ -35,6 +36,11 @@ export function copyClip(clip: Clip) {
   toast(clip.kind === 'block' ? tr('Bloc copié') : tr('Section copiée'));
 }
 
-/** Copie neuve, avec ses propres identifiants. */
-export const freshBlock = (block: Block): Block => ({ ...structuredClone(block), id: newId() });
-export const freshSection = (section: Section): Section => ({ ...structuredClone(section), id: newId(), blocks: section.blocks.map(freshBlock) });
+/** Copies neuves, avec leurs propres identifiants; le contenu des onglets désigne la copie de son bloc. */
+export function freshBlocks(blocks: Block[]): Block[] {
+  const ids = new Map(blocks.map((b) => [b.id, newId()]));
+  return blocks.map((b) => ({ ...structuredClone(b), id: ids.get(b.id)!, ...(b.parent && { parent: { ...b.parent, id: ids.get(b.parent.id) ?? b.parent.id } }) }));
+}
+/** Un bloc et le contenu de ses onglets; le bloc est rendu en premier. */
+export const freshTree = (block: Block, children: Block[] = []) => freshBlocks([block, ...children]);
+export const freshSection = (section: Section): Section => ({ ...structuredClone(section), id: newId(), blocks: freshBlocks(section.blocks) });

@@ -92,6 +92,7 @@ function expandBlock(block: Block, templates: BlockTemplate[], language: string)
   });
   // L'identifiant de l'instance distingue les règles CSS et les ancres de deux insertions du même modèle.
   const scoped = (id: string) => `${block.id}-${id}`;
+  const scopedParent = ({ parent }: Block) => parent && { parent: { ...parent, id: scoped(parent.id) } };
   return {
     ...block,
     // Imbriqué sous la classe du bloc, le CSS du modèle ne déborde pas sur la page.
@@ -102,9 +103,9 @@ function expandBlock(block: Block, templates: BlockTemplate[], language: string)
         id: scoped(s.id),
         blocks: s.blocks.filter((b) => b.type !== 'modele').map((b) => {
           const def = getBlock(b.type);
-          if (!def) return { ...b, id: scoped(b.id) };
+          if (!def) return { ...b, ...scopedParent(b), id: scoped(b.id) };
           const own = images.filter((i) => i.blockId === b.id).reduce((props, i) => setImage(props, i.path, i.src), { ...(def.defaults as object), ...b.props } as Item);
-          return { ...b, id: scoped(b.id), props: fillProps(def, own, vars) };
+          return { ...b, ...scopedParent(b), id: scoped(b.id), props: fillProps(def, own, vars) };
         }),
       })),
     },

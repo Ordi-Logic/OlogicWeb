@@ -1,4 +1,4 @@
-import type { Block, Layout } from '@ologic/shared';
+import { dropOrphans, type Block, type Layout } from '@ologic/shared';
 import { getBlock } from './registry';
 
 /**
@@ -23,7 +23,8 @@ export function currentLayout(layout: Layout, today: string): Layout {
   };
   return {
     sections: layout.sections.flatMap((section) => {
-      const blocks = section.blocks.flatMap(current);
+      // Un bloc Onglets retiré emporte son contenu.
+      const blocks = dropOrphans(section.blocks.flatMap(current));
       return !blocks.length && section.blocks.length ? [] : [{ ...section, blocks }];
     }),
   };

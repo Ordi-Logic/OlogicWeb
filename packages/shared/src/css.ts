@@ -1,4 +1,5 @@
 import { compactRows, effectivePlacements } from './grid';
+import { grids } from './tabs';
 import type { Box, Device, Layout, ResponsiveStyle, Style } from './schema/layout';
 import { FONTS, type FontKey, type Tokens } from './schema/documents';
 import { PART_KEYS } from './parts';
@@ -90,16 +91,19 @@ export function layoutCss(layout: Layout, keepRows = false): string {
   let out = '';
   for (const s of layout.sections) {
     out += responsive(`.s-${s.id}`, s.style) + hiddenCss(`.s-${s.id}`, 'data-section', s.hideOn);
-    for (const device of ['desktop', 'tablet', 'mobile'] as const) {
-      // La tablette suit l'ordinateur, sauf disposition propre ou blocs masqués différents.
-      if (device === 'tablet' && !s.blocks.some((b) => b.layout.tablet || b.hideOn?.includes('tablet') !== b.hideOn?.includes('desktop'))) continue;
-      const raw = effectivePlacements(s.blocks, device);
-      // Sur le site, un bloc masqué ne laisse pas de rangée vide.
-      if (!keepRows) for (const b of s.blocks) if (b.hideOn?.includes(device)) raw.delete(b.id);
-      const placements = keepRows ? raw : compactRows(raw);
-      let rules = '';
-      for (const [id, p] of placements) rules += `.b-${id}{grid-column:${p.col}/span ${p.span};grid-row:${p.row}/span ${p.rowSpan}}\n`;
-      if (rules) out += device === 'desktop' ? rules : `${MEDIA[device]}{\n${rules}}\n`;
+    // Chaque onglet a sa propre grille : ses rangées se comptent à part.
+    for (const blocks of grids(s.blocks)) {
+      for (const device of ['desktop', 'tablet', 'mobile'] as const) {
+        // La tablette suit l'ordinateur, sauf disposition propre ou blocs masqués différents.
+        if (device === 'tablet' && !blocks.some((b) => b.layout.tablet || b.hideOn?.includes('tablet') !== b.hideOn?.includes('desktop'))) continue;
+        const raw = effectivePlacements(blocks, device);
+        // Sur le site, un bloc masqué ne laisse pas de rangée vide.
+        if (!keepRows) for (const b of blocks) if (b.hideOn?.includes(device)) raw.delete(b.id);
+        const placements = keepRows ? raw : compactRows(raw);
+        let rules = '';
+        for (const [id, p] of placements) rules += `.b-${id}{grid-column:${p.col}/span ${p.span};grid-row:${p.row}/span ${p.rowSpan}}\n`;
+        if (rules) out += device === 'desktop' ? rules : `${MEDIA[device]}{\n${rules}}\n`;
+      }
     }
     for (const b of s.blocks) {
       out += responsive(`.b-${b.id}`, b.style) + hiddenCss(`.b-${b.id}`, 'data-block', b.hideOn);

@@ -62,8 +62,13 @@ export const zBinding = z.object({
 });
 export type Binding = z.infer<typeof zBinding>;
 
+/** Onglet d'un bloc Onglets qui contient le bloc; absent : le bloc est directement dans la section. */
+export const zParent = z.object({ id: zId, tab: zId });
+export type Parent = z.infer<typeof zParent>;
+
 export const zBlock = z.object({
   id: zId,
+  parent: zParent.optional(),
   type: z.string().max(40),
   props: z.record(z.string(), z.unknown()).default({}),
   style: zResponsiveStyle.default({}),

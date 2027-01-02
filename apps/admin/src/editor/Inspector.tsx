@@ -2,14 +2,14 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Guard } from '@ologic/blocks';
 import { getBlock } from '../catalog';
-import { DEVICES, effectivePlacements, SIDEBAR_WIDTH, sideOf, SIDES, slugify, zSlug, type Block, type Content, type Device, type Section, type Side, type Style } from '@ologic/shared';
+import { childrenOf, DEVICES, effectivePlacements, SIDEBAR_WIDTH, sideOf, SIDES, slugify, zSlug, type Block, type Content, type Device, type Section, type Side, type Style } from '@ologic/shared';
 import { useCan } from '../api';
 import { CodeEditor } from '../components/CodeEditor';
 import { ImageInput } from '../components/MediaPicker';
 import { TemplateBlockFields } from '../components/TemplateForm';
 import { Button, Empty, Field, NumberField, SelectField, TextArea, TextField, Toggle } from '../ui';
 import { DataPanel } from './DataPanel';
-import { findBlock, placeBlock, removeBlock } from './ops';
+import { findBlock, placeBlock, removeBlock, pruneTabs, siblingsOf } from './ops';
 import { PropFields } from './PropFields';
 import { edit, select, useEditor } from './store';
 import { SimpleStylePanel, StylePanel } from './StylePanel';
@@ -49,7 +49,7 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
   const [tab, setTab] = useState<Tab>('contenu');
   const device = useEditor((s) => s.device);
   const def = getBlock(block.type);
-  const p = effectivePlacements(section.blocks, device).get(block.id)!;
+  const p = effectivePlacements(childrenOf(section.blocks, block.parent), device).get(block.id)!;
   const update = (fn: (b: Block) => void, key: string) => edit((c) => { const f = findBlock(c, block.id); if (f) fn(f.block); }, `${block.id}:${key}`);
   const place = (patch: Partial<typeof p>) => edit((c) => placeBlock(findBlock(c, block.id)!.section, block.id, device, { ...p, ...patch }), `${block.id}:place`);
   const custom = device !== 'desktop' && block.layout[device] !== undefined;
@@ -67,7 +67,7 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
       <Tabs<Tab> value={shown} onChange={setTab} tabs={tabs} />
       <div className="panel-body" key={block.id}>
         {shown === 'contenu' && block.type === 'modele' && <TemplateBlockFields props={block.props} onChange={(props, key) => update((b) => void (b.props = props), key)} />}
-        {shown === 'contenu' && block.type !== 'modele' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>{tr('Bloc inconnu')}</Empty>)}
+        {shown === 'contenu' && block.type !== 'modele' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => edit((c) => { const f = findBlock(c, block.id); if (f) { f.block.props[k] = v; pruneTabs(f.section); } }, `${block.id}:${k}`)} /> : <Empty>{tr('Bloc inconnu')}</Empty>)}
         {shown === 'disposition' && (
           <>
             <VisibilityField value={block.visibility} onChange={(v) => update((b) => void (b.visibility = v), 'visibility')} />
@@ -80,7 +80,7 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
               <NumberField label={tr('Hauteur (rangées)')} min={1} max={50} value={p.rowSpan} onChange={(rowSpan) => place({ rowSpan })} />
             </div>
             {custom ? (
-              <Button onClick={() => edit((c) => findBlock(c, block.id)!.section.blocks.forEach((b) => delete b.layout[device as 'tablet']))}>{tr('Rétablir la disposition automatique')}</Button>
+              <Button onClick={() => edit((c) => siblingsOf(findBlock(c, block.id)!.section, block.id).forEach((b) => delete b.layout[device as 'tablet']))}>{tr('Rétablir la disposition automatique')}</Button>
             ) : device !== 'desktop' && <p className="hint">{device === 'mobile' ? tr('Disposition automatique : les blocs s’empilent en pleine largeur.') : tr('Disposition automatique : identique à l’ordinateur.')} {tr('Déplacez un bloc pour la personnaliser.')}</p>}
           </>
         )}

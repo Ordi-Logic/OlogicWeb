@@ -8,7 +8,7 @@ export type BlockFieldKind =
   | { kind: 'select'; options: { value: string; label: string }[] }
   | { kind: 'images' }
   /** Liste d'éléments saisis à la main; `empty` sert de valeur à un nouvel élément. */
-  | { kind: 'items'; itemLabel: string; fields: ItemField[]; empty: Record<string, string> };
+  | { kind: 'items'; itemLabel: string; fields: ItemField[]; empty: Record<string, string>; idKey?: string };
 export type ItemField = { key: string; label: string } & (
   | { kind: 'text' | 'textarea' | 'richtext' | 'image' | 'link' | 'file' | 'date' | 'time' }
   | { kind: 'select'; options: { value: string; label: string }[] }
@@ -115,6 +115,8 @@ export interface RenderContext {
   pageNumber: number;
   formSent: string;
   formError: string;
+  /** Dans l'éditeur : onglet affiché par bloc Onglets; sinon le premier. */
+  openTabs?: Record<string, string>;
   /** Blocs en erreur, laissés vides sur le site. */
   omit?: ReadonlySet<Block>;
   /** Dimensions des images de la médiathèque, par identifiant. Absentes dans l'éditeur. */
@@ -123,7 +125,7 @@ export interface RenderContext {
   files?: Record<string, number>;
 }
 
-export interface RenderArgs<P> { props: P; ctx: RenderContext; blockId: string; rows: Record<string, string>[] | undefined }
+export interface RenderArgs<P> { props: P; ctx: RenderContext; blockId: string; rows: Record<string, string>[] | undefined; slot?: (tab: string) => ReactNode }
 
 export interface BlockDefinition<P = Record<string, unknown>> {
   type: string;

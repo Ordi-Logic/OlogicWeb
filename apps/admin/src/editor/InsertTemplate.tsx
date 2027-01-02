@@ -15,7 +15,7 @@ function Form({ template }: { template: BlockTemplate }) {
     const { pending, device } = useEditor.getState();
     let id = '';
     edit((c) => {
-      id = insertBlock(c, pending!.sectionId, 'modele', device, pending!.placement);
+      id = insertBlock(c, pending!.sectionId, 'modele', device, pending!.placement, pending!.parent);
       findBlock(c, id)!.block.props = templateProps(template, values);
     });
     close();

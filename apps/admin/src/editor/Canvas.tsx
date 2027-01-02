@@ -2,12 +2,12 @@ import { ArrowDown, ArrowUp, ClipboardCopy, Copy, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { expandLayout, type EditorHooks, type RenderContext } from '@ologic/blocks';
 import { getBlock } from '../catalog';
-import { effectivePlacements, freeZones, overlaps, type Block, type Box, type Content, type Device, type Placement, type Section, type Theme } from '@ologic/shared';
+import { childrenOf, effectivePlacements, freeZones, overlaps, sameParent, TABS_TYPE, type Parent, type Block, type Box, type Content, type Device, type Placement, type Section, type Theme } from '@ologic/shared';
 import { GRID_TEMPLATES } from '../catalog';
 import { useClipboard } from './clipboard';
 import { clampPlacement, duplicateBlock, duplicateSection, findBlock, insertBlock, moveBlock, moveSection, newSection, nudge, placeBlock, removeBlock } from './ops';
 import { SiteFrame } from './SiteFrame';
-import { copySelection, edit, paste, redo, select, startGesture, undo, useEditor, type Drag, type Drop } from './store';
+import { copySelection, edit, openTab, paste, redo, select, startGesture, undo, useEditor, type Drag, type Drop } from './store';
 import { tr } from '../i18n';
 import { usePhone } from './phone';
 
@@ -30,11 +30,11 @@ export function cellAt(grid: HTMLElement, x: number, y: number): { col: number; 
   };
 }
 
-function dropAt(section: Section, device: Device, drag: Exclude<Drag, { kind: 'grid' }>, cell: { col: number; row: number }): Placement {
-  const others = effectivePlacements(section.blocks, device);
+function dropAt(section: Section, device: Device, drag: Exclude<Drag, { kind: 'grid' }>, cell: { col: number; row: number }, parent?: Parent): Placement {
+  const others = effectivePlacements(childrenOf(section.blocks, parent), device);
   if (drag.kind === 'move') others.delete(drag.id);
   const point = { ...cell, span: 1, rowSpan: 1 };
-  const zone = device === 'desktop' && freeZones(section, others).find((z) => overlaps(z, point));
+  const zone = !parent && device === 'desktop' && freeZones(section, others).find((z) => overlaps(z, point));
   if (zone) return { ...zone };
   const col = drag.kind === 'move' ? cell.col - drag.grabCol : cell.col - Math.floor(drag.span / 2);
   return clampPlacement({ col, row: cell.row, span: drag.span, rowSpan: drag.kind === 'move' ? drag.rowSpan : 1 });
@@ -51,10 +51,10 @@ export function finishDrop(sectionId: string | null, drop: Drop) {
     return select({ kind: 'section', id: section.id });
   }
   if (!sectionId || !('placement' in drop)) return;
-  if (drag.kind === 'move') return edit((c) => moveBlock(c, drag.id, sectionId, device, drop.placement));
-  if (drag.templateId) return void useEditor.setState({ pending: { templateId: drag.templateId, sectionId, placement: drop.placement } });
+  if (drag.kind === 'move') return edit((c) => moveBlock(c, drag.id, sectionId, device, drop.placement, drop.parent));
+  if (drag.templateId) return void useEditor.setState({ pending: { templateId: drag.templateId, sectionId, placement: drop.placement, parent: drop.parent } });
   let id = '';
-  edit((c) => void (id = insertBlock(c, sectionId, drag.type, device, drop.placement)));
+  edit((c) => void (id = insertBlock(c, sectionId, drag.type, device, drop.placement, drop.parent)));
   select({ kind: 'block', id });
 }
 
@@ -83,7 +83,7 @@ function BlockTools({ block, section, device }: { block: Block; section: Section
 
   const resizeWidth = (side: 'e' | 'w') => (e: React.PointerEvent<HTMLElement>) => {
     const grid = e.currentTarget.closest<HTMLElement>('.ol-grid')!;
-    const start = effectivePlacements(section.blocks, device).get(block.id)!;
+    const start = effectivePlacements(childrenOf(section.blocks, block.parent), device).get(block.id)!;
     track(e, (ev, g) => {
       const { col } = cellAt(grid, ev.clientX, ev.clientY);
       const end = start.col + start.span - 1;
@@ -202,8 +202,14 @@ export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; 
   if (dir && e.altKey) run(() => edit((c) => nudge(c, id, device, dir)));
 }
 
+/** Le titre d'onglet visé dans le bloc `el`, et non dans un bloc qu'il contient. */
+function openTargetTab(e: { target: EventTarget; currentTarget: Element }, blockId: string) {
+  const tab = (e.target as HTMLElement).closest?.<HTMLElement>('[data-tab]');
+  if (tab && tab.closest('[data-block]') === e.currentTarget) openTab(blockId, tab.dataset.tab!);
+}
+
 export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null; left: Content | null; right: Content | null; canEdit: boolean }) {
-  const { content, page, device, selection, drag, drop, target } = useEditor();
+  const { content, page, device, selection, drag, drop, target, openTabs } = useEditor();
   const phone = usePhone();
 
   // Les blocs modèles s'affichent dépliés; les modifications portent sur la mise en page brute.
@@ -211,6 +217,8 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
     const expand = <C extends Content | null>(c: C): C => c && { ...c, layout: expandLayout(c.layout, ctx.blockTemplates, ctx.language) };
     return { content: expand(content), header: expand(header), footer: expand(footer), left: expand(left), right: expand(right) };
   }, [content, header, footer, left, right, ctx.blockTemplates, ctx.language]);
+
+  const view = useMemo(() => ({ ...ctx, openTabs }), [ctx, openTabs]);
 
   const hooks = useMemo<EditorHooks>(() => {
     const selected = (id: string) => (selection?.id === id ? 'true' : undefined);
@@ -243,27 +251,32 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
           </>
         );
       },
-      gridProps: (s) => ({
-        onDragOver: (e) => {
-          if (!drag || drag.kind === 'grid') return;
-          e.preventDefault();
-          const placement = dropAt(s, device, drag, cellAt(e.currentTarget, e.clientX, e.clientY));
-          const cur = drop && 'placement' in drop ? drop : null;
-          if (cur?.sectionId !== s.id || JSON.stringify(cur.placement) !== JSON.stringify(placement)) useEditor.setState({ drop: { sectionId: s.id, placement } });
-        },
-        onDrop: (e) => {
-          if (!drag || drag.kind === 'grid') return;
-          e.preventDefault();
-          e.stopPropagation();
-          finishDrop(s.id, { sectionId: s.id, placement: dropAt(s, device, drag, cellAt(e.currentTarget, e.clientX, e.clientY)) });
-        },
-      }),
-      gridExtra: (s) => {
-        const ghost = drop && 'placement' in drop && drop.sectionId === s.id ? drop.placement : null;
+      gridProps: (s, parent) => {
+        // Un bloc Onglets ne va pas dans un onglet : la grille de la section, plus haut, reçoit alors le dépôt.
+        const accepts = () => drag && drag.kind !== 'grid' && !(parent && (drag.kind === 'new' ? drag.type : content.layout.sections.flatMap((x) => x.blocks).find((b) => b.id === drag.id)?.type) === TABS_TYPE);
+        return {
+          onDragOver: (e) => {
+            if (!drag || drag.kind === 'grid' || !accepts()) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const placement = dropAt(s, device, drag, cellAt(e.currentTarget, e.clientX, e.clientY), parent);
+            const cur = drop && 'placement' in drop ? drop : null;
+            if (cur?.sectionId !== s.id || !sameParent(cur.parent, parent) || JSON.stringify(cur.placement) !== JSON.stringify(placement)) useEditor.setState({ drop: { sectionId: s.id, parent, placement } });
+          },
+          onDrop: (e) => {
+            if (!drag || drag.kind === 'grid' || !accepts()) return;
+            e.preventDefault();
+            e.stopPropagation();
+            finishDrop(s.id, { sectionId: s.id, parent, placement: dropAt(s, device, drag, cellAt(e.currentTarget, e.clientX, e.clientY), parent) });
+          },
+        };
+      },
+      gridExtra: (s, parent) => {
+        const ghost = drop && 'placement' in drop && drop.sectionId === s.id && sameParent(drop.parent, parent) ? drop.placement : null;
         const at = (p: Placement) => ({ gridColumn: `${p.col} / span ${p.span}`, gridRow: `${p.row} / span ${p.rowSpan}` });
         return (
           <>
-            {canEdit && device === 'desktop' && freeZones(s, effectivePlacements(s.blocks, 'desktop')).map((z) => {
+            {!parent && canEdit && device === 'desktop' && freeZones(s, effectivePlacements(childrenOf(s.blocks), 'desktop')).map((z) => {
               const isTarget = target?.sectionId === s.id && JSON.stringify(target.placement) === JSON.stringify(z);
               return (
                 <button type="button" key={`${z.col}-${z.row}`} className="ed-zone" style={at(z)} data-target={isTarget || undefined}
@@ -272,7 +285,8 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
                 </button>
               );
             })}
-            {canEdit && !s.blocks.length && !s.zones.length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>{phone ? tr('Section vide : touchez « Ajouter » en bas') : tr('Section vide : glissez un bloc ici')}</div>}
+            {parent && canEdit && !childrenOf(s.blocks, parent).length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>{phone ? tr('Onglet vide : touchez « Ajouter » en bas') : tr('Onglet vide : glissez un bloc ici')}</div>}
+            {!parent && canEdit && !s.blocks.length && !s.zones.length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>{phone ? tr('Section vide : touchez « Ajouter » en bas') : tr('Section vide : glissez un bloc ici')}</div>}
             {ghost && <div className="ed-ghost" style={at(ghost)} />}
           </>
         );
@@ -286,13 +300,15 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
         tabIndex: 0,
         // Au doigt, le glissement sert à faire défiler la page.
         draggable: canEdit && !phone,
-        onClick: (e) => { e.stopPropagation(); if (selection?.id !== b.id) select({ kind: 'block', id: b.id }); },
+        onClick: (e) => { e.stopPropagation(); openTargetTab(e, b.id); if (selection?.id !== b.id) select({ kind: 'block', id: b.id }); },
+        // Pendant un glissement, survoler un titre d'onglet l'ouvre.
+        onDragOver: (e) => { if (drag) openTargetTab(e, b.id); },
         onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) select({ kind: 'block', id: b.id }); },
         onDragStart: (e) => {
           e.stopPropagation();
           e.dataTransfer.setData('text/plain', b.id);
           e.dataTransfer.effectAllowed = 'move';
-          const p = effectivePlacements(s.blocks, device).get(b.id)!;
+          const p = effectivePlacements(childrenOf(s.blocks, b.parent), device).get(b.id)!;
           const cell = cellAt(e.currentTarget.parentElement!, e.clientX, e.clientY);
           const next: Drag = { kind: 'move', id: b.id, span: p.span, rowSpan: p.rowSpan, grabCol: Math.min(p.span - 1, Math.max(0, cell.col - p.col)) };
           // Chrome annule le glissement si le DOM change pendant dragstart.
@@ -305,7 +321,7 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
   }, [selection, content, drag, drop, target, device, canEdit, phone]);
 
   return (
-    <SiteFrame content={shown.content} kind={page?.kind} ctx={ctx} theme={theme} header={shown.header} footer={shown.footer} left={shown.left} right={shown.right} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>
+    <SiteFrame content={shown.content} kind={page?.kind} ctx={view} theme={theme} header={shown.header} footer={shown.footer} left={shown.left} right={shown.right} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>
       {!content.layout.sections.length && (
         <div className="ed-empty" onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => {
           e.preventDefault();
