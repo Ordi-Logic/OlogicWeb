@@ -352,6 +352,8 @@ Les personnes qui modifient le site arrivent sur un **tableau de bord** : raccou
 
 Dans l'éditeur, « Copier » (ou Ctrl+C, ⌘C) sur le bloc ou la section choisis, puis « Coller » (Ctrl+V) dans la même page, une autre page, un article ou un bloc modèle. Un bloc se colle sous le bloc choisi, ou dans la section choisie; une section, après la section choisie; sans choix, à la fin. Le contenu, le style, le CSS et les données liées suivent; la disposition propre à la tablette et au mobile d'un bloc seul n'est pas reprise. Un article ne prend que les blocs qu'il accepte, sans leurs données liées. La copie est gardée dans le navigateur jusqu'à la suivante.
 
+Dans les réglages d'une section, « Section réductible » laisse les visiteurs l'ouvrir et la fermer en cliquant son « Titre affiché » ; elle est fermée au départ, sauf si « Ouverte au départ » est cochée. L'éditeur la montre toujours dépliée. Une ancre qui vise son contenu l'ouvre, et elle fonctionne sans JavaScript.
+
 ### Blocs en erreur
 
 Un bloc qui ne peut pas être affiché (donnée abîmée dans le stockage, défaut d'un bloc) est laissé vide sur le site et noté dans le journal; le reste de la page s'affiche. Dans l'éditeur, un encadré le remplace et permet de le supprimer. « Vérification » le signale.

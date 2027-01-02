@@ -89,6 +89,8 @@ export const zSection = z.object({
   width: z.enum(['contained', 'full']).default('contained'),
   visibility: zVisibility,
   hideOn: zHideOn,
+  /** Présent : les visiteurs ouvrent et ferment la section en cliquant son titre. */
+  collapse: z.object({ title: z.string().max(200).default(''), open: z.boolean().default(false) }).optional(),
   style: zResponsiveStyle.default({}),
   blocks: z.array(zBlock).max(200).default([]),
 });

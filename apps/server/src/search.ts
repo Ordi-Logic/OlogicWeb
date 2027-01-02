@@ -52,7 +52,7 @@ function blockText(block: Block, vars: Vars): string[] {
 }
 
 function layoutText(layout: Layout, vars: Vars): string {
-  return layout.sections.flatMap((s) => s.blocks.flatMap((b) => safeText(b, vars))).join(' ');
+  return layout.sections.flatMap((s) => [...(s.collapse ? [fillVars(s.collapse.title, vars)] : []), ...s.blocks.flatMap((b) => safeText(b, vars))]).join(' ');
 }
 
 /** Un bloc illisible n'est pas cherché : il ne doit pas faire échouer toute la recherche. */

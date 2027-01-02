@@ -72,6 +72,12 @@ a:where(:hover){color:var(--ol-link-hover,var(--ol-link-color,var(--primary)))}
 .ol-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap,calc(var(--space)*1.5));margin:0 auto;padding:0 max(var(--space),16px)}
 .ol-grid-contained{max-width:calc(var(--container) + 2*max(var(--space),16px))}
 .ol-b{min-width:0;border:0 solid var(--border)}
+.ol-collapse-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:0 auto;padding:0 max(var(--space),16px)}
+.ol-collapse-contained{max-width:calc(var(--container) + 2*max(var(--space),16px))}
+.ol-collapse-head h2{min-width:0}
+summary.ol-collapse-head{cursor:pointer;list-style:none}summary.ol-collapse-head::-webkit-details-marker{display:none}
+.ol-collapse-head::after{content:"";flex:none;width:.6rem;height:.6rem;margin-inline-end:.25rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+:is(.ol-collapse[open],div.ol-collapse)>.ol-collapse-head{margin-bottom:var(--space)}:is(.ol-collapse[open],div.ol-collapse)>.ol-collapse-head::after{transform:rotate(225deg)}
 .ol-b>:last-child,.ol-text>:last-child{margin-bottom:0}
 /* Intérieur d'un bloc modèle : sans les marges d'une page; les styles de ses sections gardent la priorité. */
 :where(.ol-b-modele) .ol-section,.ol-site-header :where(.ol-b-modele) .ol-section,.ol-site-footer :where(.ol-b-modele) .ol-section{padding:0}

@@ -113,6 +113,13 @@ function SectionInspector({ section }: { section: Section }) {
           <>
             <TextField label={tr('Nom')} help={tr('Visible dans l\'éditeur seulement.')} value={section.name} onChange={(v) => update((s) => void (s.name = v), 'name')} />
             <SelectField label={tr('Largeur du contenu')} value={section.width} options={[{ value: 'contained', label: tr('Centrée') }, { value: 'full', label: tr('Pleine largeur') }]} onChange={(v) => update((s) => void (s.width = v as Section['width']), 'width')} />
+            <Toggle label={tr('Section réductible')} checked={!!section.collapse} onChange={(on) => update((s) => void (s.collapse = on ? { title: '', open: false } : undefined), 'collapse')} />
+            {section.collapse && (
+              <>
+                <TextField label={tr('Titre affiché')} help={tr('Les visiteurs cliquent ce titre pour ouvrir ou fermer la section.')} value={section.collapse.title} onChange={(v) => update((s) => void (s.collapse!.title = v), 'collapse-title')} />
+                <Toggle label={tr('Ouverte au départ')} checked={section.collapse.open} onChange={(v) => update((s) => void (s.collapse!.open = v), 'collapse-open')} />
+              </>
+            )}
             <VisibilityField value={section.visibility} onChange={(v) => update((s) => void (s.visibility = v), 'visibility')} />
             <HideOnField value={section.hideOn} onChange={(v) => update((s) => void (s.hideOn = v), 'hideOn')} />
             {section.zones.length > 0 && <Button onClick={() => update((s) => void (s.zones = []), 'zones')}>{tr('Retirer les emplacements guides')}</Button>}

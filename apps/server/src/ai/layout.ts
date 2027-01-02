@@ -84,7 +84,7 @@ export function buildLayout(input: AiSections, previous?: Layout): Layout {
           : flow(group, 1);
       });
       if (dropOrphans(placed).length < placed.length) throw new Error('Invalid parent: id must be a `tabs` block of the same section, tab one of its tab ids, and tabs cannot be nested');
-      return { id: old?.id ?? newId(), name: s.name ?? old?.name ?? '', zones: old?.zones ?? [], width: s.width ?? old?.width ?? 'contained', visibility: old?.visibility, style: old?.style ?? {}, blocks: placed };
+      return { id: old?.id ?? newId(), name: s.name ?? old?.name ?? '', zones: old?.zones ?? [], width: s.width ?? old?.width ?? 'contained', visibility: old?.visibility, collapse: old?.collapse, style: old?.style ?? {}, blocks: placed };
     }),
   };
 }

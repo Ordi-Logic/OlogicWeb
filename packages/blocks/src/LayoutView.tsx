@@ -1,5 +1,5 @@
 import { memo, type HTMLAttributes, type ReactNode } from 'react';
-import { childrenOf, displayOrder, layoutCss, readingOrder, TABS_TYPE, safeCss, msg, slugify, themeCss, zTokens, type Block, type Content, type Layout, type Parent, type Section, type Theme } from '@ologic/shared';
+import { childrenOf, displayOrder, layoutCss, readingOrder, TABS_TYPE, safeCss, msg, slugify, themeCss, translate, zTokens, type Block, type Content, type Layout, type Parent, type Section, type Theme } from '@ologic/shared';
 import { BASE_CSS } from './baseCss';
 import { Guard } from './guard';
 import { getBlock } from './registry';
@@ -49,9 +49,17 @@ export function LayoutView({ layout, ctx, editor }: { layout: Layout; ctx: Rende
       {editor?.gridExtra(s, parent)}
     </div>
   );
+  const body = (s: Section): ReactNode => {
+    if (!s.collapse) return grid(s);
+    const title = <h2>{fillVars(s.collapse.title, { ...ctx.vars, page: ctx.title }).trim() || translate(ctx.lang, msg('Afficher la suite'))}</h2>;
+    const head = `ol-collapse-head ol-collapse-${s.width}`;
+    // L'éditeur garde la section dépliée : ses blocs restent accessibles.
+    if (ctx.mode === 'edit') return <div className="ol-collapse"><div className={head}>{title}</div>{grid(s)}</div>;
+    return <details className="ol-collapse" open={s.collapse.open}><summary className={head}>{title}</summary>{grid(s)}</details>;
+  };
   return layout.sections.map((s) => (
     <section key={s.id} {...editor?.sectionProps(s)} className={`ol-section s-${s.id}`}>
-      {grid(s)}
+      {body(s)}
       {editor?.sectionExtra(s)}
     </section>
   ));

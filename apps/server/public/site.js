@@ -600,12 +600,14 @@ document.addEventListener('keydown', (e) => {
   openTab(next);
   next.focus();
 });
-// Une ancre (bloc Index, retour d'un formulaire) peut viser le contenu d'un onglet fermé.
+// Une ancre (bloc Index, retour d'un formulaire) peut viser le contenu d'un onglet ou d'une section fermés.
 const revealAnchor = () => {
   let target = null;
   try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* ancre illisible */ }
   let panel = target?.closest('[role=tabpanel][data-off]');
-  if (!panel) return;
+  const section = target?.closest('details.ol-collapse:not([open])');
+  if (!panel && !section) return;
+  for (let d = section; d; d = d.parentElement.closest('details.ol-collapse:not([open])')) d.open = true;
   for (; panel; panel = panel.parentElement.closest('[role=tabpanel][data-off]')) openTab(document.getElementById(panel.getAttribute('aria-labelledby')));
   target.scrollIntoView();
 };
