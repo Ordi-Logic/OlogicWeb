@@ -23,9 +23,9 @@ test('un nombre se tape en entier avant d’être borné', async ({ admin, ready
   await height.fill('');
   await height.pressSequentially('500');
   await expect(height).toHaveValue('500');
-  await height.fill('50');
+  await height.fill('20');
   await height.blur();
-  await expect(height).toHaveValue('160');
+  await expect(height).toHaveValue('50');
 });
 
 test('Suppr ne retire rien derrière la médiathèque', async ({ admin, ready }) => {

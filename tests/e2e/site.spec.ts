@@ -186,12 +186,12 @@ test('l’éditeur ajoute et remplit un accordéon', async ({ admin, ready, prob
   const canvas = admin.frameLocator('iframe[title="Aperçu du site"]');
   for (const type of ['hero', 'cards', 'video', 'accordion']) await admin.locator(`[data-type="${type}"]`).click();
   await admin.getByRole('button', { name: 'Ajouter : question' }).click();
-  await admin.getByLabel('Question', { exact: true }).nth(1).fill('Livrez-vous ?');
+  await admin.getByLabel('Question', { exact: true }).fill('Livrez-vous ?');
   await expect(canvas.getByText('Livrez-vous ?')).toBeVisible();
-  await admin.getByRole('textbox', { name: 'Réponse' }).nth(1).fill('Partout.');
+  await admin.getByRole('textbox', { name: 'Réponse' }).fill('Partout.');
   await admin.getByRole('button', { name: 'Monter : question 2' }).click();
   await expect(canvas.locator('summary').first()).toHaveText('Livrez-vous ?');
-  await expect(admin.getByRole('textbox', { name: 'Réponse' }).first()).toHaveText('Partout.');
+  await expect(admin.getByRole('textbox', { name: 'Réponse' })).toHaveText('Partout.');
   await expect(admin.locator('.save')).toHaveText('Brouillon enregistré');
   expect(problems).toEqual([]);
 });

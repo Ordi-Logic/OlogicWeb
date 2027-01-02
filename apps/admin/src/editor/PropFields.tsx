@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent, type SyntheticEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { formatDate, type BlockDefinition, type BlockField, type ItemField } from '@ologic/blocks';
 import { categoryTree, type Activity, type Category, type Form, type Menu, type Poll } from '@ologic/shared';
@@ -14,25 +14,68 @@ import { locale } from '../i18n';
 
 interface ImageItem { src: string; alt: string; caption: string; href: string }
 
+/** Une seule entrée dépliée à la fois : le panneau reste court. Son en-tête suffit à la reconnaître. */
+function FoldList<T>({ value, onChange, empty, label, add, moveLabels, summary, children }: {
+  value: T[]; onChange: (v: T[]) => void; empty: T; label: string; add: string;
+  moveLabels: (n: number) => [up: string, down: string];
+  summary: (item: T) => { image?: string; text?: string };
+  children: (item: T, set: (patch: Partial<T>) => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(value.length === 1 ? 0 : -1);
+  const set = (i: number) => (patch: Partial<T>) => onChange(value.map((x, n) => (n === i ? { ...x, ...patch } : x)));
+  // L'entrée dépliée le reste quand elle change de place.
+  const move = (i: number, by: number) => {
+    const next = moveItem(value, i, by);
+    if (next === value) return;
+    setOpen(i + by);
+    onChange(next);
+  };
+  return (
+    <>
+      {value.map((item, i) => {
+        const { image, text } = summary(item);
+        const [up, down] = moveLabels(i + 1);
+        return (
+          // <summary> plutôt qu'un bouton : on peut déplier même en lecture seule.
+          <details key={i} className="item fold" open={i === open} onToggle={(e) => { if (e.currentTarget.open && i === open) e.currentTarget.scrollIntoView({ block: 'nearest' }); }}>
+            <summary onClick={(e) => { e.preventDefault(); setOpen(i === open ? -1 : i); }}>
+              {image && <img src={image} alt="" />}
+              <strong>{label} {i + 1}</strong>
+              <span>{text}</span>
+            </summary>
+            {i === open && (
+              <>
+                {children(item, set(i))}
+                <div className="row">
+                  <Button icon={<ArrowUp size={14} />} aria-label={up} onClick={() => move(i, -1)} />
+                  <Button icon={<ArrowDown size={14} />} aria-label={down} onClick={() => move(i, 1)} />
+                  <Button icon={<Trash2 size={14} />} onClick={() => { setOpen(-1); onChange(value.filter((_, n) => n !== i)); }}>{tr('Retirer')}</Button>
+                </div>
+              </>
+            )}
+          </details>
+        );
+      })}
+      <Button icon={<Plus size={14} />} onClick={() => { setOpen(value.length); onChange([...value, { ...empty }]); }}>{add}</Button>
+    </>
+  );
+}
+
 function ImagesField({ value, onChange }: { value: ImageItem[]; onChange: (v: ImageItem[]) => void }) {
-  const set = (i: number, patch: Partial<ImageItem>) => onChange(value.map((x, n) => (n === i ? { ...x, ...patch } : x)));
   return (
     <div className="stack">
-      {value.map((img, i) => (
-        <fieldset key={i} className="item">
-          <legend>{tr('Image')} {i + 1}</legend>
-          <ImageInput label={tr('Fichier')} value={img.src} onChange={(src) => set(i, { src })} />
-          <TextField label={tr('Description de l’image')} value={img.alt} help={tr('Décrit l\'image aux personnes qui ne la voient pas.')} onChange={(alt) => set(i, { alt })} />
-          <TextField label={tr('Légende')} value={img.caption} onChange={(caption) => set(i, { caption })} />
-          <LinkInput label={tr('Lien')} value={img.href} onChange={(href) => set(i, { href })} />
-          <div className="row">
-            <Button icon={<ArrowUp size={14} />} aria-label={tr('Monter l\'image')} onClick={() => onChange(moveItem(value, i, -1))} />
-            <Button icon={<ArrowDown size={14} />} aria-label={tr('Descendre l\'image')} onClick={() => onChange(moveItem(value, i, 1))} />
-            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>{tr('Retirer')}</Button>
-          </div>
-        </fieldset>
-      ))}
-      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { src: '', alt: '', caption: '', href: '' }])}>{tr('Ajouter une image')}</Button>
+      <FoldList value={value} onChange={onChange} empty={{ src: '', alt: '', caption: '', href: '' }} label={tr('Image')} add={tr('Ajouter une image')}
+        moveLabels={() => [tr('Monter l\'image'), tr('Descendre l\'image')]}
+        summary={(img) => ({ image: img.src, text: img.alt || img.caption || img.src.split('/').pop() })}>
+        {(img, set) => (
+          <>
+            <ImageInput label={tr('Fichier')} value={img.src} onChange={(src) => set({ src })} />
+            <TextField label={tr('Description de l’image')} value={img.alt} help={tr('Décrit l\'image aux personnes qui ne la voient pas.')} onChange={(alt) => set({ alt })} />
+            <TextField label={tr('Légende')} value={img.caption} onChange={(caption) => set({ caption })} />
+            <LinkInput label={tr('Lien')} value={img.href} onChange={(href) => set({ href })} />
+          </>
+        )}
+      </FoldList>
     </div>
   );
 }
@@ -78,24 +121,22 @@ function ItemInput({ f, value, onChange }: { f: ItemField; value: string; onChan
   }
 }
 
+/** Le titre de l'entrée : son premier champ texte rempli, sinon le nom de son fichier. */
+function itemSummary(fields: ItemField[], item: Item) {
+  const first = (...kinds: ItemField['kind'][]) => fields.filter((f) => kinds.includes(f.kind)).map((f) => item[f.key]).find(Boolean);
+  return { image: first('image'), text: first('text', 'textarea') ?? first('file', 'image')?.split('/').pop() };
+}
+
 function ItemsField({ f, value, onChange }: { f: Extract<BlockField, { kind: 'items' }>; value: Item[]; onChange: (v: Item[]) => void }) {
-  const set = (i: number, key: string, v: string) => onChange(value.map((x, n) => (n === i ? { ...x, [key]: v } : x)));
   const name = f.itemLabel.toLowerCase();
   return (
     <div className="stack">
       {f.help && <p className="hint">{f.help}</p>}
-      {value.map((item, i) => (
-        <fieldset key={i} className="item">
-          <legend>{f.itemLabel} {i + 1}</legend>
-          {f.fields.map((sub) => <ItemInput key={sub.key} f={sub} value={item[sub.key] ?? ''} onChange={(v) => set(i, sub.key, v)} />)}
-          <div className="row">
-            <Button icon={<ArrowUp size={14} />} aria-label={tr('Monter : {name} {n}', { name, n: i + 1 })} onClick={() => onChange(moveItem(value, i, -1))} />
-            <Button icon={<ArrowDown size={14} />} aria-label={tr('Descendre : {name} {n}', { name, n: i + 1 })} onClick={() => onChange(moveItem(value, i, 1))} />
-            <Button icon={<Trash2 size={14} />} onClick={() => onChange(value.filter((_, n) => n !== i))}>{tr('Retirer')}</Button>
-          </div>
-        </fieldset>
-      ))}
-      <Button icon={<Plus size={14} />} onClick={() => onChange([...value, { ...f.empty }])}>{tr('Ajouter :')} {name}</Button>
+      <FoldList value={value} onChange={onChange} empty={f.empty} label={f.itemLabel} add={`${tr('Ajouter :')} ${name}`}
+        moveLabels={(n) => [tr('Monter : {name} {n}', { name, n }), tr('Descendre : {name} {n}', { name, n })]}
+        summary={(item) => itemSummary(f.fields, item)}>
+        {(item, set) => f.fields.map((sub) => <ItemInput key={sub.key} f={sub} value={item[sub.key] ?? ''} onChange={(v) => set({ [sub.key]: v })} />)}
+      </FoldList>
     </div>
   );
 }

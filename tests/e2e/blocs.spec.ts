@@ -19,8 +19,13 @@ test('jauge, compte à rebours, commanditaires et chronologie', async ({ admin, 
   // Le niveau d'une commandite se choisit dans le panneau.
   await admin.goto(`${ready.url}/admin/pages/${page._id}`);
   await admin.frameLocator('iframe').getByText('Quincaillerie Roy').click();
-  await expect(admin.getByLabel('Niveau', { exact: true }).first()).toHaveValue('gold');
-  await admin.getByLabel('Niveau', { exact: true }).last().selectOption('silver');
+  // Les commanditaires sont repliés : on en déplie un à la fois.
+  const sponsor = (name: string) => admin.locator('details.fold > summary', { hasText: name });
+  await sponsor('Quincaillerie Roy').click();
+  await expect(admin.getByLabel('Niveau', { exact: true })).toHaveValue('gold');
+  await sponsor('Café du coin').click();
+  await expect(admin.locator('details.fold[open]')).toHaveCount(1);
+  await admin.getByLabel('Niveau', { exact: true }).selectOption('silver');
   await expect(admin.frameLocator('iframe').getByRole('heading', { name: 'Argent' })).toBeVisible();
   await admin.screenshot({ path: 'test-results/blocs-editeur.png' });
 

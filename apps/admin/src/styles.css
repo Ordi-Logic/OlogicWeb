@@ -70,6 +70,16 @@ fieldset { min-width: 0; margin: 0; }
 .prefix { color: var(--ink-2); }
 .item { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin-bottom: 14px; }
 .item legend { font-weight: 600; font-size: 0.88rem; padding: 0 6px; }
+.fold { padding: 0 12px; margin-bottom: 8px; }
+.fold[open] { padding-bottom: 12px; }
+.fold > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; font-size: 0.88rem; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ''; flex: none; width: 6px; height: 6px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.fold[open] > summary { margin-bottom: 8px; }
+.fold[open] > summary::before { transform: rotate(135deg); }
+.fold > summary img { flex: none; width: 32px; height: 32px; object-fit: cover; border-radius: 4px; }
+.fold > summary strong { flex: none; font-weight: 600; }
+.fold > summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 .tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 4px; background: var(--field); color: var(--ink-2); font-size: 0.8rem; font-weight: 550; }
 td > .tag:first-child, .list .tag { margin-left: 0; }
 .tag-ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
