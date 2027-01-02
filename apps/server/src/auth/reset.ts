@@ -10,7 +10,7 @@ export async function resetPassword(store: Store, email: string, { disable2fa = 
     throw new Error(`Aucun compte « ${email} » dans ${store.location}. Comptes : ${known.join(', ') || 'aucun'}.`);
   }
   const password = randomBytes(15).toString('base64url');
-  await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password), adminReset: null, ...(disable2fa ? { totp: null } : {}) } });
+  await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password), adminReset: null, token: null, invite: null, ...(disable2fa ? { totp: null } : {}) } });
   await store.sessions.deleteMany({ userId: user._id });
   return { email: user.email, password, twoFactor: Boolean(user.totp) && !disable2fa };
 }

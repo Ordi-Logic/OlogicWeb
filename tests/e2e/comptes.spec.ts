@@ -46,3 +46,33 @@ test('avis par courriel et copie complète dans l’administration', async ({ ad
   await admin.goto(`${ready.url}/admin/transfert`);
   await expect(admin.getByText('Désactivée. Indiquez BACKUP_DIR')).toBeVisible();
 });
+
+test('invitation avec un mot de passe temporaire à remplacer', async ({ admin, ready, browser }) => {
+  const email = `invite-${Date.now()}@test.ca`;
+  await admin.goto(`${ready.url}/admin/utilisateurs`);
+  await admin.getByRole('button', { name: 'Nouvel utilisateur' }).click();
+  await admin.getByLabel('Nom').fill('Invitée');
+  await admin.getByLabel('Courriel').fill(email);
+  await admin.getByRole('button', { name: 'Enregistrer' }).click();
+  // Le serveur de test n'envoie pas de courriels : le mot de passe s'affiche.
+  const temporary = (await admin.getByRole('dialog').locator('code.secret').textContent())!;
+  await admin.getByRole('button', { name: 'Fermer' }).last().click();
+  await expect(admin.getByRole('row', { name: new RegExp(email) }).getByText('Invitation en attente')).toBeVisible();
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const login = async (password: string) => {
+    await page.getByLabel('Courriel').fill(email);
+    await page.getByLabel('Mot de passe').fill(password);
+    await page.getByRole('button', { name: 'Se connecter' }).click();
+  };
+  await page.goto(`${ready.url}/admin/compte`);
+  await login(temporary);
+  await page.getByLabel('Nouveau mot de passe').fill('mon-mot-de-passe');
+  await page.getByLabel('Répéter le mot de passe').fill('mon-mot-de-passe');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('link', { name: 'Se connecter' }).click();
+  await login('mon-mot-de-passe');
+  await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
+  await context.close();
+});

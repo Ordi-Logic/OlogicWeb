@@ -50,6 +50,7 @@ export const login = defineBlock({
           </div>
           <button type="submit" className="ol-button ol-button-solid">{t('Se connecter')}</button>
         </form>
+        {ctx.canReset && <p><a href={localHref(ctx, '/espace-membre/mot-de-passe')}>{t('Mot de passe oublié')}</a></p>}
         {ctx.canRegister && <p><a href={localHref(ctx, '/espace-membre/inscription')}>{t('Créer un compte')}</a></p>}
       </div>
     );

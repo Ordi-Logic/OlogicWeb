@@ -112,7 +112,7 @@ export async function buildApp(store: Store, { env: fileEnv, publicDir, adminDir
   app.addHook('onClose', () => license.stop());
   const mailer = await createMailService(store, sendMail);
   const data = createDataService(store, env.allowedPrivateHosts, (message) => app.log.warn(message));
-  const { authenticate } = await registerAuthRoutes(app, store, announceSetup, mailer, env, license);
+  const { authenticate, sendAdminReset } = await registerAuthRoutes(app, store, announceSetup, mailer, env, license);
   // Le bloc « Infolettre » ne paraît que si un abonnement peut aboutir.
   registerPages(app, store, data, () => Boolean(mailer.send && env.publicUrl) && license.has('mailings'));
   const activities = createActivities(store, env, mailer, app.log, license);
@@ -163,6 +163,6 @@ export async function buildApp(store: Store, { env: fileEnv, publicDir, adminDir
     app.get('/admin', index);
     app.get('/admin/*', index);
   }
-  registerPublic(app, store, data, env, mailer, images, authenticate, registerStats(app, store, env), activities, mailings, polls, license, shop, createGeocoder(store, env, geoFetch, app.log));
+  registerPublic(app, store, data, env, mailer, images, authenticate, sendAdminReset, registerStats(app, store, env), activities, mailings, polls, license, shop, createGeocoder(store, env, geoFetch, app.log));
   return app;
 }

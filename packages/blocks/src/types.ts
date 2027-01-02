@@ -97,6 +97,8 @@ export interface RenderContext {
   canRegister: boolean;
   /** Les visiteurs peuvent s'abonner à l'infolettre : Pro, SMTP et PUBLIC_URL. */
   canSubscribe: boolean;
+  /** « Mot de passe oublié » est possible : SMTP et PUBLIC_URL. */
+  canReset: boolean;
   headings: Heading[];
   /** Valeurs des variables `{{nom}}`, sauf `page`, qui suit `title`. */
   vars: Record<string, string>;

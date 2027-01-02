@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { currentLayout, expandLayout, fillPost, type RenderContext } from '@ologic/blocks';
 import { allBlocks, createT, translate, dayIn, groupLimit, localActivity, localCategory, localForm, localSettings, mainLang, newId, postPeriod, prefixed, secondLang, validateSubmission, type Block, type BlockTemplate, type Content, type Lang, type Layout, type Page, type Poll, type Post, type Settings, type Side, type ZoneKind } from '@ologic/shared';
 import type { Activities } from '../activities';
@@ -19,7 +19,7 @@ import { sessionUser } from '../auth/plugin';
 import { checkCaptcha, newChallenge } from '../captcha';
 import type { Authenticate } from '../auth/routes';
 import type { DataService } from '../data/bindings';
-import type { Store } from '../store';
+import type { Store, UserDoc } from '../store';
 import type { Env } from '../env';
 import { HttpError, notFound } from '../errors';
 import type { Images } from '../images';
@@ -34,7 +34,7 @@ import { createMissingHandler } from '../redirects';
 import type { Stats } from '../stats';
 import type { License } from '../license';
 
-export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License, shop: Shop, locate: Locate) {
+export function registerPublic(app: FastifyInstance, store: Store, data: DataService, env: Env, mailer: Mailer, images: Images, authenticate: Authenticate, sendAdminReset: (user: UserDoc, log: FastifyBaseLogger) => Promise<void>, stats: Stats, activities: Activities, mailings: Mailings, polls: Polls, license: License, shop: Shop, locate: Locate) {
   const base = (req: FastifyRequest) => env.publicUrl || `${req.protocol}://${req.host}`;
   const canSubscribe = () => mailings.ready() && license.has('mailings');
   const html = (reply: FastifyReply, body: string) => reply.type('text/html; charset=utf-8').header('cache-control', // Une page avec sondage dépend des témoins de la personne.
@@ -82,7 +82,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
       footer: zone('footer', zones.footer),
       left: zone('sidebar-left', zones.left),
       right: zone('sidebar-right', zones.right),
-      ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration && license.has('members'), canSubscribe: canSubscribe(), path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
+      ctx: { ...ctx, alternates: alternates(stored, second, {}), canRegister: settings.registration && license.has('members'), canSubscribe: canSubscribe(), canReset: Boolean(mailer.send && env.publicUrl), path: prefixed(ctx.base, req.url.split('?')[0]), url: base(req) + prefixed(ctx.base, req.url.split('?')[0]), pageNumber: Math.max(1, Math.floor(Number(q.page)) || 1), formSent: str(q.envoye), formError: str(q.erreur) },
     };
   }
 
@@ -186,7 +186,7 @@ export function registerPublic(app: FastifyInstance, store: Store, data: DataSer
     const ctx = await withImages(await linkLayouts(req, { ...s.ctx, title, url: '' }, data, { sections: [] }, others), others);
     return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderDocument({ ...s, ctx, content: null, head: { title, noindex: true, ...head }, children: <article className="ol-post"><h1>{title}</h1>{children}</article> }));
   };
-  registerMembers(app, { store, env, mailer, mailings, authenticate, view, license });
+  registerMembers(app, { store, env, mailer, mailings, authenticate, sendAdminReset, view, license });
   registerUnsubscribe(app, { store, mailings, view });
   registerNewsletter(app, { store, env, mailer, mailings, view, canSubscribe });
   registerSignup(app, { store, env, activities, view, locate });

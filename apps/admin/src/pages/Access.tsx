@@ -31,8 +31,9 @@ function useLogin(done: () => unknown) {
   const [code, setCode] = useState('');
   const [needsCode, setNeedsCode] = useState(false);
   const login = useMutation({
-    mutationFn: () => api.post<{ user?: PublicUser }>('/api/auth/login', { email, password, code }),
-    onSuccess: done,
+    mutationFn: () => api.post<{ choose?: string }>('/api/auth/login', { email, password, code }),
+    // Mot de passe temporaire : aucune session n'est ouverte avant d'en avoir choisi un autre.
+    onSuccess: ({ choose }) => (choose ? window.location.assign(choose) : done()),
     onError: (e) => { if (e instanceof ApiError && e.details?.totp) setNeedsCode(true); },
   });
   const fields = (

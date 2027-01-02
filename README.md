@@ -465,6 +465,8 @@ Une page, une section ou un bloc peut être réservé aux personnes connectées 
 
 Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Chaque compte inscrit attend l'approbation d'un administrateur. Avec l'[envoi de courriels](#envoi-de-courriels) et `PUBLIC_URL`, le visiteur confirme d'abord son adresse par un lien valable 48 heures et y choisit son mot de passe. Sans eux, il choisit son mot de passe à l'inscription et **son adresse n'est pas vérifiée** : n'approuvez que les personnes que vous reconnaissez. Pour les membres aussi, « Mot de passe oublié » demande l'envoi de courriels.
 
+**Inviter quelqu'un.** À la création d'un utilisateur (membre ou compte d'administration), choisissez le premier accès : un mot de passe temporaire envoyé par courriel, à remplacer à la première connexion, ou un lien d'activation pour choisir le sien. Les deux sont valables 7 jours; l'invitation peut être renvoyée depuis la liste. Sans [envoi de courriels](#envoi-de-courriels), le mot de passe temporaire s'affiche une seule fois à l'administrateur, qui le transmet. Le lien demande aussi l'adresse publique du site.
+
 Sur `/espace-membre`, chacun change son nom ; les membres y changent aussi leur mot de passe.
 
 Limites : les images de la médiathèque restent accessibles à qui connaît leur adresse ; les articles ne peuvent pas être réservés ; un lien de menu saisi à la main vers une page réservée reste visible. L'adresse `espace-membre` est réservée : renommez avant la mise à jour une page qui la porterait.
@@ -534,7 +536,7 @@ Chaque personne ayant le rôle « Lecture » ou un rôle de gestionnaire ajoute 
 
 Chaque utilisateur peut activer la double authentification dans « Mon compte » : une application d'authentification (TOTP) donne alors un code à chaque connexion, et huit codes de secours à usage unique sont affichés à l'activation. Un administrateur peut la retirer à un autre utilisateur dans « Utilisateurs ».
 
-**Mot de passe oublié.** Avec l'[envoi de courriels](#envoi-de-courriels) et `PUBLIC_URL`, l'écran de connexion envoie un lien valable une heure, à usage unique, qui ferme les sessions ouvertes. La double authentification reste exigée. Qui contrôle la boîte courriel d'un administrateur sans double authentification peut donc prendre son compte : activez-la.
+**Mot de passe oublié.** Avec l'[envoi de courriels](#envoi-de-courriels) et `PUBLIC_URL`, l'écran de connexion de l'administration, la page « Mot de passe oublié » du site, le bloc Connexion et l'icône de compte mènent à un lien envoyé par courriel. Pour un compte d'administration, il est valable une heure, à usage unique, qui ferme les sessions ouvertes. La double authentification reste exigée. Qui contrôle la boîte courriel d'un administrateur sans double authentification peut donc prendre son compte : activez-la.
 
 Sans envoi de courriels, ou si le téléphone est perdu, et sans autre administrateur : sur le serveur, lancez
 

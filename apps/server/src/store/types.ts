@@ -14,7 +14,9 @@ export interface UserDoc { _id: string; name: string; email: string; phone?: str
   /** Empreinte du lien envoyé par courriel pour choisir un mot de passe. */
   token?: { hash: string; expiresAt: string } | null;
   /** Même chose pour un compte d'administration : à part, pour qu'un lien ne serve pas à l'autre parcours. */
-  adminReset?: { hash: string; expiresAt: string } | null }
+  adminReset?: { hash: string; expiresAt: string } | null;
+  /** Invitation en attente : le mot de passe reste à choisir. Un mot de passe temporaire n'ouvre pas de session. */
+  invite?: { expiresAt: string } | null }
 /** Double authentification : `lastStep` est le dernier intervalle utilisé, `recovery` les empreintes des codes de secours restants. */
 export interface TotpState { secret: string; lastStep: number; recovery: string[] }
 export interface SessionDoc { _id: string; userId: string; expiresAt: Date }

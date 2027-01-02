@@ -19,7 +19,7 @@ const COOKIE = 'ologic_session';
 const DAYS = 7;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export const publicUser = ({ _id, name, email, phone, roles, createdAt, lastLoginAt, totp, status, language }: UserDoc): PublicUser => ({ _id, name, email, ...(phone && { phone }), roles, createdAt, lastLoginAt, totp: Boolean(totp), status: status ?? 'active', ...(language && { language }) });
+export const publicUser = ({ _id, name, email, phone, roles, createdAt, lastLoginAt, totp, status, language, invite }: UserDoc): PublicUser => ({ _id, name, email, ...(phone && { phone }), roles, createdAt, lastLoginAt, totp: Boolean(totp), status: status ?? 'active', ...(invite && { invited: true }), ...(language && { language }) });
 
 /** Personne connectée d'après le témoin de session; renseigne aussi `req.user`. */
 export async function sessionUser(store: Store, req: FastifyRequest): Promise<UserDoc | null> {

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, FileUp, Pencil, Plus, ShieldOff, Trash2 } from 'lucide-react';
+import { Download, FileUp, Mail, Pencil, Plus, ShieldOff, Trash2 } from 'lucide-react';
 import { toDataURL } from 'qrcode';
 import { useState } from 'react';
 import { ANY_MODULE, BUILTIN_VARS, hasRole, ROLE_LABELS, type FullBackupStatus, type ImportPreview, type LicenseStatus, type PublicUser, type Role, type Settings, type UpdateStatus, LANG_NAMES, mainLang, otherLang } from '@ologic/shared';
@@ -18,11 +18,30 @@ import { RoleTree } from '../components/RoleTree';
 
 /* ---------- Utilisateurs ---------- */
 const roleNames = (roles: Role[]) => roles.map((r) => tr(ROLE_LABELS[r])).join(', ');
-function UserForm({ user, onClose }: { user: PublicUser | null; onClose: () => void }) {
+type InviteMode = 'password' | 'link';
+type Invited = PublicUser & { emailSent: boolean; temporaryPassword?: string };
+
+/** Les façons d'inviter selon ce que le serveur peut envoyer. */
+function useInviteModes() {
+  const mail = useApi<{ configured: boolean; links: boolean }>('mail');
+  const links = Boolean(mail.data?.configured && mail.data.links);
+  return {
+    mail: Boolean(mail.data?.configured),
+    options: [{ value: 'password', label: tr('Mot de passe temporaire') }, ...(links ? [{ value: 'link', label: tr('Lien d’activation') }] : [])],
+  };
+}
+const inviteHelp = (mode: InviteMode, mail: boolean) =>
+  mode === 'link' ? tr('La personne reçoit un lien, valable 7 jours, pour choisir son mot de passe.')
+    : mail ? tr('Envoyé par courriel, valable 7 jours et remplacé à la première connexion.')
+      : tr('L’envoi de courriels n’est pas configuré : le mot de passe s’affichera ici, à transmettre vous-même.');
+
+function UserForm({ user, onClose, onInvited }: { user: PublicUser | null; onClose: () => void; onInvited: (r: Invited) => void }) {
   const [d, setD] = useState({ name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '', roles: user?.roles ?? (['web'] as Role[]), password: '' });
-  const save = useAction((b: typeof d) => (user ? api.put(`/api/users/${user._id}`, b) : api.post('/api/users', b)), 'users', 'me');
+  const [access, setAccess] = useState<InviteMode | 'manual'>('password');
+  const modes = useInviteModes();
+  const save = useAction((b: typeof d) => (user ? api.put(`/api/users/${user._id}`, b) : api.post<Invited>('/api/users', access === 'manual' ? b : { ...b, password: '', invite: access })), 'users', 'me');
   const submit = () => {
-    if (!save.isPending) save.mutate(d, { onSuccess: () => { toast(tr('Utilisateur enregistré')); onClose(); }, onError: showError });
+    if (!save.isPending) save.mutate(d, { onSuccess: (r) => { if (!user && access !== 'manual') onInvited(r as Invited); else toast(tr('Utilisateur enregistré')); onClose(); }, onError: showError });
   };
   const { close } = useFormDialog(d, onClose, submit);
   return (
@@ -31,7 +50,19 @@ function UserForm({ user, onClose }: { user: PublicUser | null; onClose: () => v
       <TextField label={tr('Courriel')} type="email" value={d.email} onChange={(email) => setD({ ...d, email })} />
       <TextField label={tr('Téléphone')} type="tel" help={tr('Facultatif.')} value={d.phone} onChange={(phone) => setD({ ...d, phone })} />
       <RoleTree value={d.roles} onChange={(roles) => setD({ ...d, roles })} />
-      <TextField label={user ? tr('Nouveau mot de passe') : tr('Mot de passe')} type="password" autoComplete="new-password" help={user ? tr('Laissez vide pour ne pas le changer. Le changer déconnecte l\'utilisateur.') : tr('Au moins 10 caractères.')} value={d.password} onChange={(password) => setD({ ...d, password })} />
+      {!user && <SelectField label={tr('Premier accès')} value={access} onChange={(v) => setAccess(v as InviteMode | 'manual')} options={[...modes.options, { value: 'manual', label: tr('Choisir le mot de passe') }]} help={access === 'manual' ? undefined : inviteHelp(access, modes.mail)} />}
+      {(user || access === 'manual') && <TextField label={user ? tr('Nouveau mot de passe') : tr('Mot de passe')} type="password" autoComplete="new-password" help={user ? tr('Laissez vide pour ne pas le changer. Le changer déconnecte l\'utilisateur.') : tr('Au moins 10 caractères.')} value={d.password} onChange={(password) => setD({ ...d, password })} />}
+    </Modal>
+  );
+}
+function Reinvite({ user, onClose, onInvited }: { user: PublicUser; onClose: () => void; onInvited: (r: Invited) => void }) {
+  const [mode, setMode] = useState<InviteMode>('password');
+  const modes = useInviteModes();
+  const send = useAction(() => api.post<Invited>(`/api/users/${user._id}/invite`, { mode }), 'users');
+  return (
+    <Modal title={tr('Renvoyer l’invitation à {name}', { name: user.name })} onClose={onClose} footer={<><Button onClick={onClose}>{tr('Annuler')}</Button><Button variant="primary" busy={send.isPending} onClick={() => send.mutate(undefined, { onSuccess: (r) => { onInvited(r); onClose(); }, onError: showError })}>{tr('Renvoyer')}</Button></>}>
+      <SelectField label={tr('Premier accès')} value={mode} onChange={(v) => setMode(v as InviteMode)} options={modes.options} help={inviteHelp(mode, modes.mail)} />
+      <p>{tr('L’invitation précédente ne sera plus valable.')}</p>
     </Modal>
   );
 }
@@ -39,6 +70,13 @@ export function Users() {
   const users = useApi<PublicUser[]>('users');
   const me = useUser();
   const [form, setForm] = useState<PublicUser | 'new' | null>(null);
+  const [reinvite, setReinvite] = useState<PublicUser | null>(null);
+  const [secret, setSecret] = useState<Invited | null>(null);
+  const invited = (r: Invited) => {
+    if (r.temporaryPassword) setSecret(r);
+    else if (r.emailSent) toast(tr('Invitation envoyée à {email}', { email: r.email }));
+    else showError(new Error(tr('Le compte est enregistré, mais le courriel n’est pas parti. Renvoyez l’invitation.')));
+  };
   const remove = useAction((id: string) => api.del(`/api/users/${id}`), 'users');
   const reset2fa = useAction((id: string) => api.del(`/api/users/${id}/totp`), 'users');
   const approve = useAction((id: string) => api.post(`/api/users/${id}/approve`), 'users');
@@ -54,12 +92,20 @@ export function Users() {
           {waiting > 0 && <p role="status">{waiting === 1 ? tr('1 compte attend votre approbation.') : tr('{waiting} comptes attendent votre approbation.', { waiting })}</p>}
           <table>
             <thead><tr><th>{tr('Nom')}</th><th>{tr('Courriel')}</th><th>{tr('Téléphone')}</th><th>{tr('Rôles')}</th><th>{tr('Dernière connexion')}</th><th><span className="sr">{tr('Actions')}</span></th></tr></thead>
-            <tbody>{list.map((u) => <tr key={u._id}><td>{u.name}{u._id === me?._id && <span className="tag">{tr('Vous')}</span>}{u.totp && <span className="tag tag-ok">2FA</span>}{u.status === 'pending' && <span className="tag">{tr('À approuver')}</span>}{u.status === 'unconfirmed' && <span className="tag">{tr('Courriel non confirmé')}</span>}</td><td>{u.email}</td><td>{u.phone ? <a href={`tel:${u.phone.split(/[a-z#]/i)[0].replace(/[^+\d]/g, '')}`}>{u.phone}</a> : '—'}</td><td>{roleNames(u.roles)}</td><td>{fmtDate(u.lastLoginAt)}</td><td className="row-actions">{u.status === 'pending' && <Button variant="primary" aria-label={tr('Approuver {name}', { name: u.name })} onClick={() => approve.mutate(u._id, { onSuccess: () => toast(tr('Compte approuvé')), onError: showError })}>{tr('Approuver')}</Button>}<Button variant="ghost" icon={<Pencil size={15} />} aria-label={tr('Modifier {name}', { name: u.name })} onClick={() => setForm(u)} />{u.totp && u._id !== me?._id && <Button variant="ghost" icon={<ShieldOff size={15} />} title={tr('Retirer la double authentification')} aria-label={tr('Retirer la double authentification de {name}', { name: u.name })} onClick={async () => { if (await confirmAction({ title: tr('Retirer la double authentification de {name}?', { name: u.name }), text: tr('Le mot de passe suffira pour se connecter. À faire seulement si le téléphone et les codes de secours sont perdus.'), action: tr('Retirer'), danger: true })) reset2fa.mutate(u._id, { onError: showError }); }} />}{u._id !== me?._id && <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Supprimer {name}', { name: u.name })} onClick={async () => { if (await confirmAction({ title: tr('Supprimer {name}?', { name: u.name }), text: tr('Ce compte ne pourra plus se connecter. Le contenu créé est conservé.'), action: tr('Supprimer'), danger: true })) remove.mutate(u._id, { onError: showError }); }} />}</td></tr>)}</tbody>
+            <tbody>{list.map((u) => <tr key={u._id}><td>{u.name}{u._id === me?._id && <span className="tag">{tr('Vous')}</span>}{u.totp && <span className="tag tag-ok">2FA</span>}{u.status === 'pending' && <span className="tag">{tr('À approuver')}</span>}{u.status === 'unconfirmed' && <span className="tag">{tr('Courriel non confirmé')}</span>}{u.invited && <span className="tag">{tr('Invitation en attente')}</span>}</td><td>{u.email}</td><td>{u.phone ? <a href={`tel:${u.phone.split(/[a-z#]/i)[0].replace(/[^+\d]/g, '')}`}>{u.phone}</a> : '—'}</td><td>{roleNames(u.roles)}</td><td>{fmtDate(u.lastLoginAt)}</td><td className="row-actions">{u.status === 'pending' && <Button variant="primary" aria-label={tr('Approuver {name}', { name: u.name })} onClick={() => approve.mutate(u._id, { onSuccess: () => toast(tr('Compte approuvé')), onError: showError })}>{tr('Approuver')}</Button>}<Button variant="ghost" icon={<Pencil size={15} />} aria-label={tr('Modifier {name}', { name: u.name })} onClick={() => setForm(u)} />{u.invited && u._id !== me?._id && <Button variant="ghost" icon={<Mail size={15} />} title={tr('Renvoyer l’invitation')} aria-label={tr('Renvoyer l’invitation à {name}', { name: u.name })} onClick={() => setReinvite(u)} />}{u.totp && u._id !== me?._id && <Button variant="ghost" icon={<ShieldOff size={15} />} title={tr('Retirer la double authentification')} aria-label={tr('Retirer la double authentification de {name}', { name: u.name })} onClick={async () => { if (await confirmAction({ title: tr('Retirer la double authentification de {name}?', { name: u.name }), text: tr('Le mot de passe suffira pour se connecter. À faire seulement si le téléphone et les codes de secours sont perdus.'), action: tr('Retirer'), danger: true })) reset2fa.mutate(u._id, { onError: showError }); }} />}{u._id !== me?._id && <Button variant="ghost" icon={<Trash2 size={15} />} aria-label={tr('Supprimer {name}', { name: u.name })} onClick={async () => { if (await confirmAction({ title: tr('Supprimer {name}?', { name: u.name }), text: tr('Ce compte ne pourra plus se connecter. Le contenu créé est conservé.'), action: tr('Supprimer'), danger: true })) remove.mutate(u._id, { onError: showError }); }} />}</td></tr>)}</tbody>
           </table>
           </>
         )}
       </Loader>
-      {form && <UserForm user={form === 'new' ? null : form} onClose={() => setForm(null)} />}
+      {form && <UserForm user={form === 'new' ? null : form} onClose={() => setForm(null)} onInvited={invited} />}
+      {reinvite && <Reinvite user={reinvite} onClose={() => setReinvite(null)} onInvited={invited} />}
+      {secret && (
+        <Modal title={tr('Mot de passe temporaire de {name}', { name: secret.name })} onClose={() => setSecret(null)} footer={<Button variant="primary" onClick={() => setSecret(null)}>{tr('Fermer')}</Button>}>
+          <p>{tr('Aucun courriel n’est parti. Transmettez ce mot de passe à {email} : il ne sera plus affiché.', { email: secret.email })}</p>
+          <p><code className="secret">{secret.temporaryPassword}</code></p>
+          <p>{tr('Il est valable 7 jours et devra être remplacé à la première connexion.')}</p>
+        </Modal>
+      )}
     </>
   );
 }

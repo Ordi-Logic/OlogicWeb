@@ -121,6 +121,7 @@ export async function siteContext(store: Store, settings: Settings, mode: Render
     viewer: mode === 'public' && viewer ? { name: viewer.name, staff: isStaff(viewer.roles ?? []) } : null,
     canRegister: false,
     canSubscribe: false,
+    canReset: false,
     headings: [],
     vars,
     data: {},

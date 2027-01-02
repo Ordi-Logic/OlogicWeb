@@ -689,6 +689,8 @@ export interface PublicUser {
   /** Double authentification active. Le secret ne quitte jamais le serveur. */
   totp: boolean;
   status: UserStatus;
+  /** Invitée, mais n'a pas encore choisi son mot de passe. */
+  invited?: boolean;
   /** Langue d'interface choisie; absente : celle du navigateur. */
   language?: 'fr' | 'en';
 }

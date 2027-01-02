@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { createT, newId, zEmail, zPassword, zPhone, msg, prefixed, type T } from '@ologic/shared';
+import { createT, isStaff, newId, zEmail, zPassword, zPhone, msg, prefixed, type T } from '@ologic/shared';
 import { createLock, HttpError } from '../errors';
 import type { Env } from '../env';
 import type { License } from '../license';
@@ -13,7 +13,7 @@ import { getSettings } from '../render/context';
 import type { Store, UserDoc } from '../store';
 import { hashPassword, verifyPassword } from './passwords';
 import { closeSession, openSession, sessionUser } from './plugin';
-import type { Authenticate } from './routes';
+import { SAME_PASSWORD, type Authenticate } from './routes';
 
 const zName = z.string().trim().min(1, 'Nom requis').max(200);
 export const LOGIN_PATH = '/espace-membre/connexion';
@@ -38,7 +38,7 @@ const Field = ({ label, name, type = 'text', value, autoComplete, help, required
 const Note = ({ children, error }: { children: ReactNode; error?: boolean }) => <p className="ol-form-status" role={error ? 'alert' : 'status'} data-state={error ? 'error' : 'ok'}>{children}</p>;
 const Submit = ({ children }: { children: ReactNode }) => <button type="submit" className="ol-button ol-button-solid">{children}</button>;
 
-export function registerMembers(app: FastifyInstance, { store, env, mailer, mailings, authenticate, view, license }: { store: Store; env: Env; mailer: Mailer; mailings: Mailings; authenticate: Authenticate; view: SendView; license: Pick<License, 'has'> }) {
+export function registerMembers(app: FastifyInstance, { store, env, mailer, mailings, authenticate, sendAdminReset, view, license }: { store: Store; env: Env; mailer: Mailer; mailings: Mailings; authenticate: Authenticate; sendAdminReset: (user: UserDoc, log: FastifyBaseLogger) => Promise<void>; view: SendView; license: Pick<License, 'has'> }) {
   const lock = createLock();
   // Sans PUBLIC_URL, un en-tête Host falsifié détournerait les liens envoyés.
   const canMail = () => Boolean(mailer.send && env.publicUrl);
@@ -137,7 +137,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
       reply.code(400);
       return account(req, reply, user, { text: error, error: true });
     }
-    await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password.data!) } });
+    await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password.data!), token: null, invite: null } });
     await store.sessions.deleteMany({ userId: user._id, _id: { $ne: req.sessionId! } });
     return account(req, reply, user, { text: t('Mot de passe changé.') });
   });
@@ -172,7 +172,8 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     const email = str(b.email).trim().toLowerCase().slice(0, 200);
     const next = safePath(b.suite, '/espace-membre');
     try {
-      const user = await authenticate(email, str(b.password).slice(0, 200), str(b.code).slice(0, 40));
+      const { user, choose } = await authenticate(email, str(b.password).slice(0, 200), str(b.code).slice(0, 40), 'site');
+      if (!user) return reply.redirect(at(req, choose), 303);
       await openSession(store, reply, user._id);
       return reply.redirect(next, 303);
     } catch (e) {
@@ -283,8 +284,9 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     assertMail();
     const email = str(body(req).email).trim().toLowerCase();
     const user = await store.users.findOne({ email });
-    // Les comptes d'administration ne se réinitialisent pas par courriel.
-    if (user && user.roles.includes('membre') && user.status !== 'unconfirmed') {
+    // Un compte d'administration reçoit le même lien, plus court, que depuis l'administration.
+    if (user && isStaff(user.roles)) await sendAdminReset(user, req.log);
+    else if (user && user.status !== 'unconfirmed') {
       const { token, stored } = newToken();
       await store.users.updateOne({ _id: user._id }, { $set: { token: stored } });
       send(req, user.email, (t) => [t('Nouveau mot de passe'), `${t('Pour choisir un nouveau mot de passe :')}\n${passwordLink(req, token)}\n\n${t(EXPIRES, { n: TOKEN_HOURS })}\n`]);
@@ -320,10 +322,12 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
   app.post('/espace-membre/confirmer', limit(10), async (req, reply) => {
     const b = body(req);
     const token = str(b.jeton);
-    if (!(await byToken(token))) return expired(req, reply);
+    const known = await byToken(token);
+    if (!known) return expired(req, reply);
     const password = zPassword.safeParse(b.password);
     const t = await tOf(req);
-    const error = !password.success ? await issue(req, password.error) : b.password !== b.again ? t('Les deux mots de passe diffèrent.') : '';
+    const error = !password.success ? await issue(req, password.error) : b.password !== b.again ? t('Les deux mots de passe diffèrent.')
+      : known.invite && (await verifyPassword(password.data, known.passwordHash)) ? t(SAME_PASSWORD) : '';
     if (error) {
       reply.code(400);
       return passwordForm(req, reply, token, error);
@@ -332,7 +336,7 @@ export function registerMembers(app: FastifyInstance, { store, env, mailer, mail
     const before = await lock(async () => {
       const user = await byToken(token);
       if (!user) return null;
-      await store.users.updateOne({ _id: user._id }, { $set: { passwordHash, token: null, ...(user.status === 'unconfirmed' ? { status: 'pending' as const } : {}) } });
+      await store.users.updateOne({ _id: user._id }, { $set: { passwordHash, token: null, adminReset: null, invite: null, ...(user.status === 'unconfirmed' ? { status: 'pending' as const } : {}) } });
       await store.sessions.deleteMany({ userId: user._id });
       return user;
     });

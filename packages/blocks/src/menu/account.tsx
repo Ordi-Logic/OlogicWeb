@@ -24,6 +24,7 @@ export function AccountMenu({ ctx }: { ctx: RenderContext }) {
         ) : (
           <>
             <a href={localHref(ctx, `/espace-membre/connexion?suite=${encodeURIComponent(ctx.path)}`)}>{t('Se connecter')}</a>
+            {ctx.canReset && <a href={localHref(ctx, '/espace-membre/mot-de-passe')}>{t('Mot de passe oublié')}</a>}
             {ctx.canRegister && <a href={localHref(ctx, '/espace-membre/inscription')}>{t('Créer un compte')}</a>}
           </>
         )}

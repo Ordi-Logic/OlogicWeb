@@ -74,10 +74,12 @@ describe('inscription', () => {
     expect((await login('lea@exemple.test')).status).toBe(401);
   });
 
-  it('ne réinitialise par courriel que les comptes de membres', async () => {
-    await post('/espace-membre/mot-de-passe', { email: 'admin@test.ca' });
+  it('envoie le lien du site à un membre et celui de l’administration à un administrateur', async () => {
     await post('/espace-membre/mot-de-passe', { email: 'zoe@exemple.test' });
     await expect.poll(() => sent.map((m) => m.to)).toEqual(['zoe@exemple.test']);
+    await post('/espace-membre/mot-de-passe', { email: 'admin@test.ca' });
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1].text).toContain('/admin/reinitialiser#');
     const jeton = tokenFrom(sent[0]);
     expect((await post('/espace-membre/confirmer', { jeton, password: 'nouveau-mot-de-passe', again: 'nouveau-mot-de-passe' })).status).toBe(200);
     expect((await login('zoe@exemple.test')).status).toBe(401);
