@@ -22,7 +22,7 @@ test('bandeau de sauvegarde et nettoyage des photos', async ({ admin, ready, pro
   await admin.getByRole('dialog').getByRole('button', { name: 'Nettoyer', exact: true }).click();
   await expect(admin.getByText('Aucune photo à nettoyer')).toBeVisible();
 
-  await admin.goto(`${ready.url}/admin/reglages`);
+  await admin.goto(`${ready.url}/admin/reglages#visiteurs`);
   await expect(admin.getByLabel('Retirer la position GPS et les métadonnées des photos téléversées')).toBeChecked();
   expect(problems).toEqual([]);
 });

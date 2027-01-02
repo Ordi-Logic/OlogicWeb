@@ -277,6 +277,8 @@ button.media-tile:hover { border-color: var(--grid); }
 .tabs { display: flex; padding: 0 6px; border-bottom: 1px solid var(--line); }
 .tabs button { flex: 1 1 auto; padding: 9px 5px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-2); font: inherit; font-size: 0.86rem; cursor: pointer; }
 .tabs [aria-selected='true'] { color: var(--ink); font-weight: 600; border-color: var(--grid); }
+.settings-tabs { margin-bottom: 18px; padding: 0; overflow-x: auto; }
+.settings-tabs button { flex: none; min-height: 40px; padding-inline: 14px; font-size: 0.93rem; }
 .editor { display: flex; flex-direction: column; height: 100vh; }
 .editor-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--paper); border-bottom: 1px solid var(--line); }
 .editor-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -300,6 +302,9 @@ button.media-tile:hover { border-color: var(--grid); }
 .editor-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .editor-bar { flex-wrap: wrap; }
 .inspector-advanced { padding: 6px 14px 0; }
+.menu-offer { flex-wrap: wrap; }
+.menu-offer .field { margin: 0; }
+.editor-tabs { display: none; }
 /* Les libellés de la barre ne s'affichent que s'il y a la place. */
 @media (max-width: 1399px) { .bar-label { display: none; } .editor-actions .btn-ghost { padding: 6px; min-width: 36px; } }
 .banner { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
@@ -379,7 +384,11 @@ button.media-tile:hover { border-color: var(--grid); }
 .auth .brand { flex-direction: column; text-align: center; }
 .auth .brand img { width: 112px; height: 112px; }
 .auth .brand strong { font-size: 1.7rem; }
-.auth form { width: min(440px, 100%); padding: 28px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px rgb(0 0 0 / 0.12); }
+.auth form, .auth-box { width: min(440px, 100%); padding: 28px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px rgb(0 0 0 / 0.12); }
+.auth-box ul { padding-left: 20px; }
+.auth-box code { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.auth-link { margin: 0 0 12px; text-align: center; }
+.auth-link .link { padding: 4px; border: 0; background: none; color: var(--action); font: inherit; text-decoration: underline; cursor: pointer; }
 .auth h1 { margin-bottom: 12px; font-size: 1.3rem; }
 .auth h1 + p { margin: -4px 0 14px; color: var(--ink-2); }
 .auth .error { margin-bottom: 12px; }
@@ -414,9 +423,21 @@ button.media-tile:hover { border-color: var(--grid); }
   .editor-main { grid-template-columns: minmax(0, 1fr); }
   .resizer { display: none; }
   .stage { height: 70vh; }
+  /* Éditeur de page : un panneau à la fois, choisi par la barre du bas. */
+  .editor:has(> .editor-tabs) { height: 100dvh; min-height: 0; }
+  .editor-main[data-view] { grid-template-rows: minmax(0, 1fr); }
+  .editor-main[data-view] > * { display: none; min-height: 0; }
+  .editor-main[data-view='palette'] > .palette, .editor-main[data-view='inspector'] > .inspector { display: flex; }
+  .editor-main[data-view='stage'] > .stage { display: flex; height: auto; padding: 6px; }
+  .editor-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--line); background: var(--paper); padding-bottom: env(safe-area-inset-bottom); }
+  .editor-tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 0.8rem; }
+  .editor-tabs [aria-pressed='true'] { color: var(--action); font-weight: 600; }
   /* L'éditeur de thème défile avec la page : réglages en entier, puis l'aperçu. */
   .theme-editor { height: auto; margin-bottom: 0; }
   .theme-main { flex: none; }
+}
+@media (max-width: 600px) {
+  .editor-bar .segmented, .editor-title { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .modal[open] { animation: rise 0.16s ease-out; }

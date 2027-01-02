@@ -9,6 +9,7 @@ import { clampPlacement, duplicateBlock, duplicateSection, findBlock, insertBloc
 import { SiteFrame } from './SiteFrame';
 import { copySelection, edit, paste, redo, select, startGesture, undo, useEditor, type Drag, type Drop } from './store';
 import { tr } from '../i18n';
+import { usePhone } from './phone';
 
 /** Convertit un point de l'écran en cellule de la grille, d'après les pistes réellement calculées. */
 export function cellAt(grid: HTMLElement, x: number, y: number): { col: number; row: number } {
@@ -203,6 +204,7 @@ export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; 
 
 export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { ctx: RenderContext; theme: Theme | null; header: Content | null; footer: Content | null; left: Content | null; right: Content | null; canEdit: boolean }) {
   const { content, page, device, selection, drag, drop, target } = useEditor();
+  const phone = usePhone();
 
   // Les blocs modèles s'affichent dépliés; les modifications portent sur la mise en page brute.
   const shown = useMemo(() => {
@@ -270,7 +272,7 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
                 </button>
               );
             })}
-            {canEdit && !s.blocks.length && !s.zones.length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>{tr('Section vide : glissez un bloc ici')}</div>}
+            {canEdit && !s.blocks.length && !s.zones.length && <div className="ed-zone" style={{ gridColumn: '1 / -1' }}>{phone ? tr('Section vide : touchez « Ajouter » en bas') : tr('Section vide : glissez un bloc ici')}</div>}
             {ghost && <div className="ed-ghost" style={at(ghost)} />}
           </>
         );
@@ -282,7 +284,8 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
         'data-selected': selected(b.id),
         'data-dragging': drag?.kind === 'move' && drag.id === b.id ? 'true' : undefined,
         tabIndex: 0,
-        draggable: canEdit,
+        // Au doigt, le glissement sert à faire défiler la page.
+        draggable: canEdit && !phone,
         onClick: (e) => { e.stopPropagation(); if (selection?.id !== b.id) select({ kind: 'block', id: b.id }); },
         onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) select({ kind: 'block', id: b.id }); },
         onDragStart: (e) => {
@@ -299,7 +302,7 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
       }),
       blockExtra: (b, s) => canEdit && selection?.id === b.id && !drag && <BlockTools block={b} section={s} device={device} />,
     };
-  }, [selection, content, drag, drop, target, device, canEdit]);
+  }, [selection, content, drag, drop, target, device, canEdit, phone]);
 
   return (
     <SiteFrame content={shown.content} kind={page?.kind} ctx={ctx} theme={theme} header={shown.header} footer={shown.footer} left={shown.left} right={shown.right} device={device} editor={hooks} dragging={drag !== null && drag.kind !== 'grid'} onKeyDown={canEdit ? handleKey : undefined} onBackground={() => select(null)}>

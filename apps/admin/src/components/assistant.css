@@ -34,3 +34,5 @@
 }
 .ai-config { border-top: 1px solid var(--line); padding: 12px 0; }
 .ai-config .hint { margin: 4px 0; }
+/* Dans l'éditeur sur écran étroit, au-dessus de la barre des panneaux. */
+@media (max-width: 860px) { body:has(.editor-tabs) .ai-fab { bottom: calc(66px + env(safe-area-inset-bottom)); right: 12px; padding: 12px; gap: 0; font-size: 0; } }

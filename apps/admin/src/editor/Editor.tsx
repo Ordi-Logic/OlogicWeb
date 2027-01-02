@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ClipboardPaste, ExternalLink, Eye, History, LayoutTemplate, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ClipboardPaste, ExternalLink, Eye, FileText, History, LayoutTemplate, MoreHorizontal, Plus, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { sideOf, zSlug, type Content, type Page, type Settings } from '@ologic/shared';
@@ -15,6 +15,7 @@ import { useClipboard } from './clipboard';
 import { isDirty, loadPage, paste, redo, undo, useEditor } from './store';
 import { DocLang, OtherVersion } from '../components/Translations';
 import { Revisions } from '../components/Revisions';
+import { AddToMenu } from '../components/AddToMenu';
 import { tr } from '../i18n';
 
 type SaveState = { status: 'saved' | 'dirty' | 'saving' } | { status: 'error'; message: string } | { status: 'conflict'; message: string; version: number };
@@ -77,7 +78,7 @@ export default function Editor() {
   const client = useQueryClient();
   const canEdit = useCan('web');
   const clip = useClipboard((s) => s.clip);
-  const { page, content, past, future, saved } = useEditor();
+  const { page, content, past, future, saved, selection } = useEditor();
   const settings = useApi<Settings>('settings');
   const docLang = page?._id === id ? page.lang : undefined;
   // La page doit être connue pour demander le contexte dans sa langue.
@@ -85,6 +86,12 @@ export default function Editor() {
   const [error, setError] = useState<Error | null>(null);
   const [modal, setModal] = useState<'revisions' | 'template' | null>(null);
   const [publishing, setPublishing] = useState(false);
+  /** Page dont la première publication vient d'avoir lieu. */
+  const [offerMenu, setOfferMenu] = useState('');
+  /** Sur un écran étroit, un seul panneau à la fois. */
+  const [view, setView] = useState<'palette' | 'stage' | 'inspector'>('stage');
+  // Après un ajout ou un choix dans la palette, on revient à la page.
+  useEffect(() => setView((v) => (v === 'palette' ? 'stage' : v)), [content, selection]);
   const [paletteWidth, setPaletteWidth] = usePanelWidth('palette');
   const [inspectorWidth, setInspectorWidth] = usePanelWidth('inspector');
   const { state, setState, save } = useAutosave(id, canEdit && page?._id === id);
@@ -125,10 +132,13 @@ export default function Editor() {
     setPublishing(true);
     try {
       if (!(await save())) return;
+      const first = !useEditor.getState().page?.published;
       const next = await api.post<Page>(`/api/pages/${id}/publish`, { version: useEditor.getState().version });
       useEditor.setState({ version: next.version, page: next });
       toast(next.kind === 'page' ? tr('Page publiée') : tr('Zone publiée sur tout le site'));
       void client.invalidateQueries({ queryKey: ['pages'] });
+      // Les traductions suivent les menus de leur langue; l'accueil se trouve déjà.
+      if (first && next.kind === 'page' && !next.translationOf && next._id !== settings.data?.homePageId) setOfferMenu(next._id);
     } catch (e) {
       showError(e);
     } finally {
@@ -186,12 +196,18 @@ export default function Editor() {
           <Button variant="danger" onClick={() => void save(state.version)}>{tr('Garder la mienne')}</Button>
         </div>
       )}
-      <div className={canEdit ? 'editor-main' : 'editor-main editor-readonly'} style={{ '--palette-width': paletteWidth && `${paletteWidth}px`, '--inspector-width': inspectorWidth && `${inspectorWidth}px` } as React.CSSProperties}>
+      {offerMenu === id && <AddToMenu key={id} pageId={id} title={content.title} onClose={() => setOfferMenu('')} />}
+      <div className={canEdit ? 'editor-main' : 'editor-main editor-readonly'} data-view={view} style={{ '--palette-width': paletteWidth && `${paletteWidth}px`, '--inspector-width': inspectorWidth && `${inspectorWidth}px` } as React.CSSProperties}>
         {canEdit && <><Palette /><Resizer panel="palette" width={paletteWidth} onChange={setPaletteWidth} /></>}
         <div className="stage"><Canvas ctx={ctx} theme={base.data.theme} header={base.data.header} footer={base.data.footer} left={base.data.left} right={base.data.right} canEdit={canEdit} /></div>
         <Resizer panel="inspector" width={inspectorWidth} onChange={setInspectorWidth} />
         <Inspector errors={errors} />
       </div>
+      <nav className="editor-tabs" aria-label={tr('Panneaux de l’éditeur')}>
+        {canEdit && <button type="button" aria-pressed={view === 'palette'} onClick={() => setView('palette')}><Plus size={18} />{tr('Ajouter')}</button>}
+        <button type="button" aria-pressed={view === 'stage'} onClick={() => setView('stage')}><FileText size={18} />{tr('Aperçu de la page')}</button>
+        <button type="button" aria-pressed={view === 'inspector'} onClick={() => setView('inspector')}><SlidersHorizontal size={18} />{selection ? tr('Modifier') : tr('Réglages')}</button>
+      </nav>
       {modal === 'revisions' && <Revisions url={`pages/${id}/revisions`} action={tr('Reprendre comme brouillon')} onClose={() => setModal(null)} onRestore={async (rev) => { setModal(null); await act(`restore/${rev}`, tr('Version reprise comme brouillon')); }} />}
       <InsertTemplate />
       {modal === 'template' && <SaveTemplate content={content} onClose={() => setModal(null)} />}

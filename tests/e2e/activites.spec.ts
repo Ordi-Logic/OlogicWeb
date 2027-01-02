@@ -155,7 +155,7 @@ test('agenda Google : import, ouverture des inscriptions et inscription', async 
   const server = createServer((_req, res) => res.end(feed));
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   try {
-    await admin.goto(`${ready.url}/admin/reglages`);
+    await admin.goto(`${ready.url}/admin/reglages#connexions`);
     await admin.getByLabel('Adresse secrète au format iCal').fill(`http://127.0.0.1:${(server.address() as AddressInfo).port}/a.ics`);
     await admin.getByRole('button', { name: 'Connecter', exact: true }).click();
     await expect(admin.getByText('Créées : 1 · modifiées : 0 · retirées : 0')).toBeVisible();

@@ -1,8 +1,8 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { proRequired, type License } from '../license';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createT, LANGS, newId, zEmail, zPassword, zPhone, zRoles } from '@ologic/shared';
+import { createT, isStaff, LANGS, newId, zEmail, zPassword, zPhone, zRoles } from '@ologic/shared';
 import type { Store, UserDoc } from '../store';
 import { createLock, HttpError, notFound } from '../errors';
 import { memberMail, type Mailer } from '../mail';
@@ -19,6 +19,9 @@ export type Authenticate = (email: string, password: string, code: string) => Pr
 
 const zUserName = z.string().trim().min(1, 'Nom requis').max(200);
 const limit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
+/** Durée d'un lien de réinitialisation d'un compte d'administration. */
+const RESET_MINUTES = 60;
+const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export async function registerAuthRoutes(app: FastifyInstance, store: Store, announce: (token: string) => void, mailer: Mailer, publicUrl: string, license: Pick<License, 'has' | 'setTelemetry'>) {
   /** Sans le Pro, les comptes membres existants restent, mais aucun ne s'ajoute. */
@@ -100,6 +103,47 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
 
   app.get('/api/auth/me', { config: { access: 'public' } }, async (req) => ({ user: req.user && publicUser(req.user) }));
 
+  /* ---------- Mot de passe oublié (administration) ---------- */
+  const canReset = () => Boolean(mailer.send && publicUrl);
+  const byReset = (token: string) => store.users.findOne({ 'adminReset.hash': digest(token), 'adminReset.expiresAt': { $gt: new Date().toISOString() } });
+
+  app.get('/api/auth/forgot', { config: { access: 'public' } }, async () => ({ available: canReset() }));
+
+  app.post('/api/auth/forgot', { config: { access: 'public', rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
+    const { email } = z.object({ email: z.string().trim().toLowerCase().max(200) }).parse(req.body);
+    if (!canReset()) throw new HttpError(409, "L'envoi de courriels n'est pas configuré");
+    const user = await store.users.findOne({ email });
+    // Même réponse dans tous les cas : elle ne révèle pas les adresses connues.
+    if (user && isStaff(user.roles)) {
+      const token = randomBytes(32).toString('base64url');
+      await store.users.updateOne({ _id: user._id }, { $set: { adminReset: { hash: digest(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000).toISOString() } } });
+      // Sans attendre : la durée de la réponse ne doit pas révéler si l'adresse est connue.
+      void Promise.all([getSettings(store), siteLang(store)])
+        .then(([{ siteName }, site]) => {
+          const t = createT(user.language ?? site);
+          // Le jeton est après « # » : il n'est envoyé ni au serveur ni dans ses journaux à l'ouverture.
+          return mailer.send?.(memberMail(siteName, user.email, t('Nouveau mot de passe'), `${t('Pour choisir un nouveau mot de passe :')}\n${publicUrl}/admin/reinitialiser#${token}\n\n${t("Ce lien est valable {n} minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message.", { n: RESET_MINUTES })}\n`));
+        })
+        .catch((e: unknown) => req.log.warn(e, 'Courriel de compte non envoyé'));
+    }
+    return { ok: true };
+  });
+
+  /** La double authentification n'est pas touchée : le courriel seul ne suffit pas à entrer dans un compte protégé. */
+  app.post('/api/auth/reset', { config: { access: 'public', ...limit } }, async (req) => {
+    const { token, password } = z.object({ token: z.string().max(100), password: zPassword }).parse(req.body);
+    const expired = () => new HttpError(410, "Ce lien n'est plus valable. Demandez-en un autre.");
+    if (!(await byReset(token))) throw expired();
+    const passwordHash = await hashPassword(password);
+    await lock(async () => {
+      const user = await byReset(token);
+      if (!user || !isStaff(user.roles)) throw expired();
+      await store.users.updateOne({ _id: user._id }, { $set: { passwordHash, adminReset: null } });
+      await store.sessions.deleteMany({ userId: user._id });
+    });
+    return { ok: true };
+  });
+
   app.put('/api/auth/language', { config: { access: 'staff' } }, async (req) => {
     const { language } = z.object({ language: z.enum(LANGS) }).parse(req.body);
     await store.users.updateOne({ _id: req.user!._id }, { $set: { language } });
@@ -110,7 +154,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
     const { current, password } = z.object({ current: z.string().max(200), password: zPassword }).parse(req.body);
     const user = req.user!;
     if (!(await verifyPassword(current, user.passwordHash))) throw new HttpError(400, 'Le mot de passe actuel est incorrect');
-    await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password) } });
+    await store.users.updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(password), adminReset: null } });
     await store.sessions.deleteMany({ userId: user._id, _id: { $ne: req.sessionId! } });
     return { ok: true };
   });
@@ -177,7 +221,7 @@ export async function registerAuthRoutes(app: FastifyInstance, store: Store, ann
       if (member && !user.roles.includes('membre')) assertMembers();
       if (await store.users.findOne({ email: body.email, _id: { $ne: id } })) throw new HttpError(409, 'Cette adresse courriel est déjà utilisée');
       // Un compte d'administration est toujours actif : « il doit rester un administrateur » en dépend.
-      const next: UserDoc = { ...user, ...(!member ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, phone: body.phone ?? user.phone, roles: body.roles, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash };
+      const next: UserDoc = { ...user, ...(!member ? { status: 'active' as const, token: null } : {}), name: body.name, email: body.email, phone: body.phone ?? user.phone, roles: body.roles, passwordHash: body.password ? await hashPassword(body.password) : user.passwordHash, ...((body.password || body.email !== user.email) && { adminReset: null }) };
       await store.users.replaceOne({ _id: id }, next);
       if (body.password) await store.sessions.deleteMany({ userId: id, _id: { $ne: req.sessionId! } });
       return publicUser(next);

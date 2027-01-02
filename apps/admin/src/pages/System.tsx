@@ -9,7 +9,7 @@ import { MailCard } from '../components/MailCard';
 import { ImageInput } from '../components/MediaPicker';
 import { Button, confirmAction, download, Empty, fmtDate, fmtSize, Loader, Modal, PageHead, SelectField, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { AiCard } from '../components/AiCard';
-import { tr, trx } from '../i18n';
+import { tr, trx, locale } from '../i18n';
 import { LangSelect } from '../components/LangSelect';
 import { ThemeSelect } from '../components/ThemeSelect';
 import { saveFailed, useDraft, useFormDialog, useUnsaved } from '../components/Unsaved';
@@ -179,7 +179,7 @@ function Members({ settings, disabled, onChange }: { settings: Settings; disable
       <p>{tr('Les membres se connectent sur')} <a href="/espace-membre/connexion" target="_blank" rel="noreferrer">/espace-membre/connexion</a> {tr('et voient le contenu réservé.')}</p>
       <Toggle label={tr('Inscription libre')} checked={settings.registration} onChange={onChange} />
       <p className="hint">{tr('Un administrateur approuve chaque compte dans « Utilisateurs ». Avec l\'envoi de courriels, le visiteur confirme d\'abord son adresse.')}</p>
-      {mail.data && !(mail.data.configured && mail.data.links) && <p role="alert">{tr('Sans serveur d’envoi (ci-dessous) ou sans PUBLIC_URL dans')} <code>.env</code>{tr(', les adresses des inscrits ne sont pas vérifiées et « Mot de passe oublié » reste fermé.')}</p>}
+      {mail.data && !(mail.data.configured && mail.data.links) && <p role="alert">{tr('Sans serveur d’envoi (onglet « Courriels et agenda ») ou sans PUBLIC_URL dans')} <code>.env</code>{tr(', les adresses des inscrits ne sont pas vérifiées et « Mot de passe oublié » reste fermé.')}</p>}
     </fieldset>
   );
 }
@@ -225,7 +225,26 @@ export function SettingsPage() {
   return <Loader query={settings}>{() => <SettingsForm settings={settings.data!} />}</Loader>;
 }
 
+/** Langues proposées pour le site; une autre se saisit par son code. */
+const SITE_LANGUAGES = ['fr-CA', 'fr-FR', 'fr-BE', 'fr-CH', 'fr', 'en-CA', 'en-US', 'en-GB', 'en'];
+
+function SiteLanguage({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [other, setOther] = useState(!SITE_LANGUAGES.includes(value));
+  const names = new Intl.DisplayNames([locale], { type: 'language', languageDisplay: 'standard' });
+  const label = (code: string) => { const name = names.of(code) ?? code; return name.charAt(0).toUpperCase() + name.slice(1); };
+  return (
+    <>
+      <SelectField label={tr('Langue du site')} value={other ? 'other' : value} options={[...SITE_LANGUAGES.map((code) => ({ value: code, label: label(code) })), { value: 'other', label: tr('Autre…') }]} onChange={(next) => { setOther(next === 'other'); if (next !== 'other') onChange(next); }} />
+      {other && <TextField label={tr('Code de la langue')} help={tr('Exemples : es, de, pt-BR.')} value={value} onChange={onChange} />}
+    </>
+  );
+}
+
+type SettingsTab = 'general' | 'visiteurs' | 'variables' | 'connexions' | 'mises-a-jour';
+
 function SettingsForm({ settings }: { settings: Settings }) {
+  // L'onglet suit l'adresse après « # » : on peut le mettre en favori ou y renvoyer.
+  const [tab, setTab] = useState(() => window.location.hash.slice(1) || 'general');
   const pages = useApi<PageSummary[]>('pages');
   const admin = useCan('admin');
   const { d, setD, dirty, rev, saved, reload } = useDraft(settings);
@@ -236,28 +255,44 @@ function SettingsForm({ settings }: { settings: Settings }) {
   };
   useUnsaved(dirty, () => submit());
   const home = pages.data?.find((p) => p._id === d.homePageId);
+  const tabs: [SettingsTab, string][] = [['general', tr('Général')], ['visiteurs', tr('Visiteurs et membres')], ['variables', tr('Variables')]];
+  if (admin) tabs.push(['connexions', tr('Courriels et agenda')], ['mises-a-jour', tr('Mises à jour')]);
+  const shown = tabs.some(([id]) => id === tab) ? tab : 'general';
   return (
     <>
-      <PageHead title={tr('Réglages')}>{admin && <Button variant="primary" busy={save.isPending} onClick={() => submit()}>{tr('Enregistrer')}</Button>}</PageHead>
+      <PageHead title={tr('Réglages')}>{admin && <Button variant="primary" busy={save.isPending} disabled={!dirty} onClick={() => submit()}>{tr('Enregistrer')}</Button>}</PageHead>
+      {dirty && <p className="hint" role="status">{tr('Modifications non enregistrées.')}</p>}
+      <div className="tabs settings-tabs" role="tablist">
+        {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => { setTab(id); window.history.replaceState(window.history.state, '', `#${id}`); }}>{label}</button>)}
+      </div>
+      {/* Les onglets restent montés : une saisie en cours n'est pas perdue en changeant d'onglet. */}
+      <div role="tabpanel" hidden={shown !== 'general'}>
       <fieldset key={rev} className="plain card narrow" disabled={!admin}>
         <TextField label={tr('Nom du site')} value={d.siteName} onChange={(siteName) => setD({ ...d, siteName })} />
         <TextArea label={tr('Description')} help={tr('Utilisée par les moteurs de recherche pour la page d\'accueil.')} value={d.description} onChange={(description) => setD({ ...d, description })} />
         <SelectField label={tr('Page d\'accueil')} value={d.homePageId} help={home && !home.published ? tr('Cette page n\'est pas publiée : l\'accueil du site affichera « Page introuvable ».') : undefined} options={(pages.data ?? []).filter((p) => p.kind === 'page' && !p.translationOf).map((p) => ({ value: p._id, label: p.title }))} onChange={(homePageId) => setD({ ...d, homePageId })} />
-        <TextField label={tr('Langue du site')} help={tr('Exemples : fr, fr-CA, en.')} value={d.language} onChange={(language) => setD({ ...d, language })} />
+        <SiteLanguage value={d.language} onChange={(language) => setD({ ...d, language })} />
         <ImageInput label={tr('Icône du site')} value={d.favicon} onChange={(favicon) => setD({ ...d, favicon })} />
         <Toggle label={tr('Site bilingue')} checked={d.bilingual} onChange={(bilingual) => setD({ ...d, bilingual })} />
         <p className="hint">{tr('Le site est offert en français et en anglais : les pages, articles, menus et blocs modèles se traduisent depuis leurs listes.')}</p>
+      </fieldset>
+      {d.bilingual && <SecondLanguage key={`langue-${rev}`} settings={d} disabled={!admin} onChange={(translations) => setD({ ...d, translations })} />}
+      </div>
+      <div role="tabpanel" hidden={shown !== 'visiteurs'}>
+      <fieldset key={`visiteurs-${rev}`} className="plain card narrow" disabled={!admin}>
+        <h2>{tr('Vie privée et commentaires')}</h2>
         <SelectField label={tr('Commentaires sous les articles')} help={tr('Chaque commentaire paraît après approbation, dans « Commentaires ».')} value={d.comments ?? 'off'} options={[{ value: 'off', label: tr('Désactivés') }, { value: 'members', label: tr('Personnes connectées seulement') }, { value: 'all', label: tr('Tout le monde') }]} onChange={(comments) => setD({ ...d, comments: comments as Settings['comments'] })} />
         <Toggle label={tr('Mesurer la fréquentation')} checked={d.statistics !== false} onChange={(statistics) => setD({ ...d, statistics })} />
         <Toggle label={tr('Retirer la position GPS et les métadonnées des photos téléversées')} checked={!d.keepPhotoMetadata} onChange={(strip) => setD({ ...d, keepPhotoMetadata: !strip })} />
         <p className="hint">{tr('Sans témoins ni adresses IP. Les résultats sont dans « Statistiques ».')}</p>
       </fieldset>
-      {d.bilingual && <SecondLanguage key={`langue-${rev}`} settings={d} disabled={!admin} onChange={(translations) => setD({ ...d, translations })} />}
       <Members key={`membres-${rev}`} settings={d} disabled={!admin} onChange={(registration) => setD({ ...d, registration })} />
-      <Variables key={`variables-${rev}`} settings={d} disabled={!admin} onChange={(patch) => setD({ ...d, ...patch })} />
-      {admin && <MailCard />}
-      {admin && <GoogleCalendarCard />}
-      {admin && <Updates />}
+      </div>
+      <div role="tabpanel" hidden={shown !== 'variables'}>
+        <Variables key={`variables-${rev}`} settings={d} disabled={!admin} onChange={(patch) => setD({ ...d, ...patch })} />
+      </div>
+      {admin && <div role="tabpanel" hidden={shown !== 'connexions'}><MailCard /><GoogleCalendarCard /></div>}
+      {admin && <div role="tabpanel" hidden={shown !== 'mises-a-jour'}><Updates /></div>}
     </>
   );
 }

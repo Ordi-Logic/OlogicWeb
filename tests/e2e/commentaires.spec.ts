@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 test.use({ isolate: 'commentaires' });
 
 test('commentaire : réglage, envoi d’un visiteur et approbation', async ({ admin, ready, browser, problems }) => {
-  await admin.goto(`${ready.url}/admin/reglages`);
+  await admin.goto(`${ready.url}/admin/reglages#visiteurs`);
   await admin.getByLabel('Commentaires sous les articles').selectOption('all');
   await admin.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(admin.getByText('Réglages enregistrés')).toBeVisible();

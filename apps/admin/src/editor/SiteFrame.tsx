@@ -4,6 +4,7 @@ import { LayoutView, pageCss, type EditorHooks, type RenderContext } from '@olog
 import { SIDEBAR_WIDTH, sideOf, type Content, type Device, type Page, type Side, type Theme } from '@ologic/shared';
 import { CANVAS_CSS } from './canvasCss';
 import { tr } from '../i18n';
+import { usePhone } from './phone';
 
 export const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
 const DOC = '<!doctype html><html class="js"><head></head><body></body></html>';
@@ -36,7 +37,9 @@ export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, 
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const width = DEVICE_WIDTH[device];
+  const phone = usePhone();
+  // Sur un téléphone, on voit la mise en page mobile; les réglages « ordinateur » restent ceux qu'on modifie, donc valables partout.
+  const width = DEVICE_WIDTH[phone && device === 'desktop' ? 'mobile' : device];
   const scale = Math.min(1, box.w / width || 1);
   const view = <LayoutView layout={content.layout} ctx={ctx} editor={editor} />;
   const frozen = (c: Content) => <LayoutView layout={c.layout} ctx={ctx} />;
@@ -59,7 +62,7 @@ export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, 
       </div>
       {body && createPortal(
         <div
-          className="ed-body" data-dragging={dragging || undefined} data-zone={kind !== 'page' || undefined} onKeyDown={onKeyDown}
+          className="ed-body" data-dragging={dragging || undefined} data-zone={kind !== 'page' || undefined} data-phone={phone || undefined} onKeyDown={onKeyDown}
           onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) e.preventDefault(); }}
           onClick={onBackground} onSubmit={(e) => e.preventDefault()}
           // Les commandes de l'éditeur gardent leur taille à l'écran quand l'aperçu est réduit.

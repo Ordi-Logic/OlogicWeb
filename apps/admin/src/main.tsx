@@ -6,7 +6,7 @@ import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLoca
 import { ANY_MODULE, hasRole, type LicenseStatus, type PublicUser, type Role, type Settings } from '@ologic/shared';
 import { api, LastUser, queryClient, useApi, useMe, useUser } from './api';
 import { Button, Empty, Feedback, showError } from './ui';
-import { Login, Relogin, Setup } from './pages/Access';
+import { Login, Relogin, ResetPassword, Setup } from './pages/Access';
 import { Brand } from './components/Brand';
 import { NavGroup } from './components/NavGroup';
 import { useMiniSidebar } from './components/sidebar';
@@ -214,6 +214,7 @@ function Crash() {
 const router = createBrowserRouter([
   { element: <Root />, errorElement: <Crash />, children: [
     { path: '/setup', element: <Setup /> },
+    { path: '/reinitialiser', element: <ResetPassword /> },
     { element: <Guard />, children: [
       { path: '/pages/:id', element: <Editor /> },
       { path: '/blocs-modeles/:id', element: <TemplateEditor /> },

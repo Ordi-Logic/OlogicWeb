@@ -324,7 +324,7 @@ Quand l'adresse d'une page, d'un article ou d'une catégorie publié change, l'a
 
 ### Administration simplifiée
 
-Les personnes qui modifient le site arrivent sur un **tableau de bord** : raccourcis vers les tâches courantes et liste « Pour bien démarrer ». Les écrans avancés (Modèles de page, Blocs modèles, Collections, API externes, Base de données, Redirections, Import et export, Licence) sont cachés dans le menu ; « Tout afficher » les ramène. Dans l'éditeur, la case **Réglages avancés** ajoute les onglets Disposition, Données et CSS et tous les réglages de style. Ces deux choix sont gardés dans le navigateur.
+Les personnes qui modifient le site arrivent sur un **tableau de bord** : raccourcis vers les tâches courantes et liste « Pour bien démarrer ». Les écrans avancés (Modèles de page, Blocs modèles, Collections, API externes, Base de données, Redirections, Import et export, Licence) sont cachés dans le menu ; « Tout afficher » les ramène. Dans l'éditeur, la case **Réglages avancés** ajoute les onglets Disposition, Données et CSS et tous les réglages de style. Ces deux choix sont gardés dans le navigateur. Après la première publication d'une page absente des menus, l'éditeur propose de l'ajouter à un menu. Les « Réglages » sont répartis en onglets, et la langue du site se choisit dans une liste. Sur un téléphone, l'éditeur montre un panneau à la fois (Ajouter, Aperçu de la page, Réglages) et l'aperçu prend la largeur du téléphone ; les modifications restent valables pour tous les écrans.
 
 ### Copier et coller des blocs
 
@@ -441,7 +441,7 @@ Chaque route d'API déclare les rôles permis dans `config.access`; le serveur r
 
 Une page, une section ou un bloc peut être réservé aux personnes connectées (champ « Visible par » de l'éditeur, puis « Publier »). Le serveur retire ce contenu avant de répondre à un visiteur anonyme ; une page réservée le renvoie à la connexion. Les membres se connectent avec le bloc Connexion ou sur `/espace-membre/connexion`. Tout compte actif, d'administration compris, voit le contenu réservé.
 
-Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Chaque compte inscrit attend l'approbation d'un administrateur. Avec l'[envoi de courriels](#envoi-de-courriels) et `PUBLIC_URL`, le visiteur confirme d'abord son adresse par un lien valable 48 heures et y choisit son mot de passe. Sans eux, il choisit son mot de passe à l'inscription et **son adresse n'est pas vérifiée** : n'approuvez que les personnes que vous reconnaissez. « Mot de passe oublié » (réservé aux membres) demande l'envoi de courriels.
+Un administrateur crée les membres dans « Utilisateurs », ou active l'inscription libre dans « Réglages ». Chaque compte inscrit attend l'approbation d'un administrateur. Avec l'[envoi de courriels](#envoi-de-courriels) et `PUBLIC_URL`, le visiteur confirme d'abord son adresse par un lien valable 48 heures et y choisit son mot de passe. Sans eux, il choisit son mot de passe à l'inscription et **son adresse n'est pas vérifiée** : n'approuvez que les personnes que vous reconnaissez. Pour les membres aussi, « Mot de passe oublié » demande l'envoi de courriels.
 
 Sur `/espace-membre`, chacun change son nom ; les membres y changent aussi leur mot de passe.
 
@@ -508,7 +508,9 @@ Chaque personne ayant le rôle « Lecture » ou un rôle de gestionnaire ajoute 
 
 Chaque utilisateur peut activer la double authentification dans « Mon compte » : une application d'authentification (TOTP) donne alors un code à chaque connexion, et huit codes de secours à usage unique sont affichés à l'activation. Un administrateur peut la retirer à un autre utilisateur dans « Utilisateurs ».
 
-Mot de passe ou téléphone perdu sans autre administrateur : sur le serveur, lancez
+**Mot de passe oublié.** Avec l'[envoi de courriels](#envoi-de-courriels) et `PUBLIC_URL`, l'écran de connexion envoie un lien valable une heure, à usage unique, qui ferme les sessions ouvertes. La double authentification reste exigée. Qui contrôle la boîte courriel d'un administrateur sans double authentification peut donc prendre son compte : activez-la.
+
+Sans envoi de courriels, ou si le téléphone est perdu, et sans autre administrateur : sur le serveur, lancez
 
 ```bash
 npm run reset-password -- --email adresse@exemple.com            # nouveau mot de passe

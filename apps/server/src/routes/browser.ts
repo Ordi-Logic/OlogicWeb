@@ -49,7 +49,7 @@ export function assertSafeFilter(value: unknown): void {
   if (value === null || typeof value !== 'object') return;
   for (const [k, v] of Object.entries(value)) {
     if (['$where', '$function', '$accumulator', '$expr', '$jsonSchema'].includes(k)) throw new HttpError(400, 'Opérateur non permis : {k}', undefined, { k });
-    if (/passwordHash|^totp(\.|$)|^tokens?(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, 'Champ non consultable : {k}', undefined, { k });
+    if (/passwordHash|^totp(\.|$)|^tokens?(\.|$)|^adminReset(\.|$)|^headers(\.|$)/.test(k)) throw new HttpError(400, 'Champ non consultable : {k}', undefined, { k });
     assertSafeFilter(v);
   }
 }
@@ -64,7 +64,7 @@ export function registerBrowser(app: FastifyInstance, store: Store) {
     return store.collection(name);
   };
   const mask = (name: string, doc: Doc): Doc => {
-    if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}), ...(doc.token ? { token: '(masqué)' } : {}) };
+    if (name === 'users') return { ...doc, passwordHash: '(masqué)', ...(doc.totp ? { totp: '(masqué)' } : {}), ...(doc.token ? { token: '(masqué)' } : {}), ...(doc.adminReset ? { adminReset: '(masqué)' } : {}) };
     if (name === 'orders') return { ...doc, tokens: '(masqué)' };
     if ((name === 'registrations' || name === 'subscribers') && doc.token) return { ...doc, token: '(masqué)' };
     if (name === 'dataSources') return maskSource(doc as unknown as DataSource) as unknown as Doc;

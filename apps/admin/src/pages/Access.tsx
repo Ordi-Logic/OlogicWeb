@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { Brand } from '../components/Brand';
 import { LangSelect } from '../components/LangSelect';
 import { ThemeSelect } from '../components/ThemeSelect';
@@ -49,10 +49,79 @@ export function Login() {
   const client = useQueryClient();
   const setup = useApi<{ needed: boolean }>('setup');
   const { login, fields } = useLogin(() => client.resetQueries());
+  const [forgot, setForgot] = useState(false);
   if (setup.data?.needed) return <Navigate to="/setup" replace />;
+  if (forgot) return <Forgot onBack={() => setForgot(false)} />;
   return (
     <Gate title={tr('Connexion')} onSubmit={() => login.mutate()} error={login.error} busy={login.isPending} action={tr('Se connecter')}>
       {fields}
+      <p className="auth-link"><button type="button" className="link" onClick={() => setForgot(true)}>{tr('Mot de passe oublié?')}</button></p>
+    </Gate>
+  );
+}
+
+/** Demande d'un lien par courriel; sans envoi configuré, on explique les autres moyens. */
+function Forgot({ onBack }: { onBack: () => void }) {
+  const can = useApi<{ available: boolean }>('auth/forgot');
+  const [email, setEmail] = useState('');
+  const run = useMutation({ mutationFn: () => api.post('/api/auth/forgot', { email }) });
+  const back = <p className="auth-link"><button type="button" className="link" onClick={onBack}>{tr('Retour à la connexion')}</button></p>;
+  if (can.data && !can.data.available) {
+    return (
+      <main className="auth">
+        <Brand />
+        <div className="auth-box">
+          <h1>{tr('Mot de passe oublié?')}</h1>
+          <p>{tr('Ce site n’est pas encore réglé pour envoyer des courriels. Deux moyens de retrouver l’accès :')}</p>
+          <ul>
+            <li>{tr('Demandez à un autre administrateur de changer votre mot de passe dans « Utilisateurs ».')}</li>
+            <li>{tr('Sinon, la personne qui gère le serveur peut exécuter cette commande :')} <code>npm run reset-password -- --email …</code></li>
+          </ul>
+          {back}
+        </div>
+      </main>
+    );
+  }
+  return (
+    <Gate title={tr('Mot de passe oublié?')} intro={run.isSuccess ? undefined : tr('Entrez votre courriel : vous recevrez un lien pour choisir un nouveau mot de passe.')} onSubmit={() => (run.isSuccess ? onBack() : run.mutate())} error={run.error} busy={run.isPending} action={run.isSuccess ? tr('Retour à la connexion') : tr('Recevoir un lien')}>
+      {run.isSuccess ? <p role="status">{tr('Si un compte correspond à cette adresse, un courriel vient de partir. Pensez à regarder dans les indésirables.')}</p> : (
+        <>
+          <TextField label={tr('Courriel')} type="email" autoComplete="username" required value={email} onChange={setEmail} />
+          {back}
+        </>
+      )}
+    </Gate>
+  );
+}
+
+/** Page ouverte par le lien reçu; le jeton est après « # ». */
+export function ResetPassword() {
+  const token = useLocation().hash.slice(1);
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const client = useQueryClient();
+  const run = useMutation({
+    mutationFn: async () => {
+      if (password !== again) throw new Error(tr('Les deux mots de passe diffèrent.'));
+      await api.post('/api/auth/reset', { token, password });
+      await client.resetQueries();
+    },
+  });
+  if (run.isSuccess) {
+    return (
+      <main className="auth">
+        <Brand />
+        <div className="auth-box">
+          <h1>{tr('Mot de passe enregistré')}</h1>
+          <p><Link to="/">{tr('Se connecter')}</Link></p>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <Gate title={tr('Choisir un mot de passe')} onSubmit={() => run.mutate()} error={run.error} busy={run.isPending} action={tr('Enregistrer')}>
+      <TextField label={tr('Nouveau mot de passe')} help={tr('Au moins 10 caractères.')} type="password" minLength={10} required autoComplete="new-password" value={password} onChange={setPassword} />
+      <TextField label={tr('Répéter le mot de passe')} type="password" minLength={10} required autoComplete="new-password" value={again} onChange={setAgain} />
     </Gate>
   );
 }
