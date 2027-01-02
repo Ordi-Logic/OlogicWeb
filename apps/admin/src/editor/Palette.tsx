@@ -27,8 +27,9 @@ const PALETTE_BLOCKS = BLOCKS.filter((b) => b.type !== 'modele').sort((a, b) => 
 
 /** Familles de la palette. Un bloc absent de cette liste va dans la dernière, pour rester visible. */
 const GROUPS: [label: string, types: string[]][] = [
-  [tr('Texte et mise en page'), ['title', 'paragraph', 'hero', 'cards', 'accordion', 'table', 'separator', 'index', 'footer']],
-  [tr('Médias'), ['image', 'carousel', 'video', 'downloads', 'map']],
+  [tr('Les plus utilisés'), ['title', 'paragraph', 'image', 'hero']],
+  [tr('Texte et mise en page'), ['cards', 'accordion', 'table', 'separator', 'index', 'footer']],
+  [tr('Médias'), ['carousel', 'video', 'downloads', 'map']],
   [tr('Activités'), ['events', 'activity', 'countdown', 'timeline']],
   [tr('Communauté'), ['form', 'poll', 'goal', 'sponsors', 'announcement', 'articles', 'products']],
   [tr('Navigation et comptes'), ['menu', 'search', 'language', 'login', 'share']],
@@ -72,6 +73,9 @@ export function Palette() {
             <TextField type="search" label={tr('Rechercher un bloc')} value={query} onChange={setQuery} />
             {[...GROUPS.map(([label]) => label), OTHERS].map((group) => {
               const inside = blocks.filter((b) => groupOf(b.type) === group);
+              // Les plus utilisés se lisent dans leur ordre d'usage, les autres par ordre alphabétique.
+              const order = group === GROUPS[0]![0] ? GROUPS[0]![1] : null;
+              if (order) inside.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
               return inside.length > 0 && (
                 <Fragment key={group}>
                   <h3>{group}</h3>

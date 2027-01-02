@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, ChartLine, ClipboardCheck, CornerDownRight, UserCheck, ListChecks, MessageSquare, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react';
+import { Boxes, CalendarCheck, Component, Database, ExternalLink, FileText, Image, KeyRound, Send, LayoutTemplate, ListTree, LogOut, Newspaper, Palette, Plug, Server, Settings as Cog, Tags, ArrowLeftRight, ClipboardList, Users as UsersIcon, Trash2, ChartColumn, ChartLine, ClipboardCheck, CornerDownRight, UserCheck, ListChecks, MessageSquare, type LucideIcon, Vote, BadgeCheck, Package, PackageCheck, ReceiptText, TicketPercent, Store, PanelLeftClose, PanelLeftOpen, Menu, X, House, SlidersHorizontal } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
@@ -10,6 +10,7 @@ import { Login, Relogin, Setup } from './pages/Access';
 import { Brand } from './components/Brand';
 import { NavGroup } from './components/NavGroup';
 import { useMiniSidebar } from './components/sidebar';
+import { local } from './storage';
 import { Resizer, usePanelWidth } from './editor/Resizer';
 import { BackupAlert } from './components/BackupAlert';
 import { Assistant } from './components/Assistant';
@@ -31,6 +32,7 @@ const Posts = load(posts, 'Posts'), PostEditor = load(posts, 'PostEditor');
 const Media = load(() => import('./pages/Media'), 'Media');
 const menus = () => import('./pages/Menus');
 const Menus = load(menus, 'Menus'), MenuEditor = load(menus, 'MenuEditor');
+const Dashboard = load(() => import('./pages/Dashboard'), 'Dashboard');
 const Trash = load(() => import('./pages/Trash'), 'Trash');
 const BlockTemplates = load(() => import('./pages/BlockTemplates'), 'BlockTemplates');
 const polls = () => import('./pages/Polls');
@@ -73,8 +75,14 @@ const navFor = (roles: Role[]) => NAV.map((g) => ({ ...g, items: g.items.filter(
 /** Sans accès à aucun module : seulement les écrans de la porte. */
 const doorOnly = (roles: Role[]) => !hasRole(roles, ANY_MODULE);
 
+/** Écrans qu'une personne débutante n'a pas à voir : cachés tant qu'elle n'a pas choisi « Tout afficher ». */
+const ADVANCED = new Set(['/modeles', '/blocs-modeles', '/collections', '/api', '/base', '/redirections', '/transfert', '/licence']);
+const SHOW_ALL = 'ol-admin-nav-advanced';
+
+/** Le tableau de bord pour qui modifie le site; les autres arrivent sur leur premier écran. */
 function Home() {
   const me = useMe();
+  if (hasRole(me.data?.roles ?? [], 'web')) return <Dashboard />;
   return <Navigate to={navFor(me.data?.roles ?? [])[0]?.items[0]![0] ?? '/compte'} replace />;
 }
 
@@ -86,6 +94,17 @@ function Shell() {
   const [width, setWidth] = usePanelWidth('sidebar');
   const [mini, toggleMini, narrow] = useMiniSidebar();
   const license = useApi<LicenseStatus>('license', Boolean(me.data));
+  const [all, setAll] = useState(() => local.get(SHOW_ALL) === '1');
+  const isCurrent = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
+  const groups = navFor(user?.roles ?? []);
+  const advanced = groups.some((g) => g.items.some(([to]) => ADVANCED.has(to)));
+  // L'écran affiché reste dans le menu, même avancé.
+  const shown = groups.map((g) => ({ ...g, items: g.items.filter(([to]) => all || !ADVANCED.has(to) || isCurrent(to)) })).filter((g) => g.items.length);
+  const toggleAll = () => {
+    local.set(SHOW_ALL, all ? '0' : '1');
+    setAll(!all);
+  };
+  const allLabel = all ? tr('Affichage simple') : tr('Tout afficher');
   // Sur un écran étroit, le menu est replié sous une barre ; il retient l'écran où il a été ouvert, donc toute navigation le referme.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const open = narrow && openedAt === key;
@@ -111,13 +130,15 @@ function Shell() {
           <a className="site-link" href="/" target="_blank" rel="noreferrer" title={tip(`${siteName} – ${tr('Voir le site')}`)}>
             {mini ? <><ExternalLink size={17} /><span className="sr">{siteName} {tr('Voir le site')}</span></> : <><strong>{siteName}</strong><span>{tr('Voir le site')} <ExternalLink size={12} /></span></>}
           </a>
-          {navFor(user?.roles ?? []).map((g, i) => (
+          {hasRole(user?.roles ?? [], 'web') && <div className="nav-group"><NavLink to="/" end title={tip(tr('Tableau de bord'))}><House size={17} />{text(tr('Tableau de bord'))}</NavLink></div>}
+          {shown.map((g, i) => (
             // La première catégorie (Contenu) est ouverte d'office, comme celle de l'écran affiché.
-            <NavGroup key={g.title} id={g.items[0]![0]} title={g.title} mini={mini} defaultOpen={i === 0 || g.items.some(([to]) => pathname === to || pathname.startsWith(`${to}/`))}>
+            <NavGroup key={g.title} id={NAV.find((n) => n.title === g.title)!.items[0]![0]} title={g.title} mini={mini} defaultOpen={i === 0 || g.items.some(([to]) => isCurrent(to))}>
               {g.items.map(([to, label, Icon]) => <NavLink key={to} to={to} title={tip(label)}><Icon size={17} />{text(label)}</NavLink>)}
             </NavGroup>
           ))}
           <div className="nav-group nav-foot">
+            {advanced && <button type="button" title={tip(allLabel)} onClick={toggleAll}><SlidersHorizontal size={17} />{text(allLabel)}</button>}
             {license.data?.edition === 'community' && <a className="bmc-link" href="https://www.buymeacoffee.com/ordilogicW" target="_blank" rel="noopener noreferrer" title={tip('Buy me a coffee')}><span aria-hidden="true">☕</span>{text('Buy me a coffee')}</a>}
             <NavLink to="/compte" title={tip(user?.name)}><KeyRound size={17} />{text(user?.name)}</NavLink>
             <button type="button" title={tip(tr('Se déconnecter'))} onClick={logout}><LogOut size={17} />{text(tr('Se déconnecter'))}</button>

@@ -152,6 +152,9 @@ export const Stale = ({ query }: { query: { isError: boolean; fetchStatus: strin
 export const LoadError = ({ error, retry }: { error: Error; retry: () => unknown }) => <Empty>{error.message}<Button onClick={() => void retry()}>{tr('Réessayer')}</Button></Empty>;
 export const fmtDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const fmtSize = (n: number) => (n < 1024 ? tr('{n} o', { n }) : n < 1048576 ? tr('{n} Ko', { n: Math.round(n / 1024) }) : tr('{n} Mo', { n: (n / 1048576).toFixed(1) }));
+/** Recherche sans accents ni majuscules, dans n'importe lequel des textes. */
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const matches = (query: string, ...texts: string[]) => texts.some((t) => plain(t).includes(plain(query.trim())));
 export const moveItem = <T,>(list: T[], from: number, by: number): T[] => {
   const to = from + by;
   if (to < 0 || to >= list.length) return list;

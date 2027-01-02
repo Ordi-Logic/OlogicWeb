@@ -150,6 +150,34 @@ function SectionTools({ section }: { section: Section }) {
   );
 }
 
+const COMMON = ['title', 'paragraph', 'image', 'hero'];
+
+/** Sous une section : ajoute une nouvelle section, avec un bloc courant ou vide pour la remplir depuis la palette. */
+function AddHere({ section }: { section: Section }) {
+  const [open, setOpen] = useState(false);
+  const add = (type?: string) => {
+    const next = newSection();
+    let id = '';
+    edit((c) => {
+      c.layout.sections.splice(c.layout.sections.findIndex((s) => s.id === section.id) + 1, 0, next);
+      if (type) id = insertBlock(c, next.id, type, useEditor.getState().device);
+    });
+    setOpen(false);
+    select(type ? { kind: 'block', id } : { kind: 'section', id: next.id });
+  };
+  return (
+    <div className="ed-add" data-open={open || undefined} onClick={(e) => e.stopPropagation()}>
+      {open ? (
+        <>
+          {COMMON.map((type) => <button key={type} type="button" onClick={() => add(type)}>{getBlock(type)?.label}</button>)}
+          <button type="button" onClick={() => add()}>{tr('Autre bloc…')}</button>
+          <button type="button" aria-label={tr('Fermer')} onClick={() => setOpen(false)}>✕</button>
+        </>
+      ) : <button type="button" onClick={() => setOpen(true)}>{tr('+ Ajouter ici')}</button>}
+    </div>
+  );
+}
+
 export function handleKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void; target: EventTarget | null }) {
   const el = e.target as HTMLElement | null;
   if (el?.closest?.('input,textarea,select,[contenteditable=true],.cm-editor')) return;
@@ -207,6 +235,7 @@ export function Canvas({ ctx, theme, header, footer, left, right, canEdit }: { c
         return (
           <>
             {canEdit && selection?.kind === 'section' && selection.id === s.id && <SectionTools section={s} />}
+            {canEdit && !drag && <AddHere section={s} />}
             {line === i && <div className="ed-line ed-line-top" />}
             {line === list.length && i === list.length - 1 && <div className="ed-line ed-line-bottom" />}
           </>

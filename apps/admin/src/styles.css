@@ -120,6 +120,11 @@ td > .tag:first-child, .list .tag { margin-left: 0; }
 .content > h2 { margin: 32px 0 12px; }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; margin-bottom: 24px; }
 .page-head p { margin-top: 6px; max-width: 65ch; color: var(--ink-2); }
+/* Le bouton principal (enregistrer, publier, nouveau) reste à portée pendant le défilement. Sur écran étroit, la barre du menu occupe déjà le haut. */
+@media (min-width: 861px) {
+  html:has(.page-head .btn-primary) { scroll-padding-top: 110px; }
+  .page-head:has(.actions .btn-primary) { position: sticky; top: 0; z-index: 20; margin: -12px 0 12px; padding: 12px 0; background: var(--bg); }
+}
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .actions .field { margin: 0; }
 table { width: 100%; border-collapse: collapse; }
@@ -187,6 +192,17 @@ td a { font-weight: 550; }
 .choices { border: 0; padding: 16px 0 0; display: grid; gap: 8px; }
 .choices legend { font-weight: 600; }
 .choices label { display: flex; gap: 8px; align-items: baseline; }
+
+/* Tableau de bord */
+.tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.task { display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.task:hover { border-color: var(--action); }
+.task svg { color: var(--action); }
+.task span { color: var(--ink-2); font-size: 0.9rem; }
+.step { display: flex; align-items: center; gap: 10px; }
+.step svg { flex: none; }
+.step[data-done] { color: var(--ink-2); }
+.step[data-done] svg { color: var(--ok); }
 
 /* Fenêtres et messages */
 .modal { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 16px; color: inherit; background: var(--paper); box-shadow: 0 24px 60px #0000004d; }
@@ -281,7 +297,11 @@ button.media-tile:hover { border-color: var(--grid); }
 .layout-sample { display: grid; align-content: center; gap: 6px; height: 96px; padding: 8px; border-radius: 4px; background: var(--field); }
 .layout-sample i { height: 36px; border-radius: 3px; background: color-mix(in srgb, var(--action) 45%, transparent); }
 .layout-sample[data-layout='list'] i { height: 22px; border-left: 22px solid var(--action); background: color-mix(in srgb, var(--action) 25%, transparent); }
-.editor-actions { display: flex; align-items: center; gap: 4px; }
+.editor-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.editor-bar { flex-wrap: wrap; }
+.inspector-advanced { padding: 6px 14px 0; }
+/* Les libellés de la barre ne s'affichent que s'il y a la place. */
+@media (max-width: 1399px) { .bar-label { display: none; } .editor-actions .btn-ghost { padding: 6px; min-width: 36px; } }
 .banner { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
 .banner-error { background: color-mix(in srgb, var(--danger) 16%, var(--paper)); color: var(--danger); }
 .backup-alert { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; border-radius: 6px; }
@@ -391,7 +411,6 @@ button.media-tile:hover { border-color: var(--grid); }
   .menu-summary { flex-wrap: wrap; }
   .menu-options > .field:is(:first-child, :nth-child(2)), .menu-extra { grid-column: auto; }
   .editor { height: auto; min-height: 100vh; }
-  .editor-bar { flex-wrap: wrap; }
   .editor-main { grid-template-columns: minmax(0, 1fr); }
   .resizer { display: none; }
   .stage { height: 70vh; }

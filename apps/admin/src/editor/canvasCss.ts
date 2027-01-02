@@ -36,5 +36,8 @@ html{scroll-behavior:auto}
 .ed-margin-top,.ed-margin-bottom{width:26px;height:6px;left:calc(25% - 13px);cursor:ns-resize}.ed-margin-top{top:-4px}.ed-margin-bottom{bottom:-4px}
 .ed-margin-left,.ed-margin-right{height:20px;width:6px;top:calc(25% - 10px);cursor:ew-resize}.ed-margin-left{left:-4px}.ed-margin-right{right:-4px}
 .ed-tip{position:absolute;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);padding:5px 9px;border-radius:4px;background:#0b2a38;color:#fff;font:600 12px/1 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+.ed-add{position:absolute;left:50%;bottom:0;transform:translate(-50%,50%) scale(var(--ed-zoom,1));z-index:28;display:flex;gap:2px;padding:2px;border-radius:999px;background:#0b2a38;white-space:nowrap;opacity:0;pointer-events:none}
+.ed-add button{padding:5px 12px;border:0;border-radius:999px;background:none;color:#fff;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer}.ed-add button:hover,.ed-add button:focus-visible{background:#ffffff2e}
+[data-section]:hover>.ed-add,[data-section][data-selected]>.ed-add,[data-section]:last-of-type>.ed-add,.ed-add:focus-within,.ed-add[data-open]{opacity:1;pointer-events:auto}
 .ed-empty{padding:80px 24px;text-align:center;font:500 16px/1.5 system-ui,sans-serif;color:#4a5966}
 `;

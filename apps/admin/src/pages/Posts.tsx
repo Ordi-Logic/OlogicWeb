@@ -1,4 +1,4 @@
-import { History, Plus, Trash2 } from 'lucide-react';
+import { History, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -6,7 +6,7 @@ import { categoryTree, dayIn, postPeriod, slugify, type Block, type Category, ty
 import { api, useAction, useApi, useCan } from '../api';
 import { ImageInput } from '../components/MediaPicker';
 import { BlockList, postBlocks, postLayout } from '../components/BlockList';
-import { Button, confirmAction, Empty, fmtDate, Loader, PageHead, showError, TextArea, TextField, toast, Toggle } from '../ui';
+import { Button, confirmAction, Empty, fmtDate, Loader, matches, PageHead, showError, TextArea, TextField, toast, Toggle } from '../ui';
 import { DocLang, OtherVersion, useSecondLang } from '../components/Translations';
 import { tr, locale } from '../i18n';
 import { saveFailed, useDraft, useUnsaved } from '../components/Unsaved';
@@ -34,26 +34,33 @@ export function Posts() {
   const canEdit = useCan('web');
   const remove = useAction((id: string) => api.del(`/api/posts/${id}`), 'posts');
   const second = useSecondLang();
+  const [query, setQuery] = useState('');
+  const names = (p: Post) => categories.filter((c) => p.categories.includes(c._id)).map((c) => c.name).join(', ');
+  const found = posts.data?.filter((p) => !p.translationOf && matches(query, p.title, names(p))) ?? [];
   return (
     <>
-      <PageHead title={tr('Articles')}>{canEdit && <Link className="btn btn-primary" to="/articles/nouveau"><Plus size={16} />{tr('Nouvel article')}</Link>}</PageHead>
+      <PageHead title={tr('Articles')} intro={tr('Vos nouvelles et annonces, datées et classées par catégorie.')}>{canEdit && <Link className="btn btn-primary" to="/articles/nouveau"><Plus size={16} />{tr('Nouvel article')}</Link>}</PageHead>
       <Loader query={posts}>
         {() => !posts.data!.length ? <Empty>{tr('Aucun article. Écrivez le premier, puis affichez-le avec un bloc Articles.')}</Empty> : (
+          <>
+          <TextField type="search" label={tr('Rechercher un article')} value={query} onChange={setQuery} />
+          {!found.length && query && <p className="hint" role="status">{tr('Aucun résultat.')}</p>}
           <table>
             <thead><tr><th>{tr('Titre')}</th><th>{tr('Catégories')}</th><th>{tr('État')}</th><th>{tr('Publication')}</th>{second && <th>{tr('Traduction')}</th>}<th><span className="sr">{tr('Actions')}</span></th></tr></thead>
             <tbody>
-              {posts.data!.filter((p) => !p.translationOf).map((p) => (
+              {found.map((p) => (
                 <tr key={p._id}>
                   <td><Link to={`/articles/${p._id}`}>{p.title}</Link></td>
-                  <td>{categories.filter((c) => p.categories.includes(c._id)).map((c) => c.name).join(', ')}</td>
+                  <td>{names(p)}</td>
                   <td><PostState post={p} today={today} />{period(p) && <div><small>{period(p)}</small></div>}</td>
                   <td>{fmtDate(p.publishedAt)}</td>
                   {second && <td><OtherVersion collection="posts" doc={p} removable /></td>}
-                  <td className="row-actions">{canEdit && <Button variant="ghost" icon={<Trash2 size={16} />} aria-label={tr('Supprimer {title}', { title: p.title })} title={tr('Supprimer')} onClick={async () => { if (await confirmAction({ title: tr('Supprimer « {title} »?', { title: p.title }), text: tr('L\'article ira dans la corbeille, d\'où vous pourrez le restaurer pendant 30 jours.'), action: tr('Supprimer'), danger: true })) remove.mutate(p._id, { onError: showError }); }} />}</td>
+                  <td className="row-actions"><Link className="btn" to={`/articles/${p._id}`}><Pencil size={15} />{canEdit ? tr('Modifier') : tr('Ouvrir')}</Link>{canEdit && <Button variant="ghost" icon={<Trash2 size={16} />} aria-label={tr('Supprimer {title}', { title: p.title })} title={tr('Supprimer')} onClick={async () => { if (await confirmAction({ title: tr('Supprimer « {title} »?', { title: p.title }), text: tr('L\'article ira dans la corbeille, d\'où vous pourrez le restaurer pendant 30 jours.'), action: tr('Supprimer'), danger: true })) remove.mutate(p._id, { onError: showError }); }} />}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </>
         )}
       </Loader>
     </>
@@ -128,6 +135,11 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
     });
   };
   const release = useUnsaved(dirty, () => { if (canEdit && !save.isPending && d.title.trim()) submit(d.status); });
+  /** Retirer un article en ligne se confirme : le bouton voisine « Mettre à jour ». */
+  const toDraft = async () => {
+    if (d.status === 'published' && !(await confirmAction({ title: tr('Retirer l’article du site?'), text: tr('Il repassera en brouillon et les visiteurs ne le verront plus. Vous pourrez le publier de nouveau.'), action: tr('Retirer du site'), danger: true }))) return;
+    submit('draft');
+  };
   /** La version reprise reste à enregistrer : un article en ligne ne change pas avant « Mettre à jour ». */
   const restore = async (revision: string) => {
     setVersions(false);
@@ -153,7 +165,7 @@ function PostForm({ id, source }: { id: string; source: Draft }) {
           ? <a className="btn" href={`/api/posts/${id}/preview`} target="_blank" rel="noreferrer">{tr('Aperçu')}</a>
           : <a className="btn" href={`${d.lang ? `/${d.lang}` : ''}/articles/${d.slug}`} target="_blank" rel="noreferrer">{tr('Voir')}</a>)}
         {d.status === 'draft' && canEdit && <Button disabled={!d.title.trim() || save.isPending} onClick={preview}>{tr('Aperçu')}</Button>}
-        {canEdit && <Button busy={save.isPending} disabled={!d.title.trim()} onClick={() => submit('draft')}>{d.status === 'published' ? tr('Repasser en brouillon') : tr('Enregistrer le brouillon')}</Button>}
+        {canEdit && <Button busy={save.isPending} disabled={!d.title.trim()} onClick={() => void toDraft()}>{d.status === 'published' ? tr('Repasser en brouillon') : tr('Enregistrer le brouillon')}</Button>}
         {canEdit && <Button variant="primary" busy={save.isPending} disabled={!d.title.trim()} onClick={() => submit('published')}>{d.status === 'published' ? tr('Mettre à jour') : tr('Publier')}</Button>}
         {!isNew && <Button icon={<History size={16} />} onClick={() => setVersions(true)}>{tr('Versions')}</Button>}
         {!isNew && <OtherVersion collection="posts" doc={d} />}

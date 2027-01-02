@@ -62,6 +62,8 @@ export function SiteFrame({ content, kind = 'page', ctx, theme, header, footer, 
           className="ed-body" data-dragging={dragging || undefined} data-zone={kind !== 'page' || undefined} onKeyDown={onKeyDown}
           onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) e.preventDefault(); }}
           onClick={onBackground} onSubmit={(e) => e.preventDefault()}
+          // Les commandes de l'éditeur gardent leur taille à l'écran quand l'aperçu est réduit.
+          style={{ '--ed-zoom': 1 / scale } as React.CSSProperties}
         >
           <style>{css}</style>
           <style>{CANVAS_CSS}</style>

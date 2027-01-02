@@ -12,7 +12,7 @@ const GROUPS: { kind: CheckIssue['kind']; title: string; help: string }[] = [
   { kind: 'menu', title: tr('Éléments de menu masqués'), help: tr('Leur page n’est pas publiée ou leur catégorie n’existe plus : le site ne les affiche pas.') },
   { kind: 'button', title: tr('Boutons sans lien'), help: tr('Un libellé est saisi, mais aucune adresse.') },
   { kind: 'image', title: tr('Images manquantes'), help: tr('Elles ne sont plus dans la médiathèque.') },
-  { kind: 'alt', title: tr('Images sans texte alternatif'), help: tr('Les lecteurs d’écran ne peuvent pas les décrire.') },
+  { kind: 'alt', title: tr('Images sans description'), help: tr('Les lecteurs d’écran ne peuvent pas les décrire.') },
   { kind: 'description', title: tr('Pages sans description'), help: tr('Les moteurs de recherche n’ont pas de résumé à afficher.') },
 ];
 const TYPES: Record<CheckIssue['type'], string> = { page: tr('Page'), post: tr('Article'), menu: tr('Menu'), settings: tr('Réglages') };

@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ClipboardPaste, Eye, History, LayoutTemplate, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ClipboardPaste, ExternalLink, Eye, History, LayoutTemplate, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
-import { sideOf, zSlug, type Content, type Page } from '@ologic/shared';
+import { sideOf, zSlug, type Content, type Page, type Settings } from '@ologic/shared';
 import { api, ApiError, useApi, useCan } from '../api';
 import { Button, confirmAction, download, LoadError, Modal, showError, TextField, toast } from '../ui';
 import { Canvas, handleKey } from './Canvas';
@@ -77,7 +77,8 @@ export default function Editor() {
   const client = useQueryClient();
   const canEdit = useCan('web');
   const clip = useClipboard((s) => s.clip);
-  const { page, content, past, future } = useEditor();
+  const { page, content, past, future, saved } = useEditor();
+  const settings = useApi<Settings>('settings');
   const docLang = page?._id === id ? page.lang : undefined;
   // La page doit être connue pour demander le contexte dans sa langue.
   const base = useApi<EditorContext>(docLang ? `editor/context?lang=${docLang}` : 'editor/context', page?._id === id);
@@ -134,6 +135,9 @@ export default function Editor() {
       setPublishing(false);
     }
   };
+  const unpublish = async () => {
+    if (await confirmAction({ title: tr('Retirer du site?'), text: tr('Les visiteurs ne verront plus ce contenu. Le brouillon est conservé : vous pourrez le publier de nouveau.'), action: tr('Retirer'), danger: true })) await act('unpublish', tr('Page retirée du site'));
+  };
   const act = async (path: string, message: string) => {
     if (!(await save())) return;
     await api.post(`/api/pages/${id}/${path}`, { version: useEditor.getState().version }).then(reload).then(() => toast(message)).catch(showError);
@@ -143,6 +147,10 @@ export default function Editor() {
   if (base.error && !base.data) return <LoadError error={base.error} retry={base.refetch} />;
   if (!page || page._id !== id || !ctx || !base.data) return <p className="loading">{tr('Chargement de l\'éditeur…')}</p>;
   const label = { saved: tr('Brouillon enregistré'), dirty: tr('Modifications en cours'), saving: tr('Enregistrement…'), error: tr('Non enregistré'), conflict: tr('Conflit') }[state.status];
+
+  // Adresse publique d'une page en ligne; une traduction est sous le code de sa langue.
+  const prefix = page.lang ? `/${page.lang}` : '';
+  const address = (page.translationOf ?? page._id) === settings.data?.homePageId ? prefix || '/' : `${prefix}/${saved.slug}`;
 
   return (
     <DocLang value={docLang}>
@@ -154,19 +162,20 @@ export default function Editor() {
         <DeviceSwitch />
         <div className="editor-actions">
           <OtherVersion collection="pages" doc={page} />
-          {canEdit && <><Button variant="ghost" icon={<Undo2 size={17} />} aria-label={tr('Annuler')} title={tr('Annuler (Ctrl+Z)')} disabled={!past.length} onClick={undo} /><Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} /><Button variant="ghost" icon={<ClipboardPaste size={17} />} aria-label={tr('Coller')} title={tr('Coller le bloc ou la section copiés (Ctrl+V)')} disabled={!clip} onClick={paste} /></>}
-          <Button variant="ghost" icon={<Eye size={17} />} aria-label={tr('Aperçu')} title={tr('Aperçu dans un nouvel onglet')} onClick={async () => { const tab = window.open('', '_blank'); if (canEdit) await save(); if (tab) tab.location.href = `/api/pages/${id}/preview`; }} />
-          <Button variant="ghost" icon={<History size={17} />} aria-label={tr('Versions')} title={tr('Versions publiées')} onClick={() => setModal('revisions')} />
+          {canEdit && <><Button variant="ghost" icon={<Undo2 size={17} />} aria-label={tr('Annuler')} title={tr('Annuler (Ctrl+Z)')} disabled={!past.length} onClick={undo} /><Button variant="ghost" icon={<Redo2 size={17} />} aria-label={tr('Rétablir')} title={tr('Rétablir (Ctrl+Maj+Z)')} disabled={!future.length} onClick={redo} /><Button variant="ghost" icon={<ClipboardPaste size={17} />} aria-label={tr('Coller')} title={tr('Coller le bloc ou la section copiés (Ctrl+V)')} disabled={!clip} onClick={paste}><span className="bar-label">{tr('Coller')}</span></Button></>}
+          <Button variant="ghost" icon={<Eye size={17} />} aria-label={tr('Aperçu')} title={tr('Aperçu dans un nouvel onglet')} onClick={async () => { const tab = window.open('', '_blank'); if (canEdit) await save(); if (tab) tab.location.href = `/api/pages/${id}/preview`; }}><span className="bar-label">{tr('Aperçu')}</span></Button>
+          <Button variant="ghost" icon={<History size={17} />} aria-label={tr('Versions')} title={tr('Versions publiées')} onClick={() => setModal('revisions')}><span className="bar-label">{tr('Versions')}</span></Button>
           {canEdit && (
             <details className="menu">
               <summary aria-label={tr('Autres actions')} title={tr('Autres actions')}><MoreHorizontal size={17} /></summary>
               <div onClick={(e) => e.currentTarget.parentElement!.removeAttribute('open')}>
                 <button type="button" onClick={() => setModal('template')}><LayoutTemplate size={15} /> {tr('Enregistrer comme modèle')}</button>
                 <button type="button" onClick={async () => { if (await save()) download(`/api/export?scope=pages&id=${id}&media=1`); }}>{tr('Exporter en JSON')}</button>
-                {(page.kind === 'page' || sideOf(page.kind)) && page.published && <button type="button" onClick={() => act('unpublish', tr('Page retirée du site'))}>{tr('Retirer du site')}</button>}
+                {(page.kind === 'page' || sideOf(page.kind)) && page.published && <button type="button" onClick={() => void unpublish()}>{tr('Retirer du site')}</button>}
               </div>
             </details>
           )}
+          {page.kind === 'page' && page.published && <a className="btn" href={address} target="_blank" rel="noreferrer"><ExternalLink size={15} />{tr('Voir la page')}</a>}
           {canEdit && <Button variant="primary" busy={publishing} disabled={state.status === 'conflict'} onClick={publish}>{tr('Publier')}</Button>}
         </div>
       </header>

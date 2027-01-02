@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { slugify, ZONE_KINDS, type Page, type Settings, type Template, type ZoneKind } from '@ologic/shared';
 import { api, useAction, useApi, useCan, type PageSummary } from '../api';
-import { Button, confirmAction, download, Field, fmtDate, Loader, Modal, PageHead, showError, TextField, toast } from '../ui';
+import { Button, confirmAction, download, Field, fmtDate, Loader, matches, Modal, PageHead, showError, TextField, toast } from '../ui';
 import { OtherVersion, useSecondLang } from '../components/Translations';
 import { useFormDialog } from '../components/Unsaved';
 import { tr, trx } from '../i18n';
@@ -39,6 +39,7 @@ function NewPage({ onClose }: { onClose: () => void }) {
         <TextField label={tr('Titre')} autoFocus value={title} onChange={setTitle} />
         <Field label={tr('Adresse')}>{(id) => <div className="row"><span className="prefix">/</span><input id={id} value={slug ?? slugify(title)} onChange={(e) => setSlug(e.target.value)} /></div>}</Field>
       </div>
+      <p className="hint">{tr('L’adresse est la fin de l’adresse web de la page. Elle est créée à partir du titre.')}</p>
       <h3>{tr('Modèle')}</h3>
       <div className="tpl-grid" role="radiogroup" aria-label={tr('Modèle')}>
         {[...(builtin.data ?? []), ...(custom.data ?? [])].map((t) => (
@@ -55,19 +56,24 @@ export function Pages() {
   const canEdit = useCan('web');
   const second = useSecondLang();
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState('');
+  const listed = pages.data?.filter((p) => p.kind === 'page' && !p.translationOf) ?? [];
+  const found = listed.filter((p) => matches(query, p.title, p.slug));
   const remove = useAction((id: string) => api.del(`/api/pages/${id}`), 'pages');
   const copy = useAction((p: PageSummary) => api.post('/api/pages', { title: tr('{title} (copie)', { title: p.title }), copyOf: p._id }), 'pages');
   const status = (p: PageSummary) => (!p.published ? <span className="tag">{tr('Brouillon')}</span> : p.pending ? <span className="tag tag-warn">{tr('Modifications à publier')}</span> : <span className="tag tag-ok">{tr('Publiée')}</span>);
   return (
     <>
-      <PageHead title={tr('Pages')}>{canEdit && <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>{tr('Nouvelle page')}</Button>}</PageHead>
+      <PageHead title={tr('Pages')} intro={tr('Cliquez sur « Modifier » pour changer une page, puis sur « Publier » pour que les visiteurs voient vos changements.')}>{canEdit && <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>{tr('Nouvelle page')}</Button>}</PageHead>
       <Loader query={pages}>
         {() => (
           <>
+            <TextField type="search" label={tr('Rechercher une page')} value={query} onChange={setQuery} />
+            {!found.length && query && <p className="hint" role="status">{tr('Aucun résultat.')}</p>}
             <table>
               <thead><tr><th>{tr('Titre')}</th><th>{tr('Adresse')}</th><th>{tr('État')}</th><th>{tr('Modifiée')}</th>{second && <th>{tr('Traduction')}</th>}<th><span className="sr">{tr('Actions')}</span></th></tr></thead>
               <tbody>
-                {pages.data!.filter((p) => p.kind === 'page' && !p.translationOf).map((p) => {
+                {found.map((p) => {
                   const home = settings.data?.homePageId === p._id;
                   return (
                     <tr key={p._id}>
@@ -77,6 +83,7 @@ export function Pages() {
                       <td>{fmtDate(p.updatedAt)}<small> {p.updatedBy}</small></td>
                       {second && <td><OtherVersion collection="pages" doc={p} removable /></td>}
                       <td className="row-actions">
+                        <Link className="btn" to={`/pages/${p._id}`}><Pencil size={15} />{canEdit ? tr('Modifier') : tr('Ouvrir')}</Link>
                         {p.published && <a className="btn btn-ghost btn-icon" href={home ? '/' : `/${p.slug}`} target="_blank" rel="noreferrer" title={tr('Voir la page')} aria-label={tr('Voir {title}', { title: p.title })}><ExternalLink size={16} /></a>}
                         {canEdit && (
                           <>
@@ -91,7 +98,8 @@ export function Pages() {
                 })}
               </tbody>
             </table>
-            <h2>{tr('Zones communes')}</h2>
+            <h2>{tr('En-tête, pied de page et barres latérales')}</h2>
+            <p className="hint">{tr('Ces zones se répètent sur toutes les pages du site.')}</p>
             <ul className="list">{pages.data!.filter((p) => p.kind !== 'page' && !p.translationOf).sort((a, b) => ZONE_KINDS.indexOf(a.kind as ZoneKind) - ZONE_KINDS.indexOf(b.kind as ZoneKind)).map((p) => <li key={p._id}><span>{p.title} {status(p)}</span><OtherVersion collection="pages" doc={p} removable /><Link className="btn" to={`/pages/${p._id}`}><Pencil size={15} />{canEdit ? tr('Modifier') : tr('Ouvrir')}</Link></li>)}</ul>
           </>
         )}

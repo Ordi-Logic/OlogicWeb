@@ -28,6 +28,35 @@ function BoxInput({ label, value = {}, inherited = {}, onChange }: { label: stri
 
 const ALIGN = [{ value: '', label: tr('Par défaut') }, { value: 'start', label: tr('Début') }, { value: 'center', label: tr('Centre') }, { value: 'end', label: tr('Fin') }, { value: 'stretch', label: tr('Étirer') }];
 
+/** Un choix parmi quelques tailles; une valeur saisie dans les réglages avancés reste affichée. */
+function Preset({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
+  const list = options.map(([v, l]) => ({ value: v, label: l }));
+  if (!list.some((o) => o.value === value)) list.push({ value, label: tr('Personnalisé') });
+  return <SelectField label={label} value={value} options={list} onChange={onChange} />;
+}
+
+/** L'essentiel du style, sans rien à taper. `textSize` : seulement là où les titres ne fixent pas leur propre taille. */
+export function SimpleStylePanel({ style, device, onChange, section, textSize }: { style: ResponsiveStyle; device: Device; onChange: (fn: (s: Style) => void) => void; section?: boolean; textSize?: boolean }) {
+  const s = style[device] ?? {};
+  const set = <K extends keyof Style>(key: K) => (v: string) => onChange((d) => void Object.assign(d, { [key]: v }));
+  // Une section s'espace en haut et en bas; un bloc, tout autour.
+  const sides = section ? (['top', 'bottom'] as const) : (['top', 'right', 'bottom', 'left'] as const);
+  const values = sides.map((side) => s.padding?.[side] ?? '');
+  const spacing = values.every((v) => v === values[0]) ? values[0]! : 'autre';
+  const space = (v: string) => onChange((d) => void (d.padding = { ...d.padding, ...Object.fromEntries(sides.map((side) => [side, v])) }));
+  return (
+    <>
+      {textSize && <Preset label={tr('Taille du texte')} value={s.fontSize ?? ''} onChange={set('fontSize')} options={[['', tr('Par défaut')], ['0.875rem', tr('Petit')], ['1.25rem', tr('Grand')], ['1.5rem', tr('Très grand')]]} />}
+      <SelectField label={tr('Alignement du texte')} value={s.textAlign ?? ''} options={[{ value: '', label: tr('Par défaut') }, { value: 'left', label: tr('Gauche') }, { value: 'center', label: tr('Centre') }, { value: 'right', label: tr('Droite') }, { value: 'justify', label: tr('Justifié') }]} onChange={set('textAlign')} />
+      <Preset label={section ? tr('Espace en haut et en bas') : tr('Espace intérieur')} value={spacing} onChange={space}
+        options={section ? [['', tr('Par défaut')], ['0', tr('Aucun')], ['16px', tr('Petit')], ['64px', tr('Grand')], ['96px', tr('Très grand')]] : [['', tr('Par défaut')], ['8px', tr('Petit')], ['24px', tr('Moyen')], ['48px', tr('Grand')]]} />
+      <ColorInput label={tr('Couleur du texte')} value={s.color ?? ''} onChange={set('color')} />
+      <ColorInput label={tr('Couleur de fond')} value={s.background ?? ''} onChange={set('background')} />
+      {section && <ImageInput label={tr('Image de fond')} value={s.backgroundImage ?? ''} onChange={set('backgroundImage')} />}
+    </>
+  );
+}
+
 export function StylePanel({ style, device, onChange, section }: { style: ResponsiveStyle; device: Device; onChange: (fn: (s: Style) => void) => void; section?: boolean }) {
   const s = style[device] ?? {};
   const base = device === 'desktop' ? {} : { ...style.desktop, ...(device === 'mobile' ? style.tablet : {}) };

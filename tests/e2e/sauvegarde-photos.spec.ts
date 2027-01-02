@@ -6,9 +6,9 @@ test('bandeau de sauvegarde et nettoyage des photos', async ({ admin, ready, pro
   // Sans BACKUP_DIR : un rappel, qu'on peut masquer pour de bon.
   const hint = admin.getByText('Aucune copie complète automatique n’est configurée.');
   await expect(hint).toBeVisible();
-  await admin.getByRole('button', { name: 'Masquer' }).click();
+  await admin.getByRole('button', { name: 'Masquer', exact: true }).click();
   await admin.reload();
-  await expect(admin.getByRole('heading', { name: 'Pages', exact: true })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Que voulez-vous faire?' })).toBeVisible();
   await expect(hint).toHaveCount(0);
 
   await admin.route('**/api/full-backup', (route) => route.fulfill({ json: { enabled: true, everyHours: 24, count: 1, lastAt: '2026-01-01T00:00:00.000Z', error: 'Disque plein', problem: 'failed' } }));

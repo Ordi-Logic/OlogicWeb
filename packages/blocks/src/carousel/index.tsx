@@ -30,7 +30,7 @@ export const carousel = defineBlock({
   ],
   bindable: [
     { key: 'src', label: 'Image', kind: 'image' },
-    { key: 'alt', label: 'Texte alternatif', kind: 'text' },
+    { key: 'alt', label: 'Description de l’image', kind: 'text' },
     { key: 'caption', label: 'Légende', kind: 'text' },
     { key: 'href', label: 'Lien', kind: 'link' },
   ],

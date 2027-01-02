@@ -5,7 +5,7 @@ test.use({ isolate: 'captcha' });
 
 test('formulaire avec captcha', async ({ admin, ready, browser }) => {
   await admin.goto(`${ready.url}/admin/formulaires/form-contact`);
-  await admin.getByLabel('Captcha anti-robot').check();
+  await admin.getByLabel('Bloquer les envois automatiques (captcha)').check();
   await admin.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(admin.getByText('Formulaire enregistré')).toBeVisible();
 

@@ -22,7 +22,7 @@ function ImagesField({ value, onChange }: { value: ImageItem[]; onChange: (v: Im
         <fieldset key={i} className="item">
           <legend>{tr('Image')} {i + 1}</legend>
           <ImageInput label={tr('Fichier')} value={img.src} onChange={(src) => set(i, { src })} />
-          <TextField label={tr('Texte alternatif')} value={img.alt} help={tr('Décrit l\'image aux personnes qui ne la voient pas.')} onChange={(alt) => set(i, { alt })} />
+          <TextField label={tr('Description de l’image')} value={img.alt} help={tr('Décrit l\'image aux personnes qui ne la voient pas.')} onChange={(alt) => set(i, { alt })} />
           <TextField label={tr('Légende')} value={img.caption} onChange={(caption) => set(i, { caption })} />
           <LinkInput label={tr('Lien')} value={img.href} onChange={(href) => set(i, { href })} />
           <div className="row">

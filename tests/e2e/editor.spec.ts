@@ -23,13 +23,14 @@ test('de l’installation à la page publiée', async ({ page, site, problems, b
   await expect(page).toHaveURL(/\/admin\/setup/);
   for (const [label, value] of [["Jeton d'installation", site.token], ['Nom du site', 'Atelier Nord'], ['Votre nom', 'Ada'], ['Courriel', 'admin@test.ca'], ['Mot de passe', PASSWORD]]) await page.getByLabel(label).fill(value);
   await page.getByRole('button', { name: 'Créer le site' }).click();
-  await expect(page.getByRole('heading', { name: 'Pages', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Que voulez-vous faire?' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await page.getByLabel('Courriel').fill('admin@test.ca');
   await page.getByLabel('Mot de passe').fill(PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
 
+  await page.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: 'Pages', exact: true }).click();
   await page.getByRole('button', { name: 'Nouvelle page' }).click();
   await page.getByLabel('Titre').fill('Été 2027');
   await page.getByRole('radio', { name: /Page vierge/ }).click();
@@ -80,6 +81,7 @@ test('de l’installation à la page publiée', async ({ page, site, problems, b
   await expect(block).toHaveCSS('grid-column-start', '1');
 
   // CSS du bloc, puis publication.
+  await page.getByLabel('Réglages avancés').check();
   await page.getByRole('tab', { name: 'CSS' }).click();
   await page.locator('.cm-content').fill('h2 { letter-spacing: 3px; }');
   await expect(block.locator('h2')).toHaveCSS('letter-spacing', '3px');

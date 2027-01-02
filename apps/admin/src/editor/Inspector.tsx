@@ -12,7 +12,8 @@ import { DataPanel } from './DataPanel';
 import { findBlock, placeBlock, removeBlock } from './ops';
 import { PropFields } from './PropFields';
 import { edit, select, useEditor } from './store';
-import { StylePanel } from './StylePanel';
+import { SimpleStylePanel, StylePanel } from './StylePanel';
+import { setAdvanced, useAdvanced } from './advanced';
 import { TemplateInspector } from './TemplateInspector';
 import { tr } from '../i18n';
 
@@ -52,14 +53,22 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
   const update = (fn: (b: Block) => void, key: string) => edit((c) => { const f = findBlock(c, block.id); if (f) fn(f.block); }, `${block.id}:${key}`);
   const place = (patch: Partial<typeof p>) => edit((c) => placeBlock(findBlock(c, block.id)!.section, block.id, device, { ...p, ...patch }), `${block.id}:place`);
   const custom = device !== 'desktop' && block.layout[device] !== undefined;
+  const advanced = useAdvanced((s) => s.advanced);
+  // Un onglet avancé reste offert quand le bloc s'en sert déjà.
+  const tabs: [Tab, string][] = [['contenu', tr('Contenu')]];
+  if (advanced || block.visibility || block.hideOn) tabs.push(['disposition', tr('Disposition')]);
+  tabs.push(['style', tr('Style')]);
+  if (def?.bindable && (advanced || def.bindsList || block.binding || error)) tabs.push(['donnees', tr('Données')]);
+  if (advanced || block.css) tabs.push(['css', 'CSS']);
+  const shown = tabs.some(([t]) => t === tab) ? tab : 'contenu';
   return (
     <>
       <h2 className="panel-title">{def?.label ?? block.type}</h2>
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[['contenu', tr('Contenu')], ['disposition', tr('Disposition')], ['style', tr('Style')], ...(def?.bindable ? [['donnees', tr('Données')] as [Tab, string]] : []), ['css', 'CSS']]} />
+      <Tabs<Tab> value={shown} onChange={setTab} tabs={tabs} />
       <div className="panel-body" key={block.id}>
-        {tab === 'contenu' && block.type === 'modele' && <TemplateBlockFields props={block.props} onChange={(props, key) => update((b) => void (b.props = props), key)} />}
-        {tab === 'contenu' && block.type !== 'modele' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>{tr('Bloc inconnu')}</Empty>)}
-        {tab === 'disposition' && (
+        {shown === 'contenu' && block.type === 'modele' && <TemplateBlockFields props={block.props} onChange={(props, key) => update((b) => void (b.props = props), key)} />}
+        {shown === 'contenu' && block.type !== 'modele' && (def ? <PropFields def={def} props={block.props} blockId={block.id} onChange={(k, v) => update((b) => void (b.props[k] = v), k)} /> : <Empty>{tr('Bloc inconnu')}</Empty>)}
+        {shown === 'disposition' && (
           <>
             <VisibilityField value={block.visibility} onChange={(v) => update((b) => void (b.visibility = v), 'visibility')} />
             <HideOnField value={block.hideOn} onChange={(v) => update((b) => void (b.hideOn = v), 'hideOn')} />
@@ -75,9 +84,11 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
             ) : device !== 'desktop' && <p className="hint">{device === 'mobile' ? tr('Disposition automatique : les blocs s’empilent en pleine largeur.') : tr('Disposition automatique : identique à l’ordinateur.')} {tr('Déplacez un bloc pour la personnaliser.')}</p>}
           </>
         )}
-        {tab === 'style' && <StylePanel style={block.style} device={device} onChange={(fn) => update((b) => fn((b.style[device] ??= {}) as Style), `style-${device}`)} />}
-        {tab === 'donnees' && <DataPanel block={block} error={error} onChange={(b) => update((x) => void (x.binding = b), 'binding')} onProp={(k, v) => update((x) => void (x.props[k] = v), k)} />}
-        {tab === 'css' && (
+        {shown === 'style' && (advanced
+          ? <StylePanel style={block.style} device={device} onChange={(fn) => update((b) => fn((b.style[device] ??= {}) as Style), `style-${device}`)} />
+          : <SimpleStylePanel textSize={block.type === 'paragraph'} style={block.style} device={device} onChange={(fn) => update((b) => fn((b.style[device] ??= {}) as Style), `style-${device}`)} />)}
+        {shown === 'donnees' && <DataPanel block={block} error={error} onChange={(b) => update((x) => void (x.binding = b), 'binding')} onProp={(k, v) => update((x) => void (x.props[k] = v), k)} />}
+        {shown === 'css' && (
           <>
             <p className="hint">{tr('Ce CSS ne touche que ce bloc. Écrivez des propriétés seules (')}<code>color: red;</code>{tr(') ou des règles pour ses éléments (')}<code>h2 {'{ … }'}</code>, <code>&amp;:hover {'{ … }'}</code>).</p>
             <CodeEditor label={tr('CSS du bloc')} value={block.css} onChange={(v) => update((b) => void (b.css = v), 'css')} />
@@ -91,6 +102,7 @@ function BlockInspector({ block, section, error }: { block: Block; section: Sect
 function SectionInspector({ section }: { section: Section }) {
   const [tab, setTab] = useState<'reglages' | 'style'>('reglages');
   const device = useEditor((s) => s.device);
+  const advanced = useAdvanced((s) => s.advanced);
   const update = (fn: (s: Section) => void, key: string) => edit((c) => { const s = c.layout.sections.find((x) => x.id === section.id); if (s) fn(s); }, `${section.id}:${key}`);
   return (
     <>
@@ -105,7 +117,8 @@ function SectionInspector({ section }: { section: Section }) {
             <HideOnField value={section.hideOn} onChange={(v) => update((s) => void (s.hideOn = v), 'hideOn')} />
             {section.zones.length > 0 && <Button onClick={() => update((s) => void (s.zones = []), 'zones')}>{tr('Retirer les emplacements guides')}</Button>}
           </>
-        ) : <StylePanel section style={section.style} device={device} onChange={(fn) => update((s) => fn((s.style[device] ??= {}) as Style), `style-${device}`)} />}
+        ) : advanced ? <StylePanel section style={section.style} device={device} onChange={(fn) => update((s) => fn((s.style[device] ??= {}) as Style), `style-${device}`)} />
+          : <SimpleStylePanel section style={section.style} device={device} onChange={(fn) => update((s) => fn((s.style[device] ??= {}) as Style), `style-${device}`)} />}
       </div>
     </>
   );
@@ -145,13 +158,16 @@ function PageInspector() {
   const { content, slug, page } = useEditor();
   const [tab, setTab] = useState<'page' | 'css'>('page');
   const slugCheck = zSlug.safeParse(slug);
+  const advanced = useAdvanced((s) => s.advanced);
+  const withCss = advanced || Boolean(content.css);
+  const shown = withCss ? tab : 'page';
   const seo = (patch: Partial<typeof content.seo>) => edit((c) => void Object.assign(c.seo, patch), 'seo');
   return (
     <>
       <h2 className="panel-title">{page?.kind === 'page' ? tr('Page') : content.title}</h2>
-      <Tabs value={tab} onChange={setTab} tabs={[['page', tr('Réglages')], ['css', 'CSS']]} />
+      {withCss && <Tabs value={shown} onChange={setTab} tabs={[['page', tr('Réglages')], ['css', 'CSS']]} />}
       <div className="panel-body">
-        {tab === 'css' ? (
+        {shown === 'css' ? (
           <>
             <p className="hint">{tr('Ce CSS s\'applique à cette page seulement. Le CSS de tout le site se trouve dans Thèmes.')}</p>
             <CodeEditor label={tr('CSS de la page')} height="420px" value={content.css} onChange={(v) => edit((c) => void (c.css = v), 'css')} />
@@ -159,7 +175,7 @@ function PageInspector() {
         ) : page?.kind === 'page' ? (
           <>
             <TextField label={tr('Titre')} value={content.title} onChange={(v) => edit((c) => void (c.title = v), 'title')} />
-            <Field label={tr('Adresse')} error={slugCheck.success ? undefined : slugCheck.error.issues[0].message}>
+            <Field label={tr('Adresse')} help={tr('La fin de l’adresse web, par exemple /contact.')} error={slugCheck.success ? undefined : slugCheck.error.issues[0].message}>
               {(id) => <div className="row"><span className="prefix">/</span><input id={id} value={slug} onChange={(e) => useEditor.setState({ slug: e.target.value })} onBlur={() => !zSlug.safeParse(slug).success && useEditor.setState({ slug: slug.split('/').map(slugify).filter(Boolean).join('/') || page.slug })} /></div>}
             </Field>
             <VisibilityField value={content.visibility} help={tr('Une page réservée demande de se connecter.')} onChange={(v) => edit((c) => void (c.visibility = v), 'visibility')} />
@@ -179,6 +195,7 @@ function PageInspector() {
 export function Inspector({ errors }: { errors: Record<string, string> }) {
   const { content, selection, page, template } = useEditor();
   const canEdit = useCan('web');
+  const advanced = useAdvanced((s) => s.advanced);
   const found = selection?.kind === 'block' ? findBlock(content, selection.id) : null;
   const section = selection?.kind === 'section' ? content.layout.sections.find((s) => s.id === selection.id) : null;
   return (
@@ -189,6 +206,7 @@ export function Inspector({ errors }: { errors: Record<string, string> }) {
           <ArrowLeft size={15} />{template ? tr('Réglages du modèle') : page?.kind === 'page' ? tr('Réglages de la page') : tr('Réglages de la zone')}
         </button>
       )}
+      {canEdit && <div className="inspector-advanced"><Toggle label={tr('Réglages avancés')} checked={advanced} onChange={setAdvanced} /></div>}
       <fieldset className="plain" disabled={!canEdit}>
         {found ? (
           <Guard key={found.block.id} watch={[found.block]} fallback={

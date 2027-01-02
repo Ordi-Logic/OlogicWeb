@@ -171,7 +171,7 @@ export function Menus() {
   const second = useSecondLang();
   return (
     <>
-      <PageHead title={tr('Menus')}>{canEdit && <Button variant="primary" icon={<Plus size={16} />} busy={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (m) => navigate(`/menus/${m._id}`), onError: showError })}>{tr('Nouveau menu')}</Button>}</PageHead>
+      <PageHead title={tr('Menus')} intro={tr('Les liens de navigation du site. Pour qu’on trouve une nouvelle page, ajoutez-la à un menu.')}>{canEdit && <Button variant="primary" icon={<Plus size={16} />} busy={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (m) => navigate(`/menus/${m._id}`), onError: showError })}>{tr('Nouveau menu')}</Button>}</PageHead>
       <Loader query={menus}>
         {() => !menus.data!.length ? <Empty>{tr('Aucun menu. Créez-en un, puis affichez-le avec un bloc Menu.')}</Empty> : (
           <table>

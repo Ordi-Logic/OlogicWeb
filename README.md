@@ -176,7 +176,7 @@ Le bloc Chronologie présente des étapes sur une ligne verticale, dans l'ordre 
 
 Le bloc Formulaire s'affiche dans la page, ou sous la forme d'un bouton ou d'un lien qui l'ouvre dans une fenêtre (réglage « Affichage »). Sans JavaScript, le formulaire reste affiché dans la page.
 
-Dans l'éditeur d'un formulaire, « Captcha anti-robot » ajoute une vérification invisible : à l'envoi, le navigateur résout un petit calcul que le serveur contrôle, sans service tiers ni clé. Elle arrête les robots simples, pas une attaque qui vise le site, et demande JavaScript. Elle s'ajoute au champ piège et à la limite de 8 envois par minute.
+Dans l'éditeur d'un formulaire, « Bloquer les envois automatiques (captcha) » ajoute une vérification invisible : à l'envoi, le navigateur résout un petit calcul que le serveur contrôle, sans service tiers ni clé. Elle arrête les robots simples, pas une attaque qui vise le site, et demande JavaScript. Elle s'ajoute au champ piège et à la limite de 8 envois par minute.
 
 ### Sondages
 
@@ -322,6 +322,10 @@ Quand l'adresse d'une page, d'un article ou d'une catégorie publié change, l'a
 
 « Redirections » liste aussi les 100 adresses introuvables les plus demandées, parmi 500 au plus. Un administrateur peut les rediriger, vers le site ou vers l'extérieur, par exemple après la reprise d'un ancien site.
 
+### Administration simplifiée
+
+Les personnes qui modifient le site arrivent sur un **tableau de bord** : raccourcis vers les tâches courantes et liste « Pour bien démarrer ». Les écrans avancés (Modèles de page, Blocs modèles, Collections, API externes, Base de données, Redirections, Import et export, Licence) sont cachés dans le menu ; « Tout afficher » les ramène. Dans l'éditeur, la case **Réglages avancés** ajoute les onglets Disposition, Données et CSS et tous les réglages de style. Ces deux choix sont gardés dans le navigateur.
+
 ### Copier et coller des blocs
 
 Dans l'éditeur, « Copier » (ou Ctrl+C, ⌘C) sur le bloc ou la section choisis, puis « Coller » (Ctrl+V) dans la même page, une autre page, un article ou un bloc modèle. Un bloc se colle sous le bloc choisi, ou dans la section choisie; une section, après la section choisie; sans choix, à la fin. Le contenu, le style, le CSS et les données liées suivent; la disposition propre à la tablette et au mobile d'un bloc seul n'est pas reprise. Un article ne prend que les blocs qu'il accepte, sans leurs données liées. La copie est gardée dans le navigateur jusqu'à la suivante.
@@ -338,7 +342,7 @@ Avec l'API, l'envoi de `updatedAt` dans un `PUT` active ce contrôle (réponse 4
 
 ### Vérification du site
 
-« Vérification » liste, dans le contenu publié, les blocs en erreur, les liens internes brisés, les éléments de menu masqués, les boutons sans lien, les images supprimées de la médiathèque, les images sans texte alternatif et les pages sans description. Chaque ligne mène au contenu à corriger. Les liens vers d'autres sites et les données liées ne sont pas testés.
+« Vérification » liste, dans le contenu publié, les blocs en erreur, les liens internes brisés, les éléments de menu masqués, les boutons sans lien, les images supprimées de la médiathèque, les images sans description et les pages sans description. Chaque ligne mène au contenu à corriger. Les liens vers d'autres sites et les données liées ne sont pas testés.
 
 ### Statistiques
 

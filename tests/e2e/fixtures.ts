@@ -58,6 +58,8 @@ export const test = base.extend<{ admin: Page; problems: string[] }, { isolate: 
     expect(res.ok(), await res.text()).toBe(true);
     // Les parcours trouvent tous les liens du menu; le repli des catégories a son propre test (menu-admin).
     await page.addInitScript(() => localStorage.getItem('ol-admin-nav') ?? localStorage.setItem('ol-admin-nav', JSON.stringify({ '/themes': true, '/collections': true, '/verification': true })));
+    await page.addInitScript(() => localStorage.getItem('ol-admin-nav-advanced') ?? localStorage.setItem('ol-admin-nav-advanced', '1'));
+    await page.addInitScript(() => localStorage.getItem('ol-editor-advanced') ?? localStorage.setItem('ol-editor-advanced', '1'));
     await page.goto(`${ready.url}/admin/`);
     await use(page);
   },
