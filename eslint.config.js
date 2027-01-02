@@ -8,5 +8,5 @@ export default ts.config(
   ...ts.configs.recommended,
   { files: ['**/*.{ts,tsx}'], plugins: { 'react-hooks': hooks }, rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' } },
   { files: ['tests/**'], rules: { 'react-hooks/rules-of-hooks': 'off' } }, // « use » est ici la fonction de Playwright
-  { files: ['scripts/**'], languageOptions: { globals: { process: 'readonly', console: 'readonly' } } },
+  { files: ['scripts/**', 'deploy/windows/*.mjs'], languageOptions: { globals: { process: 'readonly', console: 'readonly', fetch: 'readonly', AbortSignal: 'readonly', setTimeout: 'readonly' } } },
 );

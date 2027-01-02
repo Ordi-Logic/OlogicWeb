@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, readFileSync } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, writeFile, type FileHandle } from 'node:fs/promises';
+import { uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Writable } from 'node:stream';
 import { BSON } from 'mongodb';
@@ -162,13 +163,23 @@ async function bucket(root: string, name: string): Promise<Bucket> {
 /** Dossiers ouverts par ce processus : le fichier de verrou ne permet pas de le savoir. */
 const opened = new Set<string>();
 
+const linuxBootId = () => readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+
 /** Change à chaque démarrage de la machine : un numéro de processus d'avant ce démarrage ne compte plus. */
-function bootId(): string {
+export function bootId(read: () => string = linuxBootId): string {
   try {
-    return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+    return read();
   } catch {
-    return '';
+    // Sans identifiant du système (Windows, macOS) : l'heure du démarrage, en secondes.
+    return `t:${Math.round(Date.now() / 1000 - uptime())}`;
   }
+}
+
+/** L'heure calculée varie un peu, et suit les corrections de l'horloge : d'où la tolérance. */
+export function sameBoot(recorded: string, current: string): boolean {
+  // Un verrou écrit sans identifiant, par une version antérieure, peut appartenir à ce démarrage.
+  if (!recorded || recorded === current) return true;
+  return recorded.startsWith('t:') && current.startsWith('t:') && Math.abs(Number(recorded.slice(2)) - Number(current.slice(2))) <= 60;
 }
 
 function alive(pid: number): boolean {
@@ -193,7 +204,7 @@ async function lock(root: string): Promise<() => Promise<void>> {
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         const [pid, boot] = (await readFile(path, 'utf8')).split('\n');
-        if (attempt || (boot === bootId() && Number(pid) !== process.pid && Number(pid) > 0 && alive(Number(pid)))) throw busy(pid);
+        if (attempt || (sameBoot(boot, bootId()) && Number(pid) !== process.pid && Number(pid) > 0 && alive(Number(pid)))) throw busy(pid);
         await rm(path, { force: true });
       }
     }

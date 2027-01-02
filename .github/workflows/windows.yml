@@ -1,0 +1,65 @@
+name: Installateur Windows
+
+on:
+  release:
+    types: [published] # L'installateur est joint à la Release
+  pull_request:
+    paths: ['deploy/windows/**', 'scripts/package-windows.mjs', '.github/workflows/windows.yml']
+  workflow_dispatch: # Construit et essaie l'installateur, disponible dans les artefacts
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      # Les tests ne tournent pas ici : inutile de télécharger MongoDB.
+      MONGOMS_DISABLE_POSTINSTALL: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run package:windows
+      - name: Installer Inno Setup (version fixe, somme vérifiée)
+        shell: pwsh
+        run: |
+          $file = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile $file
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') { throw 'Somme de contrôle incorrecte' }
+          $setup = Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$env:RUNNER_TEMP\innosetup" -Wait -PassThru
+          if ($setup.ExitCode) { throw "Installation d'Inno Setup : code $($setup.ExitCode)" }
+      - name: Compiler l'installateur
+        shell: pwsh
+        run: |
+          & "$env:RUNNER_TEMP\innosetup\ISCC.exe" deploy\windows\ologicweb.iss
+          if ($LASTEXITCODE) { throw 'Compilation impossible' }
+          $setup = Get-Item build\windows\OlogicWeb-Setup-*.exe
+          "$((Get-FileHash $setup -Algorithm SHA256).Hash.ToLower())  $($setup.Name)" | Set-Content "$($setup.FullName).sha256"
+      - name: Essayer l'installateur
+        shell: pwsh
+        run: ./deploy/windows/test.ps1 -Setup (Get-Item build\windows\OlogicWeb-Setup-*.exe).FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installateur-windows
+          path: build/windows/OlogicWeb-Setup-*
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installateur-windows
+      - name: Joindre à la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" OlogicWeb-Setup-* --clobber
