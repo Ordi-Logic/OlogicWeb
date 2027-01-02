@@ -257,6 +257,8 @@ html:not(.js) .ol-form-modal>[data-modal],html:not(.js) .ol-modal-close{display:
 .ol-post{max-width:46rem;margin:0 auto;padding:calc(var(--space)*3) max(var(--space),16px)}.ol-post header{margin-bottom:calc(var(--space)*2)}.ol-post header p{color:var(--muted);margin:.75em 0 0}.ol-post .ol-cover{width:100%;border-radius:var(--radius);margin-bottom:calc(var(--space)*2)}
 /* La bannière et les vidéos gardent leurs couleurs sur image, quel que soit le thème. */
 .ol-hero{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1rem;overflow:hidden;border-radius:var(--radius);padding:calc(var(--space)*3) calc(var(--space)*2);background:var(--surface);text-align:start}
+/* Bannière basse : les marges ne doivent pas imposer leur propre hauteur. */
+.ol-hero.ol-hero-low{gap:.5rem;padding-block:calc(var(--space)/4)}
 .ol-hero>*{position:relative;margin:0;max-width:46rem}
 .ol-hero>img,.ol-hero-veil{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover}
 .ol-hero-image{color:#fff;background:#222}.ol-b .ol-hero-image h1 a,.ol-b .ol-hero-image h2 a{color:inherit}

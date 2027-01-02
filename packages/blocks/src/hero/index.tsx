@@ -15,7 +15,7 @@ export const hero = defineBlock({
     image: zImage.default(''),
     overlay: z.number().int().min(0).max(90).default(0),
     fullWidth: z.boolean().default(false),
-    height: z.number().int().min(160).max(900).default(420),
+    height: z.number().int().min(50).max(900).default(420),
     align: z.enum(['left', 'center']).default('center'),
     buttonLabel: z.string().max(100).default(''),
     buttonHref: zHref.default(''),
@@ -31,7 +31,7 @@ export const hero = defineBlock({
     { key: 'image', label: 'Image de fond', kind: 'image' },
     { key: 'overlay', label: "Assombrir l'image (%)", kind: 'number', min: 0, max: 90, help: "Utile si l'image est claire : le texte est blanc." },
     { key: 'fullWidth', label: "Pleine largeur de l'écran", kind: 'toggle', help: 'Le bloc doit occuper les 12 colonnes.' },
-    { key: 'height', label: 'Hauteur minimale (px)', kind: 'number', min: 160, max: 900 },
+    { key: 'height', label: 'Hauteur minimale (px)', kind: 'number', min: 50, max: 900 },
     { key: 'align', label: 'Alignement', kind: 'select', options: [{ value: 'left', label: 'À gauche' }, { value: 'center', label: 'Centré' }] },
     { key: 'buttonLabel', label: 'Texte du bouton principal', kind: 'text', help: 'Laissez vide pour ne pas afficher de bouton.' },
     { key: 'buttonHref', label: 'Lien du bouton principal', kind: 'link' },
@@ -49,7 +49,7 @@ export const hero = defineBlock({
     const Tag = `h${props.level}` as 'h1';
     const anchor = ctx.headings.find((h) => h.blockId === blockId)?.anchor;
     return (
-      <div className={`ol-hero ol-hero-${props.align}${props.image ? ' ol-hero-image' : ''}${props.fullWidth ? ' ol-hero-full' : ''}`} style={{ minHeight: props.height }}>
+      <div className={`ol-hero ol-hero-${props.align}${props.image ? ' ol-hero-image' : ''}${props.fullWidth ? ' ol-hero-full' : ''}${props.height < 160 ? ' ol-hero-low' : ''}`} style={{ minHeight: props.height }}>
         {props.image && <img {...imageProps(ctx, props.image, '100vw')} alt="" />}
         {props.image && <div className="ol-hero-veil" style={{ opacity: props.overlay / 100 }} />}
         <Tag id={anchor}>{props.text}</Tag>
