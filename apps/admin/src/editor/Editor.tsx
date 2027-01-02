@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ClipboardPaste, ExternalLink, Eye, FileText, History, LayoutTemplate, MoreHorizontal, Plus, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { ArrowLeft, ClipboardPaste, Eye, FileText, History, LayoutTemplate, MoreHorizontal, Plus, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { sideOf, zSlug, type Content, type Page, type Settings } from '@ologic/shared';
@@ -78,7 +78,7 @@ export default function Editor() {
   const client = useQueryClient();
   const canEdit = useCan('web');
   const clip = useClipboard((s) => s.clip);
-  const { page, content, past, future, saved, selection } = useEditor();
+  const { page, content, past, future, selection } = useEditor();
   const settings = useApi<Settings>('settings');
   const docLang = page?._id === id ? page.lang : undefined;
   // La page doit être connue pour demander le contexte dans sa langue.
@@ -158,10 +158,6 @@ export default function Editor() {
   if (!page || page._id !== id || !ctx || !base.data) return <p className="loading">{tr('Chargement de l\'éditeur…')}</p>;
   const label = { saved: tr('Brouillon enregistré'), dirty: tr('Modifications en cours'), saving: tr('Enregistrement…'), error: tr('Non enregistré'), conflict: tr('Conflit') }[state.status];
 
-  // Adresse publique d'une page en ligne; une traduction est sous le code de sa langue.
-  const prefix = page.lang ? `/${page.lang}` : '';
-  const address = (page.translationOf ?? page._id) === settings.data?.homePageId ? prefix || '/' : `${prefix}/${saved.slug}`;
-
   return (
     <DocLang value={docLang}>
     <div className="editor">
@@ -185,7 +181,6 @@ export default function Editor() {
               </div>
             </details>
           )}
-          {page.kind === 'page' && page.published && <a className="btn" href={address} target="_blank" rel="noreferrer"><ExternalLink size={15} />{tr('Voir la page')}</a>}
           {canEdit && <Button variant="primary" busy={publishing} disabled={state.status === 'conflict'} onClick={publish}>{tr('Publier')}</Button>}
         </div>
       </header>

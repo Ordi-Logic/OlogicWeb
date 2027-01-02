@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test('recherche, lien vers la page en ligne et retraits confirmés', async ({ admin, ready }) => {
+test('recherche et retraits confirmés', async ({ admin, ready }) => {
   await admin.goto(`${ready.url}/admin/pages`);
   const search = admin.getByLabel('Rechercher une page');
   await search.fill('zzz');
@@ -9,17 +9,16 @@ test('recherche, lien vers la page en ligne et retraits confirmés', async ({ ad
   const row = admin.getByRole('row', { name: /Contact/ });
   await row.getByRole('link', { name: 'Modifier' }).click();
 
-  // La page en ligne s'ouvre depuis l'éditeur, et son retrait se confirme.
-  const view = admin.getByRole('link', { name: 'Voir la page' });
-  await expect(view).toHaveAttribute('href', '/contact');
+  // Le retrait d'une page en ligne se confirme.
+  const online = async () => (await admin.request.get(`${ready.url}/contact`)).status();
   await admin.getByLabel('Autres actions').click();
   await admin.getByRole('button', { name: 'Retirer du site' }).click();
   await admin.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
-  await expect(view).toBeVisible();
+  expect(await online()).toBe(200);
   await admin.getByLabel('Autres actions').click();
   await admin.getByRole('button', { name: 'Retirer du site' }).click();
   await admin.getByRole('dialog').getByRole('button', { name: 'Retirer', exact: true }).click();
-  await expect(view).toBeHidden();
+  await expect.poll(online).toBe(404);
 
   // Un article publié ne repasse pas en brouillon sans confirmation.
   expect((await admin.request.post(`${ready.url}/api/posts`, { data: { title: 'Fête d’été', slug: 'fete', status: 'published' } })).ok()).toBe(true);
